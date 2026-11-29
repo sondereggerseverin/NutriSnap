@@ -463,6 +463,29 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
         )]?.takeIf { it > 0f }
     }
 
+    private fun unitWeightKeys(food: FoodItem): List<String> {
+        val nameKey = "unit_grams_" + food.name.lowercase().trim().take(80).hashCode()
+        val barcode = food.barcode?.trim().orEmpty()
+        return if (barcode.isNotEmpty()) listOf("unit_grams_bc_$barcode", nameKey) else listOf(nameKey)
+    }
+
+    /** Speichert das vom Nutzer angepasste Gewicht einer Stück-/Portions-Einheit (g) pro Lebensmittel. */
+    fun saveUnitWeight(food: FoodItem, gramsPerUnit: Float) {
+        if (gramsPerUnit <= 0f) return
+        viewModelScope.launch {
+            getApplication<Application>().notifDataStore.edit { prefs ->
+                unitWeightKeys(food).forEach { prefs[floatPreferencesKey(it)] = gramsPerUnit }
+            }
+        }
+    }
+
+    suspend fun getUnitWeight(food: FoodItem): Float? {
+        val prefs = getApplication<Application>().notifDataStore.data.first()
+        return unitWeightKeys(food).firstNotNullOfOrNull { k ->
+            prefs[floatPreferencesKey(k)]?.takeIf { it > 0f }
+        }
+    }
+
     fun addEntryWithMemory(food: FoodItem, grams: Float, meal: MealType) {
         addEntry(food, grams, meal)
         rememberLastAmount(food, grams)

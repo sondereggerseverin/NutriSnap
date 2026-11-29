@@ -793,6 +793,7 @@ private fun SearchTab(
         // Stück-/Portions-Stepper: Anzahl statt Gramm (z. B. 3 Eier). Gramm-Feld bleibt die
         // einzige Wahrheit; der Stepper rechnet nur Anzahl ↔ Gramm um.
         var unitGramsOverride by remember(food) { mutableStateOf<Float?>(null) }
+        LaunchedEffect(food) { unitGramsOverride = vm.getUnitWeight(food) }
         var showUnitWeightDialog by remember { mutableStateOf(false) }
         val portionUnit = remember(food, rememberedGrams, unitGramsOverride) {
             val base = ch.nutrisnap.app.domain.PortionUnits.forFood(food, rememberedGrams)
@@ -866,6 +867,7 @@ private fun SearchTab(
                                 // Menge bleibt gleich viele Einheiten wie vorher
                                 val oldCount = unitCount
                                 unitGramsOverride = w
+                                vm.saveUnitWeight(food, w)
                                 if (oldCount > 0f) {
                                     amountText = ch.nutrisnap.app.domain.PortionUnits.gramsText(
                                         ch.nutrisnap.app.domain.PortionUnits.gramsFor(oldCount, portionUnit.withGrams(w))
