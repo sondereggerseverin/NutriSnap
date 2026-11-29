@@ -34,6 +34,7 @@ import ch.nutrisnap.app.ui.components.MicronutrientTable
 @Composable
 internal fun EditEntryDialog(
     entry: DiaryEntry,
+    vm: DiaryViewModel? = null,
     onSave: (Float) -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit
@@ -71,6 +72,23 @@ internal fun EditEntryDialog(
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(NutriSpacing.md)) {
+                // Stück-/Portions-Stepper nur bei Lebensmitteln, die in Gramm erfasst sind
+                if (vm != null && entry.isFoodEntry && unit == "g") {
+                    val stepperFood by produceState<ch.nutrisnap.app.data.model.FoodItem?>(null, entry.id) {
+                        value = vm.getFoodForEntry(entry) ?: ch.nutrisnap.app.data.model.FoodItem(
+                            name = entry.foodName, calories = null, protein = null, carbs = null, fat = null
+                        )
+                    }
+                    stepperFood?.let { f ->
+                        PortionStepperRow(
+                            vm = vm,
+                            food = f,
+                            rememberedGrams = null,
+                            grams = parseGramsInput(amountText) ?: 0f,
+                            onGramsText = { amountText = it }
+                        )
+                    }
+                }
                 OutlinedTextField(
                     value = amountText,
                     onValueChange = { amountText = it },

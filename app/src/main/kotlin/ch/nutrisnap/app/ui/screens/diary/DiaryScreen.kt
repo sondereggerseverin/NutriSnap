@@ -658,6 +658,7 @@ fun DiaryScreen(
     editEntry?.let { entry ->
         EditEntryDialog(
             entry    = entry,
+            vm       = vm,
             onSave   = { newAmount -> vm.updateEntryAmount(entry, newAmount); editEntry = null },
             onDelete = { vm.deleteEntry(entry); editEntry = null },
             onDismiss = { editEntry = null }

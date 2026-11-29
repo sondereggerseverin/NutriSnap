@@ -1331,7 +1331,7 @@ private fun ManualEntryTab(
  * Das gewählte Gewicht pro Einheit wird pro Lebensmittel dauerhaft gemerkt.
  */
 @Composable
-private fun PortionStepperRow(
+internal fun PortionStepperRow(
     vm: DiaryViewModel,
     food: FoodItem,
     rememberedGrams: Float?,

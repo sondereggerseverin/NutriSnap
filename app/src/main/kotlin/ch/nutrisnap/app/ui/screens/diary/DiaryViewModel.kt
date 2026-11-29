@@ -747,6 +747,10 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
+    /** Verknüpftes FoodItem eines Lebensmittel-Eintrags (für Stück-/Portions-Einheit beim Bearbeiten). */
+    suspend fun getFoodForEntry(entry: DiaryEntry): FoodItem? =
+        if (entry.isFoodEntry) foodRepo.getById(entry.foodItemId) else null
+
     fun clearEntryDetail() {
         _entryDetailFood.value = null
         _entryDetailRecipe.value = null
