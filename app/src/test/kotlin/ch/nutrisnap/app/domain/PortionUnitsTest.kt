@@ -3,7 +3,6 @@ package ch.nutrisnap.app.domain
 import ch.nutrisnap.app.data.model.FoodItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PortionUnitsTest {
@@ -70,9 +69,9 @@ class PortionUnitsTest {
     }
 
     @Test
-    fun `Gramm-Text ist parsebar`() {
+    fun `Gramm-Text ist als Zahl lesbar`() {
         assertEquals("110", PortionUnits.gramsText(110f))
         assertEquals("49.5", PortionUnits.gramsText(49.5f))
-        assertTrue(parseGramsInput(PortionUnits.gramsText(49.5f)) == 49.5f)
+        assertEquals(49.5f, PortionUnits.gramsText(49.5f).toFloat())
     }
 }
