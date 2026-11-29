@@ -790,100 +790,13 @@ private fun SearchTab(
                 }
             }
         }
-        // Stück-/Portions-Stepper: Anzahl statt Gramm (z. B. 3 Eier). Gramm-Feld bleibt die
-        // einzige Wahrheit; der Stepper rechnet nur Anzahl ↔ Gramm um.
-        var unitGramsOverride by remember(food) { mutableStateOf<Float?>(null) }
-        LaunchedEffect(food) { unitGramsOverride = vm.getUnitWeight(food) }
-        var showUnitWeightDialog by remember { mutableStateOf(false) }
-        val portionUnit = remember(food, rememberedGrams, unitGramsOverride) {
-            val base = ch.nutrisnap.app.domain.PortionUnits.forFood(food, rememberedGrams)
-            unitGramsOverride?.let { base.withGrams(it) } ?: base
-        }
-        val unitCount = ch.nutrisnap.app.domain.PortionUnits.countFor(grams, portionUnit)
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(NutriSpacing.sm)
-        ) {
-            OutlinedIconButton(
-                onClick = {
-                    amountText = ch.nutrisnap.app.domain.PortionUnits.gramsText(
-                        if (grams <= 0f) portionUnit.gramsPerUnit
-                        else ch.nutrisnap.app.domain.PortionUnits.stepDown(grams, portionUnit)
-                    )
-                },
-                enabled = grams > portionUnit.gramsPerUnit * portionUnit.step + 0.01f,
-                modifier = Modifier.size(48.dp)
-            ) { Icon(Icons.Default.Remove, "Weniger") }
-            Text(
-                ch.nutrisnap.app.domain.PortionUnits.label(unitCount, portionUnit),
-                fontWeight = FontWeight.SemiBold,
-                fontSize = NutriFont.BodyLarge,
-                modifier = Modifier.widthIn(min = 96.dp),
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center
-            )
-            OutlinedIconButton(
-                onClick = {
-                    amountText = ch.nutrisnap.app.domain.PortionUnits.gramsText(
-                        if (grams <= 0f) portionUnit.gramsPerUnit
-                        else ch.nutrisnap.app.domain.PortionUnits.stepUp(grams, portionUnit)
-                    )
-                },
-                modifier = Modifier.size(48.dp)
-            ) { Icon(Icons.Default.Add, "Mehr") }
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick = { showUnitWeightDialog = true }) {
-                Text(
-                    "1 ${portionUnit.singular} = ${ch.nutrisnap.app.domain.PortionUnits.gramsText(portionUnit.gramsPerUnit)} g" +
-                        if (portionUnit.estimated) " ca." else "",
-                    fontSize = NutriFont.Small
-                )
-                Spacer(Modifier.width(4.dp))
-                Icon(Icons.Default.Edit, null, Modifier.size(14.dp))
-            }
-        }
-        if (showUnitWeightDialog) {
-            var weightText by remember {
-                mutableStateOf(ch.nutrisnap.app.domain.PortionUnits.gramsText(portionUnit.gramsPerUnit))
-            }
-            val parsedWeight = parseGramsInput(weightText)
-            AlertDialog(
-                onDismissRequest = { showUnitWeightDialog = false },
-                title = { Text("Gewicht pro ${portionUnit.singular}") },
-                text = {
-                    OutlinedTextField(
-                        value = weightText,
-                        onValueChange = { weightText = it },
-                        label = { Text("Gramm pro ${portionUnit.singular}") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        singleLine = true,
-                        isError = weightText.isNotBlank() && parsedWeight == null
-                    )
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            parsedWeight?.let { w ->
-                                // Menge bleibt gleich viele Einheiten wie vorher
-                                val oldCount = unitCount
-                                unitGramsOverride = w
-                                vm.saveUnitWeight(food, w)
-                                if (oldCount > 0f) {
-                                    amountText = ch.nutrisnap.app.domain.PortionUnits.gramsText(
-                                        ch.nutrisnap.app.domain.PortionUnits.gramsFor(oldCount, portionUnit.withGrams(w))
-                                    )
-                                }
-                            }
-                            showUnitWeightDialog = false
-                        },
-                        enabled = parsedWeight != null
-                    ) { Text("Übernehmen") }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showUnitWeightDialog = false }) { Text("Abbrechen") }
-                }
-            )
-        }
+        PortionStepperRow(
+            vm = vm,
+            food = food,
+            rememberedGrams = rememberedGrams,
+            grams = grams,
+            onGramsText = { amountText = it }
+        )
         Spacer(Modifier.height(NutriSpacing.sm))
         Row(horizontalArrangement = Arrangement.spacedBy(NutriSpacing.sm)) {
             OutlinedTextField(
@@ -1239,6 +1152,13 @@ private fun AiEstimateTab(
                 }
             }
 
+            PortionStepperRow(
+                vm = vm,
+                food = food,
+                rememberedGrams = null,
+                grams = amountText.replace(',', '.').toFloatOrNull() ?: 0f,
+                onGramsText = { amountText = it }
+            )
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(NutriSpacing.sm),
@@ -1402,6 +1322,112 @@ private fun ManualEntryTab(
                 }
             )
         }
+    }
+}
+
+/**
+ * Stück-/Portions-Stepper: Anzahl statt Gramm (z. B. 3 Eier). Das Gramm-Feld des Aufrufers bleibt
+ * die einzige Wahrheit; der Stepper rechnet nur Anzahl ↔ Gramm um und meldet Gramm-Text zurück.
+ * Das gewählte Gewicht pro Einheit wird pro Lebensmittel dauerhaft gemerkt.
+ */
+@Composable
+private fun PortionStepperRow(
+    vm: DiaryViewModel,
+    food: FoodItem,
+    rememberedGrams: Float?,
+    grams: Float,
+    onGramsText: (String) -> Unit
+) {
+    val units = ch.nutrisnap.app.domain.PortionUnits
+    var unitGramsOverride by remember(food) { mutableStateOf<Float?>(null) }
+    LaunchedEffect(food) { unitGramsOverride = vm.getUnitWeight(food) }
+    var showUnitWeightDialog by remember { mutableStateOf(false) }
+    val portionUnit = remember(food, rememberedGrams, unitGramsOverride) {
+        val base = units.forFood(food, rememberedGrams)
+        unitGramsOverride?.let { base.withGrams(it) } ?: base
+    }
+    val unitCount = units.countFor(grams, portionUnit)
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(NutriSpacing.sm)
+    ) {
+        OutlinedIconButton(
+            onClick = {
+                onGramsText(
+                    units.gramsText(
+                        if (grams <= 0f) portionUnit.gramsPerUnit else units.stepDown(grams, portionUnit)
+                    )
+                )
+            },
+            enabled = grams > portionUnit.gramsPerUnit * portionUnit.step + 0.01f,
+            modifier = Modifier.size(48.dp)
+        ) { Icon(Icons.Default.Remove, "Weniger") }
+        Text(
+            units.label(unitCount, portionUnit),
+            fontWeight = FontWeight.SemiBold,
+            fontSize = NutriFont.BodyLarge,
+            modifier = Modifier.widthIn(min = 96.dp),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+        )
+        OutlinedIconButton(
+            onClick = {
+                onGramsText(
+                    units.gramsText(
+                        if (grams <= 0f) portionUnit.gramsPerUnit else units.stepUp(grams, portionUnit)
+                    )
+                )
+            },
+            modifier = Modifier.size(48.dp)
+        ) { Icon(Icons.Default.Add, "Mehr") }
+        Spacer(Modifier.weight(1f))
+        TextButton(onClick = { showUnitWeightDialog = true }) {
+            Text(
+                "1 ${portionUnit.singular} = ${units.gramsText(portionUnit.gramsPerUnit)} g" +
+                    if (portionUnit.estimated) " ca." else "",
+                fontSize = NutriFont.Small
+            )
+            Spacer(Modifier.width(4.dp))
+            Icon(Icons.Default.Edit, null, Modifier.size(14.dp))
+        }
+    }
+    if (showUnitWeightDialog) {
+        var weightText by remember { mutableStateOf(units.gramsText(portionUnit.gramsPerUnit)) }
+        val parsedWeight = parseGramsInput(weightText)
+        AlertDialog(
+            onDismissRequest = { showUnitWeightDialog = false },
+            title = { Text("Gewicht pro ${portionUnit.singular}") },
+            text = {
+                OutlinedTextField(
+                    value = weightText,
+                    onValueChange = { weightText = it },
+                    label = { Text("Gramm pro ${portionUnit.singular}") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                    isError = weightText.isNotBlank() && parsedWeight == null
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        parsedWeight?.let { w ->
+                            // Anzahl Einheiten bleibt gleich, Gramm werden neu berechnet
+                            val oldCount = unitCount
+                            unitGramsOverride = w
+                            vm.saveUnitWeight(food, w)
+                            if (oldCount > 0f) {
+                                onGramsText(units.gramsText(units.gramsFor(oldCount, portionUnit.withGrams(w))))
+                            }
+                        }
+                        showUnitWeightDialog = false
+                    },
+                    enabled = parsedWeight != null
+                ) { Text("Übernehmen") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showUnitWeightDialog = false }) { Text("Abbrechen") }
+            }
+        )
     }
 }
 
