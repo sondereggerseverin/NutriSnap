@@ -52,9 +52,23 @@ object SyncManager {
         else SyncStatusHolder.opSucceeded()
     }
 
-    /** Push lokaler Änderungen, danach Pull von anderen Geräten. */
-    suspend fun syncAll(db: NutriDatabase) {
+    private const val PULL_MIN_INTERVAL_MS = 5 * 60_000L
+
+    @Volatile
+    private var lastPullAt = 0L
+
+    /**
+     * Einstieg aus `ON_RESUME`. Der Pull holt alle Tagebuchzeilen des Nutzers und
+     * baut lokal für jede einen Fingerprint – bei knapp 24 000 Zeilen mehrere
+     * Megabyte und merkbar Rechenzeit. Bei jedem App-Wechsel ist das nicht
+     * vertretbar, also höchstens alle fünf Minuten. Der Push bleibt bei jedem
+     * Resume, er kostet nach dem Umbau nur noch einen Request pro Tabelle.
+     */
+    suspend fun syncOnResume(db: NutriDatabase) {
         pushAllLocal(db)
+        val now = System.currentTimeMillis()
+        if (now - lastPullAt < PULL_MIN_INTERVAL_MS) return
+        lastPullAt = now
         pullAll(db)
     }
 
@@ -69,33 +83,50 @@ object SyncManager {
         }
     }
 
+    /**
+     * Pusht nur, was die Cloud nicht kennt.
+     *
+     * Vorher ging jede lokale Zeile als eigener Upsert raus – bei knapp 24 000
+     * Tagebucheinträgen also knapp 24 000 HTTP-Requests, und das bei jedem
+     * Wechsel in den Vordergrund. Der Abgleich kostet jetzt einen Request pro
+     * Tabelle (nur die Spalte `local_id`) und sendet in der Regel nichts.
+     */
     private suspend fun pushDiary(db: NutriDatabase) {
-        val entries = db.diaryDao().getAllOnce()
-        Log.i("NutriSync", "Push diary: ${entries.size} Einträge")
-        for (entry in entries) {
+        val known = SupabaseSync.fetchDiaryLocalIds()
+        val missing = db.diaryDao().getAllOnce().filter { it.id !in known }
+        if (missing.isEmpty()) return
+        Log.i("NutriSync", "Push diary: ${missing.size} fehlen der Cloud")
+        for (entry in missing) {
             pushOne("diary ${entry.id}") { SupabaseSync.upsertDiaryEntry(entry) }
         }
     }
 
     private suspend fun pushRecipes(db: NutriDatabase) {
-        val recipes = db.recipeDao().getAllOnce()
-        Log.i("NutriSync", "Push recipes: ${recipes.size}")
-        for (r in recipes) {
+        val known = SupabaseSync.fetchRecipeLocalIds()
+        val missing = db.recipeDao().getAllOnce().filter { it.id !in known }
+        if (missing.isEmpty()) return
+        Log.i("NutriSync", "Push recipes: ${missing.size} fehlen der Cloud")
+        for (r in missing) {
             pushOne("recipe ${r.id}") { SupabaseSync.upsertRecipe(r) }
         }
     }
 
     private suspend fun pushCustomFoods(db: NutriDatabase) {
-        val foods = db.customFoodDao().getAllOnce()
-        Log.i("NutriSync", "Push custom_foods: ${foods.size}")
-        for (f in foods) {
+        val known = SupabaseSync.fetchCustomFoodLocalIds()
+        val missing = db.customFoodDao().getAllOnce().filter { it.id.toLong() !in known }
+        if (missing.isEmpty()) return
+        Log.i("NutriSync", "Push custom_foods: ${missing.size} fehlen der Cloud")
+        for (f in missing) {
             pushOne("custom_food ${f.id}") { SupabaseSync.upsertCustomFood(f) }
         }
     }
 
     private suspend fun pushWeight(db: NutriDatabase) {
-        val entries = db.weightDao().getAllOnce()
-        for (e in entries) {
+        val known = SupabaseSync.fetchWeightDates()
+        val missing = db.weightDao().getAllOnce().filter { it.dateStr !in known }
+        if (missing.isEmpty()) return
+        Log.i("NutriSync", "Push weight: ${missing.size} fehlen der Cloud")
+        for (e in missing) {
             pushOne("weight ${e.dateStr}") { SupabaseSync.upsertWeight(e) }
         }
     }

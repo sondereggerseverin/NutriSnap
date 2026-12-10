@@ -56,6 +56,17 @@ data class RecipeDto(
 @Serializable
 private data class LocalIdPatch(@SerialName("local_id") val localId: Long)
 
+/**
+ * Nur die local_id – für den Abgleich „was fehlt der Cloud?". Ein voller Fetch der
+ * Tagebuchzeilen wären bei dreistelligen Tausenden mehrere Megabyte; so ist es eine
+ * Spalte.
+ */
+@Serializable
+private data class LocalIdRow(@SerialName("local_id") val localId: Long? = null)
+
+@Serializable
+private data class DateStrRow(@SerialName("date_str") val dateStr: String)
+
 @Serializable
 data class WeightEntryDto(
     @SerialName("user_id") val userId: String? = null,
@@ -173,6 +184,35 @@ object SupabaseSync {
         return sb.postgrest["diary_entries"].select {
             filter { eq("user_id", uid) }
         }.decodeList()
+    }
+
+    /** local_ids, die die Cloud für diesen Nutzer schon kennt. */
+    suspend fun fetchDiaryLocalIds(): Set<Long> {
+        val uid = userId() ?: return emptySet()
+        return sb.postgrest["diary_entries"].select(Columns.list("local_id")) {
+            filter { eq("user_id", uid) }
+        }.decodeList<LocalIdRow>().mapNotNullTo(mutableSetOf()) { it.localId }
+    }
+
+    suspend fun fetchRecipeLocalIds(): Set<Long> {
+        val uid = userId() ?: return emptySet()
+        return sb.postgrest["recipes"].select(Columns.list("local_id")) {
+            filter { eq("user_id", uid) }
+        }.decodeList<LocalIdRow>().mapNotNullTo(mutableSetOf()) { it.localId }
+    }
+
+    suspend fun fetchCustomFoodLocalIds(): Set<Long> {
+        val uid = userId() ?: return emptySet()
+        return sb.postgrest["custom_foods"].select(Columns.list("local_id")) {
+            filter { eq("user_id", uid) }
+        }.decodeList<LocalIdRow>().mapNotNullTo(mutableSetOf()) { it.localId }
+    }
+
+    suspend fun fetchWeightDates(): Set<String> {
+        val uid = userId() ?: return emptySet()
+        return sb.postgrest["weight_entries"].select(Columns.list("date_str")) {
+            filter { eq("user_id", uid) }
+        }.decodeList<DateStrRow>().mapTo(mutableSetOf()) { it.dateStr }
     }
 
     suspend fun linkDiaryLocalId(remoteId: Long, localId: Long) {
