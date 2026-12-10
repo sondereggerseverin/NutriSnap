@@ -1,7 +1,7 @@
 package ch.nutrisnap.app.ui.screens.analysis
 
 import ch.nutrisnap.app.ui.theme.NutriFont
-import ch.nutrisnap.app.ui.theme.StatusColors
+import ch.nutrisnap.app.ui.theme.NutriColors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -26,7 +26,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ch.nutrisnap.app.ui.components.BarChart
 import ch.nutrisnap.app.ui.components.LineChart
 import ch.nutrisnap.app.ui.screens.settings.notifDataStore
-import ch.nutrisnap.app.ui.theme.KEY_TOGGLE_PROGRESS_BAR_COLOR_SHIFT
 import ch.nutrisnap.app.ui.theme.NutriRadius
 import ch.nutrisnap.app.ui.theme.NutriSpacing
 import ch.nutrisnap.app.ui.theme.rememberMacroColors
@@ -222,7 +221,7 @@ internal fun DayCaloriesCard(state: AnalysisUiState) {
         val pct = (eaten.toFloat() / goal.coerceAtLeast(1)).coerceIn(0f, 1f)
         LinearProgressIndicator(
             progress = { pct },
-            modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
+            modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(NutriRadius.xs)),
             color = macros.calories,
             trackColor = macros.calories.copy(alpha = 0.12f),
             strokeCap = androidx.compose.ui.graphics.StrokeCap.Round
@@ -326,15 +325,12 @@ internal fun ActivityCaloriesCard(state: AnalysisUiState) {
 @Composable
 internal fun MacroCard(state: AnalysisUiState) {
     val macros = rememberMacroColors()
-    val context = LocalContext.current
-    val prefs by context.notifDataStore.data.collectAsStateWithLifecycle(initialValue = null)
-    val colorShiftOnOverGoal = prefs?.get(KEY_TOGGLE_PROGRESS_BAR_COLOR_SHIFT) ?: false
     AnalysisCard(title = "Durchschnittliche Makros") {
-        MacroAverageRow("Protein",       state.avgProtein, state.goals.proteinGoalG, macros.protein, colorShiftOnOverGoal)
+        MacroAverageRow("Protein",       state.avgProtein, state.goals.proteinGoalG, macros.protein)
         Spacer(Modifier.height(NutriSpacing.md))
-        MacroAverageRow("Kohlenhydrate", state.avgCarbs, state.goals.carbsGoalG, macros.carbs, colorShiftOnOverGoal)
+        MacroAverageRow("Kohlenhydrate", state.avgCarbs, state.goals.carbsGoalG, macros.carbs)
         Spacer(Modifier.height(NutriSpacing.md))
-        MacroAverageRow("Fett",          state.avgFat, state.goals.fatGoalG, macros.fat, colorShiftOnOverGoal)
+        MacroAverageRow("Fett",          state.avgFat, state.goals.fatGoalG, macros.fat)
     }
 }
 
@@ -517,10 +513,10 @@ internal fun AnalysisCard(title: String, content: @Composable ColumnScope.() -> 
 }
 
 @Composable
-internal fun MacroAverageRow(label: String, value: Float, goal: Float, color: Color, colorShiftOnOverGoal: Boolean = false) {
+internal fun MacroAverageRow(label: String, value: Float, goal: Float, color: Color) {
     val pct = (value / goal.coerceAtLeast(1f)).coerceIn(0f, 1f)
     val overGoal = value > goal && goal > 0f
-    val barColor = if (colorShiftOnOverGoal && overGoal) MaterialTheme.colorScheme.error else color
+    val barColor = if (overGoal) MaterialTheme.colorScheme.error else color
     Column {
         Row(
             Modifier.fillMaxWidth(),
@@ -540,7 +536,7 @@ internal fun MacroAverageRow(label: String, value: Float, goal: Float, color: Co
             modifier = Modifier
                 .fillMaxWidth()
                 .height(8.dp)
-                .clip(RoundedCornerShape(4.dp)),
+                .clip(RoundedCornerShape(NutriRadius.xs)),
             color = barColor,
             trackColor = barColor.copy(alpha = 0.12f),
             strokeCap = androidx.compose.ui.graphics.StrokeCap.Round
@@ -810,8 +806,8 @@ internal fun DayOverviewDataRow(row: DayOverviewRow) {
 
 @Composable
 internal fun zoneColor(zone: String): Color = when (zone) {
-    "Defizit", "Im Ziel" -> StatusColors.Good
-    "Überschuss", "Plus" -> StatusColors.Bad
+    "Defizit", "Im Ziel" -> NutriColors.good
+    "Überschuss", "Plus" -> NutriColors.bad
     "Zu tief" -> Color(0xFFEF6C00)
     "Erhalt" -> MaterialTheme.colorScheme.primary
     else -> MaterialTheme.colorScheme.onSurfaceVariant
@@ -822,8 +818,8 @@ internal fun zoneColor(zone: String): Color = when (zone) {
 internal fun trendColor(deltaKg: Float?): Color =
     when {
         deltaKg == null -> MaterialTheme.colorScheme.onSurfaceVariant
-        deltaKg > 0.02f -> StatusColors.Bad
-        deltaKg < -0.02f -> StatusColors.Good
+        deltaKg > 0.02f -> NutriColors.bad
+        deltaKg < -0.02f -> NutriColors.good
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
@@ -838,7 +834,7 @@ internal fun formatPct(v: Float?): String =
 internal fun pctColor(v: Float?): Color =
     when {
         v == null -> MaterialTheme.colorScheme.onSurfaceVariant
-        v > 0.5f -> StatusColors.Bad
-        v < -0.5f -> StatusColors.Good
+        v > 0.5f -> NutriColors.bad
+        v < -0.5f -> NutriColors.good
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }

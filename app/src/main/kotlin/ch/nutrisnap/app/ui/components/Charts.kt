@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ch.nutrisnap.app.ui.theme.NutriRadius
 import ch.nutrisnap.app.ui.theme.NutriSpacing
-import ch.nutrisnap.app.ui.theme.MacroColors
+import ch.nutrisnap.app.ui.theme.NutriColors
 
 @Composable
 fun BarChart(
@@ -59,7 +59,7 @@ fun BarChart(
                     if (v > 0f) {
                         Text(
                             valueFormatter(v),
-                            fontSize = NutriFont.Tiny,
+                            fontSize = NutriFont.Caption,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -85,7 +85,7 @@ fun BarChart(
                     Spacer(Modifier.height(NutriSpacing.xs))
                     Text(
                         labels[i],
-                        fontSize = NutriFont.Tiny,
+                        fontSize = NutriFont.Caption,
                         fontWeight = if (i == highlightIndex) FontWeight.Bold else FontWeight.Normal,
                         color = if (i == highlightIndex) MaterialTheme.colorScheme.onSurface
                         else MaterialTheme.colorScheme.onSurfaceVariant
@@ -141,9 +141,9 @@ fun LineChart(
                 Modifier.width(yAxisWidth).fillMaxHeight(),
                 horizontalAlignment = Alignment.End
             ) {
-                Text(valueFormatter(max), fontSize = NutriFont.Tiny, color = axisLabelColor)
+                Text(valueFormatter(max), fontSize = NutriFont.Caption, color = axisLabelColor)
                 Spacer(Modifier.weight(1f))
-                Text(valueFormatter(min), fontSize = NutriFont.Tiny, color = axisLabelColor)
+                Text(valueFormatter(min), fontSize = NutriFont.Caption, color = axisLabelColor)
             }
             Spacer(Modifier.width(NutriSpacing.xs))
             Canvas(Modifier.weight(1f).fillMaxHeight()) {
@@ -235,7 +235,7 @@ fun LineChart(
                 xLabels.forEachIndexed { i, label ->
                     Text(
                         label,
-                        fontSize = NutriFont.Tiny,
+                        fontSize = NutriFont.Caption,
                         color = axisLabelColor,
                         modifier = Modifier.weight(1f),
                         textAlign = when (i) {

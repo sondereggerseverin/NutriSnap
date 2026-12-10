@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ch.nutrisnap.app.utils.FoodEmoji
+import ch.nutrisnap.app.ui.theme.NutriRadius
 
 /**
  * Einheitlicher Bild-Fallback für Lebensmittel ohne Foto (Suche, Hinzufügen, Vorlagen):
@@ -27,7 +28,7 @@ fun FoodThumbFallback(
     name: String,
     size: Dp,
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(10.dp)
+    shape: Shape = RoundedCornerShape(NutriRadius.sm)
 ) {
     val emoji = remember(name) { FoodEmoji.forName(name) }
     Box(

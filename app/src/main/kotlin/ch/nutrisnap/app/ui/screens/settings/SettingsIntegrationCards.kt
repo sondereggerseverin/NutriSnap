@@ -29,7 +29,7 @@ import ch.nutrisnap.app.ui.theme.AppTheme
 import ch.nutrisnap.app.ui.theme.KEY_AGGRESSIVE_SPORT_DAY
 import ch.nutrisnap.app.ui.theme.KEY_APP_THEME
 import ch.nutrisnap.app.ui.theme.KEY_MANUAL_ACTIVITY_ENABLED
-import ch.nutrisnap.app.ui.theme.MacroColors
+import ch.nutrisnap.app.ui.theme.NutriColors
 import ch.nutrisnap.app.ui.theme.NutriRadius
 import ch.nutrisnap.app.ui.theme.NutriSpacing
 import androidx.datastore.preferences.core.edit
@@ -109,7 +109,7 @@ fun HealthConnectCard() {
                             fontSize = NutriFont.Body,
                             fontWeight = FontWeight.Medium,
                             color = when (permissionsGranted) {
-                                true  -> MacroColors.calories
+                                true  -> NutriColors.calories
                                 else  -> MaterialTheme.colorScheme.onSurfaceVariant
                             }
                         )
@@ -177,7 +177,7 @@ fun HealthConnectCard() {
 fun AggressiveSportDayCard() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
-    val prefs by context.notifDataStore.data.collectAsStateWithLifecycle(initialValue = null)
+    val prefs = ch.nutrisnap.app.ui.theme.LocalUiPrefs.current
     val enabled = prefs?.get(KEY_AGGRESSIVE_SPORT_DAY) ?: false
 
     SettingsCard(title = "Sporttag-Modus", icon = Icons.Default.FitnessCenter) {
@@ -214,7 +214,7 @@ fun AggressiveSportDayCard() {
 fun ManualActivitySettingsCard() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
-    val prefs by context.notifDataStore.data.collectAsStateWithLifecycle(initialValue = null)
+    val prefs = ch.nutrisnap.app.ui.theme.LocalUiPrefs.current
     val enabled = prefs?.get(KEY_MANUAL_ACTIVITY_ENABLED) ?: false
 
     SettingsCard(title = "Manuelle Aktivität", icon = Icons.Default.DirectionsRun) {

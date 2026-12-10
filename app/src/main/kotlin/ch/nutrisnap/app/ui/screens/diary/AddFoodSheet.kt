@@ -37,14 +37,13 @@ import ch.nutrisnap.app.domain.EverydayServingSizes
 import ch.nutrisnap.app.domain.FoodPortionPresets
 import androidx.compose.ui.platform.LocalContext
 import ch.nutrisnap.app.ui.screens.settings.notifDataStore
-import ch.nutrisnap.app.ui.theme.KEY_TOGGLE_RECIPE_CHIP_SIZING
 import ch.nutrisnap.app.ui.components.EmptyState
 import ch.nutrisnap.app.ui.components.SectionHeader
 import ch.nutrisnap.app.ui.components.VoiceInputButton
 import ch.nutrisnap.app.ui.components.rememberNutriButtonStyle
 import ch.nutrisnap.app.ui.screens.barcode.BarcodeScannerScreen
 import ch.nutrisnap.app.ui.screens.scan.PhotoCaptureScreen
-import ch.nutrisnap.app.ui.theme.MacroColors
+import ch.nutrisnap.app.ui.theme.NutriColors
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import androidx.compose.ui.layout.ContentScale
@@ -460,7 +459,7 @@ private fun SavedMealsTab(
                                     .crossfade(false)
                                     .build(),
                                 contentDescription = m.template.name,
-                                modifier = Modifier.size(52.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp)),
+                                modifier = Modifier.size(52.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(NutriRadius.sm)),
                                 contentScale = ContentScale.Crop
                             )
                         } else {
@@ -644,7 +643,7 @@ private fun SearchTab(
         }
 
         LazyColumn(Modifier.heightIn(max = 300.dp)) {
-            items(results) { food ->
+            items(results, key = { it.barcode ?: it.favoriteKey() }) { food ->
                 val isFav = food.favoriteKey() in favoriteKeys
                 FoodResultRow(
                     food     = food,
@@ -723,20 +722,13 @@ private fun SearchTab(
         Spacer(Modifier.height(NutriSpacing.md))
         val presets = remember(food) { ch.nutrisnap.app.domain.FoodPortionPresets.forFood(food) }
         val hasRemembered = rememberedGrams != null && rememberedGrams!! > 0f
-        // Design-Toggle #20 "Portion-Chips größer" (Mehr → Design): klarerer
-        // Selected-State via Primary-Container statt Default-Secondary-Container.
-        val chipContext = LocalContext.current
-        val chipPrefs by chipContext.notifDataStore.data.collectAsStateWithLifecycle(initialValue = null)
-        val boldPortionChips = chipPrefs?.get(KEY_TOGGLE_RECIPE_CHIP_SIZING) ?: false
-        val portionChipColors = if (boldPortionChips) {
-            FilterChipDefaults.filterChipColors(
-                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer
-            )
-        } else {
-            FilterChipDefaults.filterChipColors()
-        }
+        // Ausgewählte Portion-Chips tragen den Primary-Container – der Default
+        // Secondary-Container war vom unselektierten Zustand kaum zu unterscheiden.
+        val portionChipColors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer
+        )
         if (hasRemembered || presets.isNotEmpty()) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(NutriSpacing.sm),
@@ -838,14 +830,14 @@ private fun SearchTab(
                 Text(
                     "${((food.calories ?: 0f) * grams / 100f).toInt()} kcal",
                     fontWeight = FontWeight.SemiBold,
-                    color = MacroColors.calories
+                    color = NutriColors.calories
                 )
-                Text("P ${((food.protein ?: 0f) * grams / 100f).toInt()}g", fontSize = NutriFont.Body, color = MacroColors.protein)
-                Text("K ${((food.carbs ?: 0f) * grams / 100f).toInt()}g", fontSize = NutriFont.Body, color = MacroColors.carbs)
-                Text("F ${((food.fat ?: 0f) * grams / 100f).toInt()}g", fontSize = NutriFont.Body, color = MacroColors.fat)
+                Text("P ${((food.protein ?: 0f) * grams / 100f).toInt()}g", fontSize = NutriFont.Body, color = NutriColors.protein)
+                Text("K ${((food.carbs ?: 0f) * grams / 100f).toInt()}g", fontSize = NutriFont.Body, color = NutriColors.carbs)
+                Text("F ${((food.fat ?: 0f) * grams / 100f).toInt()}g", fontSize = NutriFont.Body, color = NutriColors.fat)
                 val fiberG = (food.fiber ?: 0f) * grams / 100f
                 if (fiberG > 0f) {
-                    Text("B ${fiberG.toInt()}g", fontSize = NutriFont.Body, color = MacroColors.fiber)
+                    Text("B ${fiberG.toInt()}g", fontSize = NutriFont.Body, color = NutriColors.fiber)
                 }
             }
         }
@@ -928,7 +920,7 @@ private fun AiEstimateTab(
     var selectedMeal by remember { mutableStateOf(initialMeal ?: MealType.LUNCH) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val prefs by context.notifDataStore.data.collectAsStateWithLifecycle(initialValue = null)
+    val prefs = ch.nutrisnap.app.ui.theme.LocalUiPrefs.current
     val dishAiEnabled = prefs?.get(ch.nutrisnap.app.ui.theme.KEY_DISH_NAME_AI_ESTIMATE) ?: true
 
     fun runEstimate(name: String) {
@@ -1139,13 +1131,13 @@ private fun AiEstimateTab(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("${food.calories?.toInt() ?: "–"} kcal", fontWeight = FontWeight.Bold, color = MacroColors.calories)
-                        Text("P ${food.protein?.let { "%.1f".format(it) } ?: "–"} g", fontSize = NutriFont.Body, color = MacroColors.protein)
-                        Text("K ${food.carbs?.let { "%.1f".format(it) } ?: "–"} g", fontSize = NutriFont.Body, color = MacroColors.carbs)
-                        Text("F ${food.fat?.let { "%.1f".format(it) } ?: "–"} g", fontSize = NutriFont.Body, color = MacroColors.fat)
+                        Text("${food.calories?.toInt() ?: "–"} kcal", fontWeight = FontWeight.Bold, color = NutriColors.calories)
+                        Text("P ${food.protein?.let { "%.1f".format(it) } ?: "–"} g", fontSize = NutriFont.Body, color = NutriColors.protein)
+                        Text("K ${food.carbs?.let { "%.1f".format(it) } ?: "–"} g", fontSize = NutriFont.Body, color = NutriColors.carbs)
+                        Text("F ${food.fat?.let { "%.1f".format(it) } ?: "–"} g", fontSize = NutriFont.Body, color = NutriColors.fat)
                         val fiberVal = food.fiber
                         if (fiberVal != null && fiberVal > 0f) {
-                            Text("B ${"%.1f".format(fiberVal)} g", fontSize = NutriFont.Body, color = MacroColors.fiber)
+                            Text("B ${"%.1f".format(fiberVal)} g", fontSize = NutriFont.Body, color = NutriColors.fiber)
                         }
                     }
                     Text("pro 100 g", fontSize = NutriFont.Caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1284,10 +1276,10 @@ private fun ManualEntryTab(
 
         if (isValid) {
             Row(horizontalArrangement = Arrangement.spacedBy(NutriSpacing.lg)) {
-                Text("${kcal.toInt()} kcal", fontWeight = FontWeight.SemiBold, color = MacroColors.calories)
-                if (protein > 0) Text("P ${protein.toInt()}g", fontSize = NutriFont.Small, color = MacroColors.protein)
-                if (carbs > 0)   Text("K ${carbs.toInt()}g", fontSize = NutriFont.Small, color = MacroColors.carbs)
-                if (fat > 0)     Text("F ${fat.toInt()}g", fontSize = NutriFont.Small, color = MacroColors.fat)
+                Text("${kcal.toInt()} kcal", fontWeight = FontWeight.SemiBold, color = NutriColors.calories)
+                if (protein > 0) Text("P ${protein.toInt()}g", fontSize = NutriFont.Small, color = NutriColors.protein)
+                if (carbs > 0)   Text("K ${carbs.toInt()}g", fontSize = NutriFont.Small, color = NutriColors.carbs)
+                if (fat > 0)     Text("F ${fat.toInt()}g", fontSize = NutriFont.Small, color = NutriColors.fat)
             }
         }
 
@@ -1474,7 +1466,7 @@ private fun ServingSizeGuideDialog(
                             "${kcal.toInt()} kcal",
                             fontSize = NutriFont.Body,
                             fontWeight = FontWeight.SemiBold,
-                            color = MacroColors.calories
+                            color = NutriColors.calories
                         )
                     }
                     HorizontalDivider()
@@ -1550,7 +1542,7 @@ private fun FoodResultRow(
             "${food.calories?.toInt() ?: "–"} kcal",
             fontSize = NutriFont.Small,
             fontWeight = FontWeight.SemiBold,
-            color = MacroColors.calories
+            color = NutriColors.calories
         )
         trailingAction?.invoke()
     }

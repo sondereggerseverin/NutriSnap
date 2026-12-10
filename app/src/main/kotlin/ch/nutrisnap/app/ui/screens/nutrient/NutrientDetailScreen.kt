@@ -1,7 +1,7 @@
 package ch.nutrisnap.app.ui.screens.nutrient
 
 import ch.nutrisnap.app.ui.theme.NutriFont
-import ch.nutrisnap.app.ui.theme.StatusColors
+import ch.nutrisnap.app.ui.theme.NutriColors
 import android.app.Application
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -172,9 +172,9 @@ fun NutrientDetailScreen(
     LaunchedEffect(nutrientKey) { vm.load(nutrientKey) }
 
     val levelColor = when (state.level) {
-        PriorityNutrientLevel.OK -> StatusColors.Good
-        PriorityNutrientLevel.LOW -> StatusColors.Warning
-        PriorityNutrientLevel.CRITICAL -> StatusColors.Bad
+        PriorityNutrientLevel.OK -> NutriColors.good
+        PriorityNutrientLevel.LOW -> NutriColors.warning
+        PriorityNutrientLevel.CRITICAL -> NutriColors.bad
         PriorityNutrientLevel.UNKNOWN -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
@@ -231,7 +231,7 @@ fun NutrientDetailScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(8.dp)
-                                    .clip(RoundedCornerShape(4.dp)),
+                                    .clip(RoundedCornerShape(NutriRadius.xs)),
                                 color = levelColor,
                                 trackColor = levelColor.copy(alpha = 0.15f)
                             )

@@ -31,7 +31,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ch.nutrisnap.app.domain.UrlExtractor
-import ch.nutrisnap.app.ui.theme.MacroColors
+import ch.nutrisnap.app.ui.theme.NutriColors
+import ch.nutrisnap.app.ui.theme.NutriRadius
 
 // ── Import Sheet ──────────────────────────────────────────────────────────────
 @OptIn(ExperimentalMaterial3Api::class)
@@ -179,7 +180,7 @@ fun ImportSheet(
                 // Instagram-specific import button
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(NutriRadius.md),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
                     )
@@ -242,14 +243,14 @@ fun ImportSheet(
 
                 OutlinedTextField(value=url, onValueChange={url=it}, label={Text("URL einfügen")},
                     leadingIcon={Icon(Icons.Default.Link,null)}, modifier=Modifier.fillMaxWidth(), singleLine=true, isError=error!=null)
-                if (error != null) Text(error, color=MaterialTheme.colorScheme.error, fontSize=13.sp, modifier=Modifier.padding(top=4.dp))
+                if (error != null) Text(error, color=MaterialTheme.colorScheme.error, fontSize=NutriFont.Body, modifier=Modifier.padding(top=4.dp))
 
                 // Hybrid: bei Instagram/TikTok optional Rezept-Screenshot(s) anhängen
                 if (isSocial && url.isNotBlank()) {
                     Spacer(Modifier.height(12.dp))
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(NutriRadius.md),
                         colors = CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f)
                         )
@@ -373,8 +374,8 @@ fun ImportSheet(
                 Row(verticalAlignment=Alignment.CenterVertically) {
                     if (!openAtManualCaption) IconButton(onClick={showManual=false}) { Icon(Icons.AutoMirrored.Filled.ArrowBack,"Zurück") }
                     Column(Modifier.weight(1f)) {
-                        Text("Caption einfügen", fontWeight=FontWeight.Bold, fontSize=18.sp)
-                        if (openAtManualCaption) Text("Instagram blockiert automatischen Import.", fontSize=12.sp, color=MaterialTheme.colorScheme.error)
+                        Text("Caption einfügen", fontWeight=FontWeight.Bold, fontSize=NutriFont.TitleLarge)
+                        if (openAtManualCaption) Text("Instagram blockiert automatischen Import.", fontSize=NutriFont.Small, color=MaterialTheme.colorScheme.error)
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -430,7 +431,7 @@ fun BatchImportSheet(
             // Instagram multi-import card
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(NutriRadius.md),
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.3f)
                 )
@@ -496,7 +497,7 @@ fun BatchImportSheet(
                     Spacer(Modifier.height(6.dp))
                     LinearProgressIndicator(
                         progress = { progress },
-                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(NutriRadius.xs)),
                         color = MaterialTheme.colorScheme.primary,
                         trackColor = MaterialTheme.colorScheme.surfaceVariant
                     )
@@ -512,7 +513,7 @@ fun BatchImportSheet(
                             val (icon, tint) = when (item.status) {
                                 BatchStatus.PENDING -> Icons.Default.Schedule to MaterialTheme.colorScheme.onSurfaceVariant
                                 BatchStatus.RUNNING  -> Icons.Default.Sync      to MaterialTheme.colorScheme.primary
-                                BatchStatus.DONE     -> Icons.Default.CheckCircle to MacroColors.calories
+                                BatchStatus.DONE     -> Icons.Default.CheckCircle to NutriColors.calories
                                 BatchStatus.ERROR    -> Icons.Default.Error     to MaterialTheme.colorScheme.error
                             }
                             Icon(icon, null, Modifier.size(18.dp), tint = tint)

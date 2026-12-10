@@ -30,8 +30,6 @@ import ch.nutrisnap.app.ui.components.MacroRing
 import androidx.datastore.preferences.core.edit
 import kotlinx.coroutines.launch
 import ch.nutrisnap.app.ui.screens.settings.notifDataStore
-import ch.nutrisnap.app.ui.theme.KEY_FRESH_HOME
-import ch.nutrisnap.app.ui.theme.KEY_FRESH_UI
 import ch.nutrisnap.app.ui.theme.*
 import ch.nutrisnap.app.ui.viewmodel.HealthConnectViewModel
 
@@ -61,10 +59,9 @@ fun HomeScreen(
     var showActivityDialog by remember { mutableStateOf(false) }
     val window = ch.nutrisnap.app.ui.rememberWindowInfo()
     val homeContext = LocalContext.current
-    val homePrefs by homeContext.notifDataStore.data.collectAsStateWithLifecycle(initialValue = null)
-    val reorderHome = homePrefs?.get(KEY_TOGGLE_HOME_REORDER) ?: true
-    val mergeActivityCards = (homePrefs?.get(KEY_TOGGLE_HOME_ACTIVITY_MERGE) ?: true) && state.manualActivityEnabled
-    val showNavShortcuts = homePrefs?.get(KEY_TOGGLE_NAV_SHORTCUTS) ?: false
+    val homePrefs = ch.nutrisnap.app.ui.theme.LocalUiPrefs.current
+    // Aktivitäts- und Gewichtskarte liegen zusammen, solange manuelle Aktivität aktiv ist.
+    val mergeActivityCards = state.manualActivityEnabled
     val scope = rememberCoroutineScope()
 
     // Täglicher Gewichtsdialog: einmal pro Tag beim Öffnen von Home, wenn noch kein Eintrag.
@@ -169,9 +166,6 @@ fun HomeScreen(
                         onLabelScan = onNavigateToLabelScan
                     )
                 }
-                if (showNavShortcuts) {
-                    item { HomeNavShortcuts(onNavigateToCustomFoods, onNavigateToMealTemplates) }
-                }
                 if (state.isViewingToday) {
                     item {
                         WhatToCookHomeCard(onClick = onNavigateToCookSuggestions)
@@ -181,13 +175,10 @@ fun HomeScreen(
                     AnalysisHomeCard(onClick = onNavigateToAnalysis)
                 }
             }
-            if (reorderHome) {
-                // Design-Toggle #16 "Home-Reihenfolge neu": Ring → Meals → Makros → Activity.
-                // Scan-Zugriff und Kochvorschläge sind Zusatz-Widgets, keine der vier
-                // Kern-Sektionen – rücken hinter Activity, vor dem Streak.
-                item { CalorieBreakdownCard(state) }
-                activityItems()
-                if (homePrefs?.get(KEY_WATER_TRACKER_ENABLED) ?: true) {
+            // Reihenfolge: Ring → Mahlzeiten → Makros → Aktivität → Wasser → Zusatz-Widgets.
+            item { CalorieBreakdownCard(state) }
+            activityItems()
+            if (homePrefs?.get(KEY_WATER_TRACKER_ENABLED) ?: true) {
                 item {
                     WaterTrackerCard(
                         waterMl = state.waterMl,
@@ -195,25 +186,9 @@ fun HomeScreen(
                         onAdd250 = { vm.addWater(250) },
                         onAdd = { vm.addWater(it) }
                     )
-                }
-                }
-                extraItems()
-            } else {
-                extraItems()
-                // Breakdown unter den Mahlzeiten, damit Ring + 4 Kacheln ohne Scrollen passen
-                item { CalorieBreakdownCard(state) }
-                activityItems()
-                if (homePrefs?.get(KEY_WATER_TRACKER_ENABLED) ?: true) {
-                item {
-                    WaterTrackerCard(
-                        waterMl = state.waterMl,
-                        goalMl = state.waterGoalMl,
-                        onAdd250 = { vm.addWater(250) },
-                        onAdd = { vm.addWater(it) }
-                    )
-                }
                 }
             }
+            extraItems()
             item { StreakCard(state.streak) }
         }
     }

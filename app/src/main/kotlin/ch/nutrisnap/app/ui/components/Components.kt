@@ -6,65 +6,46 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ch.nutrisnap.app.domain.MICRO_META
 import ch.nutrisnap.app.domain.MICRO_MINERALS
 import ch.nutrisnap.app.domain.MICRO_OTHER
 import ch.nutrisnap.app.domain.MICRO_VITAMINS
 import ch.nutrisnap.app.domain.NRV_REFERENCE
-import ch.nutrisnap.app.ui.screens.settings.notifDataStore
-import ch.nutrisnap.app.ui.theme.KEY_TOGGLE_CARD_ELEVATION
-import ch.nutrisnap.app.ui.theme.KEY_TOGGLE_PROGRESS_BAR_COLOR_SHIFT
-import ch.nutrisnap.app.ui.theme.KEY_TOGGLE_BUTTON_STANDARD_SIZING
-import ch.nutrisnap.app.ui.theme.MacroColors
+import ch.nutrisnap.app.ui.theme.NutriColors
+import ch.nutrisnap.app.ui.theme.NutriElevation
 import ch.nutrisnap.app.ui.theme.NutriRadius
+import ch.nutrisnap.app.ui.theme.NutriTouchTarget
 import ch.nutrisnap.app.ui.theme.NutriSpacing
 
 /**
- * Design-Toggle #10 "Card-Elevation erhöhen" (Mehr → Design).
- * Zentraler Ersatz für die ~193 einzeln aufgesetzten `Card(...)`-Stellen mit dem
- * "flachen" Standard-Look (1dp / surface / weiss). Default = exakt das bisherige
- * Verhalten (1dp, surface). Bei aktiviertem Toggle: 2dp Elevation + surfaceContainer
- * statt weiss – A/B-vergleichbar, bevor es fest verdrahtet wird (siehe
- * docs/design-audit-2026-08.md §4.3).
+ * Neutrale Standardkarte: weisse/surface-Fläche, 1dp, NutriRadius.lg. Zentraler
+ * Ersatz für die verstreut aufgesetzten `Card(...)`-Stellen. Karten mit bewusst
+ * eingefärbtem Container (Makro-Tint, secondaryContainer, reine Border-Karten)
+ * bleiben eigenständige `Card(...)`.
  *
- * Nur für die "neutralen" Karten gedacht (containerColor = surface/weiss). Karten mit
- * bewusst eingefärbtem Container (z. B. MacroColors-Tint, secondaryContainer, reine
- * Border-Karten ohne Elevation) bleiben unverändert `Card(...)` – die würden vom
- * Toggle sonst falsch überschrieben.
- */
-/**
- * Design-Toggle #19 "Button-Standardgröße" (Mehr → Design, Default AN – anders als
- * die meisten Toggles hier, da einheitliche Buttonhöhe/-form als Zielzustand gilt).
- * Vereinheitlicht Höhe (48dp Mindesthöhe statt je nach Variante 40/48dp durcheinander)
- * und Form (NutriRadius.md statt M3-Standard-Pillenform) über `Button`/`OutlinedButton`/
- * `FilledTonalButton`/`TextButton` hinweg. Bei ausgeschaltetem Toggle: reines
- * `ButtonDefaults.shape` (= M3-Standardform für alle vier Button-Varianten identisch)
- * und keine Höhen-Modifikation – exakt das bisherige, uneinheitliche Verhalten.
+ * Einheitliche Buttonhöhe (48dp) und -form (NutriRadius.md) über `Button`/
+ * `OutlinedButton`/`FilledTonalButton`/`TextButton` hinweg.
  */
 data class NutriButtonStyle(val modifier: Modifier, val shape: Shape)
 
+private val NutriButtonStyleDefault = NutriButtonStyle(
+    modifier = Modifier.heightIn(min = NutriTouchTarget.min),
+    shape = RoundedCornerShape(NutriRadius.md)
+)
+
+/** Einheitliche Buttonhöhe und -form über alle Button-Varianten hinweg. */
+fun nutriButtonStyle(): NutriButtonStyle = NutriButtonStyleDefault
+
 @Composable
-fun rememberNutriButtonStyle(): NutriButtonStyle {
-    val context = LocalContext.current
-    val prefs by context.notifDataStore.data.collectAsStateWithLifecycle(initialValue = null)
-    val standard = prefs?.get(KEY_TOGGLE_BUTTON_STANDARD_SIZING) ?: true
-    return if (standard) {
-        NutriButtonStyle(Modifier.heightIn(min = 48.dp), RoundedCornerShape(NutriRadius.md))
-    } else {
-        NutriButtonStyle(Modifier, ButtonDefaults.shape)
-    }
-}
+fun rememberNutriButtonStyle(): NutriButtonStyle = NutriButtonStyleDefault
 
 @Composable
 fun NutriCard(
@@ -73,13 +54,8 @@ fun NutriCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val context = LocalContext.current
-    val prefs by context.notifDataStore.data.collectAsStateWithLifecycle(initialValue = null)
-    val elevated = prefs?.get(KEY_TOGGLE_CARD_ELEVATION) ?: false
-    val colors = CardDefaults.cardColors(
-        containerColor = if (elevated) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surface
-    )
-    val elevation = CardDefaults.cardElevation(if (elevated) 2.dp else 1.dp)
+    val colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    val elevation = CardDefaults.cardElevation(NutriElevation.card)
     if (onClick != null) {
         Card(onClick = onClick, modifier = modifier, shape = shape, colors = colors, elevation = elevation, content = content)
     } else {
@@ -115,7 +91,7 @@ fun MacroBar(
                     Text(
                         "${calories.toInt()}",
                         fontWeight = FontWeight.Bold,
-                        fontSize = 28.sp,
+                        fontSize = NutriFont.DisplayLarge,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
@@ -129,7 +105,7 @@ fun MacroBar(
                         "${remaining.toInt()}",
                         fontWeight = FontWeight.Bold,
                         fontSize = NutriFont.Display,
-                        color = if (remaining > 0) MacroColors.calories else MaterialTheme.colorScheme.error
+                        color = if (remaining > 0) NutriColors.calories else MaterialTheme.colorScheme.error
                     )
                     Text(
                         if (remaining > 0) "übrig" else "überschritten",
@@ -146,8 +122,8 @@ fun MacroBar(
                 modifier        = Modifier
                     .fillMaxWidth()
                     .height(10.dp)
-                    .clip(RoundedCornerShape(5.dp)),
-                color           = if (progress < 1f) MacroColors.calories else MaterialTheme.colorScheme.error,
+                    .clip(RoundedCornerShape(NutriRadius.xs)),
+                color           = if (progress < 1f) NutriColors.calories else MaterialTheme.colorScheme.error,
                 trackColor      = MaterialTheme.colorScheme.surfaceVariant,
                 strokeCap       = androidx.compose.ui.graphics.StrokeCap.Round
             )
@@ -158,9 +134,9 @@ fun MacroBar(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
-                MacroChip("Protein",  protein, MacroColors.protein)
-                MacroChip("Kohlenh.", carbs,   MacroColors.carbs)
-                MacroChip("Fett",     fat,     MacroColors.fat)
+                MacroChip("Protein",  protein, NutriColors.protein)
+                MacroChip("Kohlenh.", carbs,   NutriColors.carbs)
+                MacroChip("Fett",     fat,     NutriColors.fat)
             }
         }
     }
@@ -177,19 +153,16 @@ fun NutritionFactsProgress(
     fat: Float,      fatGoal: Float,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
-    val prefs by context.notifDataStore.data.collectAsStateWithLifecycle(initialValue = null)
-    val colorShiftOnOverGoal = prefs?.get(KEY_TOGGLE_PROGRESS_BAR_COLOR_SHIFT) ?: false
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(NutriRadius.md),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
     ) {
         Column(Modifier.padding(NutriSpacing.lg), verticalArrangement = Arrangement.spacedBy(NutriSpacing.md)) {
-            NutritionProgressRow("Kalorien", calories, caloriesGoal, "Cal", MacroColors.calories, colorShiftOnOverGoal)
-            NutritionProgressRow("Kohlenh.", carbs, carbsGoal, "g", MacroColors.carbs, colorShiftOnOverGoal)
-            NutritionProgressRow("Protein", protein, proteinGoal, "g", MacroColors.protein, colorShiftOnOverGoal)
-            NutritionProgressRow("Fett", fat, fatGoal, "g", MacroColors.fat, colorShiftOnOverGoal)
+            NutritionProgressRow("Kalorien", calories, caloriesGoal, "Cal", NutriColors.calories)
+            NutritionProgressRow("Kohlenh.", carbs, carbsGoal, "g", NutriColors.carbs)
+            NutritionProgressRow("Protein", protein, proteinGoal, "g", NutriColors.protein)
+            NutritionProgressRow("Fett", fat, fatGoal, "g", NutriColors.fat)
         }
     }
 }
@@ -200,12 +173,13 @@ private fun NutritionProgressRow(
     value: Float,
     goal: Float,
     unit: String,
-    color: Color,
-    colorShiftOnOverGoal: Boolean = false
+    color: Color
 ) {
     val progress = (value / goal.coerceAtLeast(1f)).coerceIn(0f, 1f)
     val overGoal = value > goal && goal > 0f
-    val barColor = if (colorShiftOnOverGoal && overGoal) MaterialTheme.colorScheme.error else color
+    // Überschreitung ist eine Aussage, nicht nur ein voller Balken – daher immer
+    // als Fehlerfarbe, nicht nur optional.
+    val barColor = if (overGoal) MaterialTheme.colorScheme.error else color
     Column {
         Row(
             Modifier.fillMaxWidth(),
@@ -225,7 +199,7 @@ private fun NutritionProgressRow(
             modifier   = Modifier
                 .fillMaxWidth()
                 .height(6.dp)
-                .clip(RoundedCornerShape(3.dp)),
+                .clip(RoundedCornerShape(NutriRadius.xs)),
             color      = barColor,
             trackColor = MaterialTheme.colorScheme.surfaceVariant,
             strokeCap  = androidx.compose.ui.graphics.StrokeCap.Round
@@ -317,7 +291,7 @@ fun SectionHeader(title: String, action: (@Composable () -> Unit)? = null) {
         Text(
             title,
             fontWeight = FontWeight.Bold,
-            fontSize = 17.sp,
+            fontSize = NutriFont.Title,
             color = MaterialTheme.colorScheme.onBackground
         )
         action?.invoke()

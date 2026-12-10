@@ -10,12 +10,16 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import ch.nutrisnap.app.data.repository.OffCatalogImporter
 import ch.nutrisnap.app.data.api.GroqApiKey
+import ch.nutrisnap.app.ui.screens.settings.notifDataStore
+import ch.nutrisnap.app.ui.theme.UiPrefsBootstrap
 import ch.nutrisnap.app.utils.CrashLogger
 import ch.nutrisnap.app.widget.WidgetUpdater
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.launch
 
 /**
@@ -30,6 +34,16 @@ class NutriSnapApplication : Application() {
 
         CrashLogger.init(this)
         GroqApiKey.init(this)
+
+        // UI-Preferences (Theme, Layout-Optionen) einmal synchron lesen, bevor die erste
+        // Composition läuft. Ohne das startet die App mit Fallback-Theme und Fallback-
+        // Grössen und layoutet direkt danach den ganzen Baum neu – sichtbar als
+        // Farbsprung plus Ruckler beim Start. Die Datei ist klein (wenige KB).
+        runCatching {
+            UiPrefsBootstrap.initial = runBlocking { notifDataStore.data.first() }
+        }.onFailure {
+            CrashLogger.recordError(this, "UiPrefsBootstrap", "Preferences nicht vorab lesbar", it)
+        }
 
         // Homescreen-Widget: Kontext + Mitternachts-Refresh
         WidgetUpdater.init(this)

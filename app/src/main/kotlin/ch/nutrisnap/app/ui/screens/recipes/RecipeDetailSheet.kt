@@ -41,11 +41,11 @@ import ch.nutrisnap.app.domain.joinIngredientLine
 import ch.nutrisnap.app.domain.normalizeForCoverageMatch
 import ch.nutrisnap.app.ui.components.MicronutrientTable
 import ch.nutrisnap.app.ui.screens.settings.notifDataStore
-import ch.nutrisnap.app.ui.theme.KEY_FRESH_RECIPE_DETAIL
-import ch.nutrisnap.app.ui.theme.KEY_FRESH_UI
-import ch.nutrisnap.app.ui.theme.MacroColors
+import ch.nutrisnap.app.ui.theme.NutriColors
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import ch.nutrisnap.app.ui.theme.NutriPillShape
+import ch.nutrisnap.app.ui.theme.NutriRadius
 
 // ── Detail Sheet ──────────────────────────────────────────────────────────────
 @OptIn(ExperimentalMaterial3Api::class)
@@ -80,9 +80,7 @@ fun RecipeDetailSheet(
     onReimportHighQuality: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
-    val prefs by context.notifDataStore.data.collectAsStateWithLifecycle(initialValue = null)
-    val freshRecipeDetail = (prefs?.get(KEY_FRESH_RECIPE_DETAIL) ?: false) ||
-        (prefs?.get(KEY_FRESH_UI) ?: false)
+    val prefs = ch.nutrisnap.app.ui.theme.LocalUiPrefs.current
     var servings   by remember(recipe.id) { mutableStateOf(recipe.servings) }
     var metricMode by remember { mutableStateOf(false) }
     val ratio      = servings.toFloat() / recipe.servings.coerceAtLeast(1).toFloat()
@@ -120,14 +118,14 @@ fun RecipeDetailSheet(
             // ── Kompakter Kopf: Bild + Titel + Meta + 1-Zeilen-Makros ─────────
             item {
                 Card(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(NutriRadius.md),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     RecipeThumbnail(
                         recipe = recipe,
                         modifier = Modifier.fillMaxWidth().height(140.dp),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(NutriRadius.md),
                         onRetryImage = onRetryImage,
                         imageRefreshStatus = imageRefreshStatus
                     )
@@ -189,7 +187,7 @@ fun RecipeDetailSheet(
                 }
                 if (recipe.nextTimeNote.isNotBlank()) {
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(NutriRadius.sm),
                         color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.55f),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -221,7 +219,7 @@ fun RecipeDetailSheet(
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(NutriRadius.md))
                         .background(MaterialTheme.colorScheme.surfaceVariant)
                         .padding(horizontal = 10.dp, vertical = 6.dp)
                 ) {
@@ -231,7 +229,7 @@ fun RecipeDetailSheet(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text("Portionen", fontWeight = FontWeight.SemiBold, fontSize = NutriFont.Body)
-                        Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surface) {
+                        Surface(shape = NutriPillShape, color = MaterialTheme.colorScheme.surface) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(0.dp),
@@ -449,7 +447,7 @@ fun RecipeDetailSheet(
                                     singleLine = true,
                                     textStyle = LocalTextStyle.current.copy(fontSize = NutriFont.Body, fontWeight = FontWeight.Bold),
                                     placeholder = { Text("Abschnittsname", fontSize = NutriFont.Caption) },
-                                    shape = RoundedCornerShape(8.dp),
+                                    shape = RoundedCornerShape(NutriRadius.sm),
                                     leadingIcon = {
                                         Icon(Icons.Default.Title, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
                                     }
@@ -491,7 +489,7 @@ fun RecipeDetailSheet(
                                     textStyle = LocalTextStyle.current.copy(fontSize = NutriFont.BodyLarge, fontWeight = FontWeight.Bold),
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                     placeholder = { Text("Menge", fontSize = NutriFont.Caption) },
-                                    shape = RoundedCornerShape(8.dp)
+                                    shape = RoundedCornerShape(NutriRadius.sm)
                                 )
 
                                 // Unit dropdown
@@ -506,7 +504,7 @@ fun RecipeDetailSheet(
                                         trailingIcon = {
                                             Icon(Icons.Default.ArrowDropDown, null, Modifier.size(16.dp))
                                         },
-                                        shape = RoundedCornerShape(8.dp)
+                                        shape = RoundedCornerShape(NutriRadius.sm)
                                     )
                                     DropdownMenu(
                                         expanded = unitExpanded,
@@ -540,7 +538,7 @@ fun RecipeDetailSheet(
                                     singleLine = true,
                                     textStyle = LocalTextStyle.current.copy(fontSize = NutriFont.Body),
                                     placeholder = { Text("Zutat", fontSize = NutriFont.Caption) },
-                                    shape = RoundedCornerShape(8.dp)
+                                    shape = RoundedCornerShape(NutriRadius.sm)
                                 )
                             }
 
@@ -633,27 +631,18 @@ fun RecipeDetailSheet(
                         key = { index, pair -> "${index}\u0000${pair.first}\u0000${pair.second}" }
                     ) { _, (header, rawLine) ->
                         if (header != null) {
-                            Spacer(Modifier.height(if (freshRecipeDetail) 14.dp else 10.dp))
-                            if (freshRecipeDetail) {
-                                Text(
-                                    header.uppercase(),
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = NutriFont.Caption,
-                                    letterSpacing = 0.8.sp,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                HorizontalDivider(
-                                    Modifier.padding(top = 4.dp, bottom = 2.dp),
-                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
-                                )
-                            } else {
-                                Text(
-                                    header,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = NutriFont.Body,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
+                            Spacer(Modifier.height(NutriSpacing.md))
+                            Text(
+                                header.uppercase(),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = NutriFont.Caption,
+                                letterSpacing = 0.8.sp,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            HorizontalDivider(
+                                Modifier.padding(top = NutriSpacing.xs, bottom = 2.dp),
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+                            )
                         } else if (rawLine.isNotBlank()) {
                             val scaled = if (ratio != 1f) scaleNumbers(rawLine, ratio) else rawLine
                             val display = if (metricMode) convertToMetric(scaled) else scaled
@@ -666,11 +655,11 @@ fun RecipeDetailSheet(
                             val (statusIcon, statusColor, statusLabel) = when {
                                 match?.matchedFoodItemId != null ||
                                     (match != null && match.matchSource != MatchSource.UNMATCHED) ->
-                                    Triple(Icons.Default.CheckCircle, MacroColors.calories, "Verifiziert")
+                                    Triple(Icons.Default.CheckCircle, NutriColors.calories, "Verifiziert")
                                 hasAmount ->
                                     Triple(
                                         Icons.Default.RadioButtonUnchecked,
-                                        MacroColors.carbs,
+                                        NutriColors.carbs,
                                         "Menge erkannt – noch nicht verifiziert"
                                     )
                                 else ->
@@ -681,7 +670,7 @@ fun RecipeDetailSheet(
                                     )
                             }
                             Row(
-                                Modifier.fillMaxWidth().padding(vertical = if (freshRecipeDetail) 4.dp else 3.dp),
+                                Modifier.fillMaxWidth().padding(vertical = NutriSpacing.xs),
                                 verticalAlignment = Alignment.Top
                             ) {
                                 Icon(
@@ -691,7 +680,7 @@ fun RecipeDetailSheet(
                                     modifier = Modifier.size(16.dp).padding(top = 2.dp)
                                 )
                                 Spacer(Modifier.width(6.dp))
-                                if (freshRecipeDetail && hasAmount) {
+                                if (hasAmount) {
                                     // Ausgerichtete Spalten: Menge | Einheit | Name
                                     Text(
                                         parsed.amount,
@@ -739,11 +728,11 @@ fun RecipeDetailSheet(
                 items(steps.size) { idx ->
                     val step = steps[idx].replaceFirst(Regex("""^\d+[.)]\s*"""), "")
                     Row(Modifier.fillMaxWidth().padding(vertical=6.dp), verticalAlignment=Alignment.Top) {
-                        Surface(shape=RoundedCornerShape(50), color=MaterialTheme.colorScheme.primaryContainer, modifier=Modifier.size(26.dp)) {
-                            Box(contentAlignment=Alignment.Center) { Text("${idx+1}", fontSize=12.sp, fontWeight=FontWeight.Bold, color=MaterialTheme.colorScheme.onPrimaryContainer) }
+                        Surface(shape=NutriPillShape, color=MaterialTheme.colorScheme.primaryContainer, modifier=Modifier.size(26.dp)) {
+                            Box(contentAlignment=Alignment.Center) { Text("${idx+1}", fontSize=NutriFont.Small, fontWeight=FontWeight.Bold, color=MaterialTheme.colorScheme.onPrimaryContainer) }
                         }
                         Spacer(Modifier.width(10.dp))
-                        Text(step, fontSize=14.sp, lineHeight=21.sp, modifier=Modifier.weight(1f))
+                        Text(step, fontSize=NutriFont.Body, lineHeight=21.sp, modifier=Modifier.weight(1f))
                     }
                 }
                 item { Spacer(Modifier.height(16.dp)) }
@@ -818,7 +807,7 @@ fun RecipeDetailSheet(
                     } ?: estimatedRaw
                     Card(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(NutriRadius.md),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -988,7 +977,7 @@ internal fun NutritionAnalysisCard(
 
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(NutriRadius.md),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
@@ -1082,7 +1071,7 @@ internal fun NutritionAnalysisCard(
                             if (result != null && !result.fiberComplete) {
                                 Text(
                                     "Ballaststoffe unvollständig (DB oft ohne Fiber-Wert)",
-                                    fontSize = NutriFont.Tiny,
+                                    fontSize = NutriFont.Caption,
                                     color = MaterialTheme.colorScheme.error
                                 )
                             }
@@ -1097,7 +1086,7 @@ internal fun NutritionAnalysisCard(
                                 Text(
                                     "${r.matchedCount}/${r.totalCount} Zutaten gefunden" +
                                         if (r.estimatedCount > 0) " · ${r.estimatedCount} KI-geschätzt" else "",
-                                    fontSize = NutriFont.Tiny,
+                                    fontSize = NutriFont.Caption,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
                                 )
                             }
@@ -1124,14 +1113,14 @@ internal fun NutritionAnalysisCard(
 
 @Composable internal fun SectionHeader(text: String, trailing: @Composable (() -> Unit)? = null) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.SpaceBetween, verticalAlignment=Alignment.CenterVertically) {
-        Text(text, fontWeight=FontWeight.Bold, fontSize=16.sp)
+        Text(text, fontWeight=FontWeight.Bold, fontSize=NutriFont.Title)
         trailing?.invoke()
     }
     HorizontalDivider(Modifier.padding(top=4.dp), thickness=1.dp, color=MaterialTheme.colorScheme.outlineVariant)
 }
 @Composable internal fun MetaBadge(text: String) {
-    Surface(shape=RoundedCornerShape(20.dp), color=MaterialTheme.colorScheme.secondaryContainer) {
-        Text(text, fontSize=11.sp, modifier=Modifier.padding(horizontal=8.dp, vertical=3.dp),
+    Surface(shape=RoundedCornerShape(NutriRadius.xl), color=MaterialTheme.colorScheme.secondaryContainer) {
+        Text(text, fontSize=NutriFont.Caption, modifier=Modifier.padding(horizontal=8.dp, vertical=3.dp),
             color=MaterialTheme.colorScheme.onSecondaryContainer)
     }
 }
@@ -1157,7 +1146,7 @@ internal fun NutrientSummaryStrip(recipe: Recipe) {
     if (parts.isEmpty()) return
 
     Surface(
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(NutriRadius.sm),
         color = MaterialTheme.colorScheme.surfaceVariant,
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -1196,17 +1185,17 @@ private fun SubNutrientRow(label: String, value: String, highlight: Boolean = fa
     Column(horizontalAlignment=Alignment.CenterHorizontally) {
         Text(
             value, fontWeight=FontWeight.Bold,
-            fontSize = ch.nutrisnap.app.ui.theme.primaryNumberFontSize(18.sp),
+            fontSize = NutriFont.TitleLarge,
             color=MaterialTheme.colorScheme.onPrimaryContainer
         )
         Text(
             unit,
-            fontSize = ch.nutrisnap.app.ui.theme.secondaryNumberFontSize(10.sp),
+            fontSize = NutriFont.Caption,
             color=MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha=0.7f)
         )
         Text(
             label,
-            fontSize = ch.nutrisnap.app.ui.theme.secondaryNumberFontSize(10.sp),
+            fontSize = NutriFont.Caption,
             color=MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha=0.7f)
         )
     }

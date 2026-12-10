@@ -60,6 +60,10 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = true
+            // R8 entfernt ungenutzte Klassen bereits; ohne Resource-Shrinking bleiben
+            // die Drawables/Strings der grossen Abhängigkeiten (material-icons-extended,
+            // ML Kit, iText) trotzdem vollständig im APK.
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }

@@ -51,9 +51,9 @@ import ch.nutrisnap.app.domain.EverydayServingSizes
 import ch.nutrisnap.app.ui.screens.barcode.BarcodeScannerScreen
 import ch.nutrisnap.app.ui.screens.scan.PhotoCaptureScreen
 import android.graphics.Bitmap
-import ch.nutrisnap.app.ui.screens.settings.notifDataStore
+import ch.nutrisnap.app.ui.theme.NutriTouchTarget
 import androidx.compose.ui.graphics.Color
-import ch.nutrisnap.app.ui.theme.MacroColors
+import ch.nutrisnap.app.ui.theme.NutriColors
 import coil.compose.AsyncImage
 import ch.nutrisnap.app.ui.theme.NutriRadius
 import ch.nutrisnap.app.ui.theme.NutriSpacing
@@ -119,7 +119,7 @@ private fun CompactDayOverview(
                     Text(
                         "${calories.toInt()}",
                         fontWeight = FontWeight.Bold,
-                        fontSize = ch.nutrisnap.app.ui.theme.primaryNumberFontSize(20.sp),
+                        fontSize = NutriFont.Headline,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
@@ -133,7 +133,7 @@ private fun CompactDayOverview(
                     if (remaining >= 0) "${remaining.toInt()} kcal übrig" else "${-remaining.toInt()} kcal über",
                     fontSize = NutriFont.Small,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (remaining >= 0) MacroColors.calories else MaterialTheme.colorScheme.error
+                    color = if (remaining >= 0) NutriColors.calories else MaterialTheme.colorScheme.error
                 )
             }
 
@@ -144,8 +144,8 @@ private fun CompactDayOverview(
                 modifier   = Modifier
                     .fillMaxWidth()
                     .height(6.dp)
-                    .clip(RoundedCornerShape(3.dp)),
-                color      = if (progress < 1f) MacroColors.calories else MaterialTheme.colorScheme.error,
+                    .clip(RoundedCornerShape(NutriRadius.xs)),
+                color      = if (progress < 1f) NutriColors.calories else MaterialTheme.colorScheme.error,
                 trackColor = MaterialTheme.colorScheme.surfaceVariant,
                 strokeCap  = androidx.compose.ui.graphics.StrokeCap.Round
             )
@@ -156,10 +156,10 @@ private fun CompactDayOverview(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                MiniMacroStat("Protein", protein, MacroColors.protein)
-                MiniMacroStat("Kohlenh.", carbs, MacroColors.carbs)
-                MiniMacroStat("Fett", fat, MacroColors.fat)
-                MiniMacroStat("Ballast.", fiber, MacroColors.fiber)
+                MiniMacroStat("Protein", protein, NutriColors.protein)
+                MiniMacroStat("Kohlenh.", carbs, NutriColors.carbs)
+                MiniMacroStat("Fett", fat, NutriColors.fat)
+                MiniMacroStat("Ballast.", fiber, NutriColors.fiber)
             }
         }
     }
@@ -220,7 +220,7 @@ fun DiaryScreen(
     var macroEditField by remember { mutableStateOf<MacroField?>(null) }
     var expandedNutrition by remember { mutableStateOf<MealType?>(null) }
     val context = androidx.compose.ui.platform.LocalContext.current
-    val mealPrefs by context.notifDataStore.data.collectAsStateWithLifecycle(initialValue = null)
+    val mealPrefs = ch.nutrisnap.app.ui.theme.LocalUiPrefs.current
     val mealOrder = remember(mealPrefs) { parseMealOrder(mealPrefs?.get(ch.nutrisnap.app.ui.theme.KEY_MEAL_ORDER)) }
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -238,28 +238,8 @@ fun DiaryScreen(
         // Wer bereits im Tagebuch war, hatte keine Moeglichkeit, ohne Umweg ueber
         // "Start" einen Eintrag zu erfassen.
         floatingActionButton = {
-            val consolidateFab = mealPrefs?.get(ch.nutrisnap.app.ui.theme.KEY_TOGGLE_DIARY_FAB_CONSOLIDATION) ?: true
-            if (consolidateFab) {
-                FloatingActionButton(onClick = { showAddSheet = true }) {
-                    Icon(Icons.Default.Add, contentDescription = "Eintrag hinzufügen")
-                }
-            } else {
-                Column(horizontalAlignment = Alignment.End) {
-                    SmallFloatingActionButton(
-                        onClick = {
-                            val meal = initialMeal ?: defaultMealForNow()
-                            onNavigateToPhotoScan(meal)
-                        },
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                    ) {
-                        Icon(Icons.Default.PhotoCamera, contentDescription = "Essen fotografieren")
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    FloatingActionButton(onClick = { showAddSheet = true }) {
-                        Icon(Icons.Default.Add, contentDescription = "Eintrag hinzufügen")
-                    }
-                }
+            FloatingActionButton(onClick = { showAddSheet = true }) {
+                Icon(Icons.Default.Add, contentDescription = "Eintrag hinzufügen")
             }
         }
     ) { padding ->
@@ -283,7 +263,6 @@ fun DiaryScreen(
             val present = state.entries.map { it.mealType }.toSet()
             mealPatterns.filter { it.mealType !in present }
         }
-        val compactDiary = mealPrefs?.get(ch.nutrisnap.app.ui.theme.KEY_TOGGLE_DIARY_LAYOUT_COMPACT) ?: true
         val copyYesterdayAction: () -> Unit = {
             vm.copyYesterday { n ->
                 scope.launch {
@@ -305,7 +284,7 @@ fun DiaryScreen(
             item {
                 DateNavigator(
                     state.selectedDate, vm::prevDay, vm::nextDay, vm::setDate,
-                    onCopyYesterday = if (compactDiary) copyYesterdayAction else null
+                    onCopyYesterday = copyYesterdayAction
                 )
             }
             if (mealPrefs?.get(ch.nutrisnap.app.ui.theme.KEY_WATER_TRACKER_ENABLED) ?: true) {
@@ -317,36 +296,6 @@ fun DiaryScreen(
                     onAdd = { vm.addWater(it) },
                     modifier = Modifier.padding(horizontal = NutriSpacing.lg, vertical = NutriSpacing.xs)
                 )
-            }
-            }
-            if (!compactDiary) {
-            item {
-                val largerYesterday = mealPrefs?.get(ch.nutrisnap.app.ui.theme.KEY_TOGGLE_TOUCH_YESTERDAY_BTN) ?: true
-                val yesterdayBtnStyle = ch.nutrisnap.app.ui.components.rememberNutriButtonStyle()
-                if (largerYesterday) {
-                    FilledTonalButton(
-                        onClick = copyYesterdayAction,
-                        modifier = yesterdayBtnStyle.modifier.then(
-                            Modifier
-                                .padding(horizontal = NutriSpacing.lg)
-                                .heightIn(min = 40.dp)
-                        ),
-                        shape = yesterdayBtnStyle.shape
-                    ) {
-                        Icon(Icons.Default.ContentCopy, null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Gestern übernehmen", fontSize = NutriFont.Body)
-                    }
-                } else {
-                    TextButton(
-                        onClick = copyYesterdayAction,
-                        modifier = Modifier.padding(horizontal = NutriSpacing.lg)
-                    ) {
-                        Icon(Icons.Default.ContentCopy, null, Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Gestern übernehmen", fontSize = NutriFont.Body)
-                    }
-                }
             }
             }
             item {
@@ -418,9 +367,8 @@ fun DiaryScreen(
                         SectionHeader(
                             title  = meal.label(),
                             action = {
-                                val largerHeader = mealPrefs?.get(ch.nutrisnap.app.ui.theme.KEY_TOGGLE_TOUCH_MEAL_HEADER) ?: true
-                                val headerBtnSize = if (largerHeader) 40.dp else 28.dp
-                                val headerIconSize = if (largerHeader) 22.dp else 18.dp
+                                val headerBtnSize = NutriTouchTarget.min
+                                val headerIconSize = NutriTouchTarget.icon
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     val splitMap = ch.nutrisnap.app.data.model.parseMealSplit(
                                         mealPrefs?.get(ch.nutrisnap.app.ui.theme.KEY_MEAL_SPLIT)
@@ -474,7 +422,7 @@ fun DiaryScreen(
                                             if (expandedNutrition == meal) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                                             contentDescription = "Nährwerte anzeigen",
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(if (largerHeader) 24.dp else 20.dp)
+                                            modifier = Modifier.size(NutriTouchTarget.icon)
                                         )
                                     }
                                 }
@@ -706,7 +654,7 @@ private fun RecipeQuickAddBar(recipes: List<Recipe>, onQuickAdd: (Recipe) -> Uni
                         val per = (total / recipe.servings.coerceAtLeast(1)).toInt()
                         Text(
                             "$per kcal/Port.",
-                            fontSize = NutriFont.Tiny,
+                            fontSize = NutriFont.Caption,
                             color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
                         )
                     }
@@ -754,7 +702,7 @@ private fun QuickAddBar(favorites: List<FoodItem>, onQuickAdd: (FoodItem) -> Uni
                     )
                     Text(
                         "${food.calories?.toInt() ?: "–"} kcal/100g",
-                        fontSize = NutriFont.Tiny,
+                        fontSize = NutriFont.Caption,
                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
                     )
                 }
@@ -817,7 +765,7 @@ private fun DateNavigator(
             Icon(Icons.Default.KeyboardDoubleArrowRight, "+7 Tage")
         }
         }
-        // Design-Toggle #17 "Diary kompakter": "Gestern übernehmen" als Icon-Button
+        // "Gestern übernehmen" als Icon-Button
         // im Navigator statt eigener volle Breite einnehmender Zeile darunter.
         if (onCopyYesterday != null) {
             IconButton(
@@ -882,10 +830,7 @@ private fun DiaryEntryRow(
 ) {
     var showConfirm by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val prefs by context.notifDataStore.data.collectAsStateWithLifecycle(initialValue = null)
-    val largerDiaryIcons = prefs?.get(ch.nutrisnap.app.ui.theme.KEY_TOGGLE_TOUCH_DIARY_ICONS) ?: true
-    val diaryIconBtnSize = if (largerDiaryIcons) 40.dp else 32.dp
+    val diaryIconBtnSize = NutriTouchTarget.min
 
     // Menge: recipeGrams hat Vorrang (Komponenten); sonst Portionen bei Rezept/Manual/
     // Portions-Heuristik (deckt auch den foodItemId=1-Bug ab); echtes Food → Gramm.
@@ -958,7 +903,7 @@ private fun DiaryEntryRow(
                         contentDescription = entry.foodName,
                         modifier = Modifier
                             .size(48.dp)
-                            .clip(RoundedCornerShape(10.dp)),
+                            .clip(RoundedCornerShape(NutriRadius.sm)),
                         contentScale = ContentScale.Crop
                     )
                     Spacer(Modifier.width(NutriSpacing.sm))
@@ -967,7 +912,7 @@ private fun DiaryEntryRow(
                     Box(
                         modifier = Modifier
                             .size(48.dp)
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(NutriRadius.sm))
                             .background(MaterialTheme.colorScheme.surfaceVariant),
                         contentAlignment = Alignment.Center
                     ) {
@@ -989,7 +934,7 @@ private fun DiaryEntryRow(
                     Text(
                         entry.foodName,
                         fontWeight = FontWeight.Medium,
-                        fontSize   = 14.sp,
+                        fontSize   = NutriFont.Body,
                         maxLines   = 2,
                         overflow   = TextOverflow.Ellipsis,
                         lineHeight = 18.sp
@@ -1011,7 +956,7 @@ private fun DiaryEntryRow(
                         "${entry.calories.toInt()} kcal",
                         fontWeight = FontWeight.SemiBold,
                         fontSize = NutriFont.BodyLarge,
-                        color = MacroColors.calories
+                        color = NutriColors.calories
                     )
                     Text(
                         "P ${fmtMacroShort(entry.protein)} · K ${fmtMacroShort(entry.carbs)} · F ${fmtMacroShort(entry.fat)} · B ${fmtMacroShort(entry.fiber)}",

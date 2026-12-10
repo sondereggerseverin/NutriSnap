@@ -40,7 +40,7 @@ fun LoginScreen(onLoggedIn: () -> Unit) {
     ) {
         Text(
             text = "🥗 NutriSnap",
-            fontSize = 32.sp,
+            fontSize = NutriFont.Hero,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary
         )

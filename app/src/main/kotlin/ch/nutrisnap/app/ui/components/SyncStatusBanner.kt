@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import ch.nutrisnap.app.data.supabase.SyncState
 import ch.nutrisnap.app.data.supabase.SyncStatusHolder
 import kotlinx.coroutines.delay
+import ch.nutrisnap.app.ui.theme.NutriPillShape
 
 /**
  * Overlay-Chip oben rechts – nimmt im Idle-Zustand **keinen Layout-Platz** ein
@@ -99,8 +100,8 @@ fun SyncStatusBanner() {
         ) {
             Row(
                 modifier = Modifier
-                    .shadow(3.dp, RoundedCornerShape(50))
-                    .clip(RoundedCornerShape(50))
+                    .shadow(3.dp, NutriPillShape)
+                    .clip(NutriPillShape)
                     .background(bg)
                     .padding(
                         horizontal = if (errorLabel != null) 8.dp else 6.dp,
@@ -115,7 +116,7 @@ fun SyncStatusBanner() {
                     Text(
                         text = errorLabel!!,
                         color = fg,
-                        fontSize = NutriFont.Tiny,
+                        fontSize = NutriFont.Caption,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1
                     )

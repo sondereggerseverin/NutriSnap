@@ -43,6 +43,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import ch.nutrisnap.app.ui.components.ComposeCropScreen
 import java.util.concurrent.Executors
+import ch.nutrisnap.app.ui.theme.NutriRadius
 
 /**
  * Capture-Screen für ein Foto (Kamera oder Galerie).
@@ -301,7 +302,7 @@ fun PhotoCaptureScreen(
                             Image(
                                 bitmap = bmp.asImageBitmap(),
                                 contentDescription = "Foto ${idx + 1}",
-                                modifier = Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)),
+                                modifier = Modifier.size(56.dp).clip(RoundedCornerShape(NutriRadius.sm)),
                                 contentScale = ContentScale.Crop
                             )
                             IconButton(

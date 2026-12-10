@@ -22,19 +22,21 @@ import androidx.compose.ui.unit.sp
 import ch.nutrisnap.app.data.model.DiaryEntry
 import ch.nutrisnap.app.data.model.MacroField
 import ch.nutrisnap.app.data.model.valueOf
-import ch.nutrisnap.app.ui.theme.MacroColors
+import ch.nutrisnap.app.ui.theme.NutriColors
 import ch.nutrisnap.app.ui.theme.NutriSpacing
 
 /** Schrittweite fuer die Plus/Minus-Buttons, abhaengig vom Feld (Kalorien in
  *  groesseren Schritten als Gramm-Makros). */
 private fun MacroField.step(): Float = if (this == MacroField.CALORIES) 10f else 1f
 
+@androidx.compose.runtime.Composable
+@androidx.compose.runtime.ReadOnlyComposable
 private fun MacroField.color(): Color = when (this) {
-    MacroField.CALORIES -> MacroColors.calories
-    MacroField.PROTEIN  -> MacroColors.protein
-    MacroField.CARBS    -> MacroColors.carbs
-    MacroField.FAT      -> MacroColors.fat
-    MacroField.FIBER    -> MacroColors.fiber
+    MacroField.CALORIES -> NutriColors.calories
+    MacroField.PROTEIN  -> NutriColors.protein
+    MacroField.CARBS    -> NutriColors.carbs
+    MacroField.FAT      -> NutriColors.fat
+    MacroField.FIBER    -> NutriColors.fiber
 }
 
 /**
@@ -147,7 +149,7 @@ fun MacroEditSheet(
 fun ManualOverrideBadge(modifier: Modifier = Modifier) {
     Text(
         "manuell",
-        fontSize = NutriFont.Micro,
+        fontSize = NutriFont.Caption,
         fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.tertiary,
         modifier = modifier

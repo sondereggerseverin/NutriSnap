@@ -1,7 +1,7 @@
 package ch.nutrisnap.app.ui.screens.recipes
 
 import ch.nutrisnap.app.ui.theme.NutriFont
-import ch.nutrisnap.app.ui.theme.StatusColors
+import ch.nutrisnap.app.ui.theme.NutriColors
 import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -40,6 +40,7 @@ import ch.nutrisnap.app.domain.RecipeNutritionAnalyzer
 import ch.nutrisnap.app.ui.components.VoiceInputButton
 import ch.nutrisnap.app.ui.screens.scan.PhotoCaptureScreen
 import kotlinx.coroutines.launch
+import ch.nutrisnap.app.ui.theme.NutriRadius
 
 // ── Identify Sheet: Barcode / Search / KI-Schätzung ───────────────────────────
 
@@ -223,7 +224,7 @@ private fun IdentifyChooseScreen(
             title = "Barcode scannen",
             subtitle = "Kamera öffnet sich — genaueste Methode",
             badge = "Genauest",
-            badgeColor = StatusColors.Good,
+            badgeColor = NutriColors.good,
             onClick = onBarcode
         )
         Spacer(Modifier.height(8.dp))
@@ -232,7 +233,7 @@ private fun IdentifyChooseScreen(
             title = "In Datenbank suchen",
             subtitle = "OpenFoodFacts · über 3 Millionen Produkte",
             badge = "Alternativ",
-            badgeColor = StatusColors.Info,
+            badgeColor = NutriColors.info,
             onClick = onSearch
         )
         Spacer(Modifier.height(8.dp))
@@ -258,7 +259,7 @@ private fun OptionRow(
 ) {
     Card(
         onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(NutriRadius.md),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -270,8 +271,8 @@ private fun OptionRow(
                 Text(subtitle, fontSize = NutriFont.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             badge?.let {
-                Surface(shape = RoundedCornerShape(6.dp), color = badgeColor.copy(alpha = 0.12f)) {
-                    Text(it, fontSize = NutriFont.Tiny, color = badgeColor, fontWeight = FontWeight.SemiBold,
+                Surface(shape = RoundedCornerShape(NutriRadius.sm), color = badgeColor.copy(alpha = 0.12f)) {
+                    Text(it, fontSize = NutriFont.Caption, color = badgeColor, fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
                 }
             }
@@ -307,7 +308,7 @@ private fun BarcodeLookupScreen(
             Modifier
                 .fillMaxWidth()
                 .height(280.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(NutriRadius.md))
         ) {
             ch.nutrisnap.app.ui.screens.barcode.BarcodeScannerScreen(
                 onBarcodeDetected = { barcode ->
@@ -362,7 +363,7 @@ private fun UnknownBarcodeScreen(
             title = "Nährwerttabelle fotografieren",
             subtitle = "Wie beim normalen Tracking – Produkt wird gespeichert und ist nächstes Mal per Barcode findbar",
             badge = "Empfohlen",
-            badgeColor = StatusColors.Good,
+            badgeColor = NutriColors.good,
             onClick = onCaptureLabel
         )
         Spacer(Modifier.height(8.dp))
@@ -456,7 +457,7 @@ private fun FoodSearchScreen(
                 },
                 singleLine = true,
                 modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(NutriRadius.md)
             )
             VoiceInputButton(
                 prompt = "Welches Lebensmittel suchst du?",
@@ -500,7 +501,7 @@ private fun FoodSearchScreen(
                 results.forEach { food ->
                     val canManage = food.id > 0 || food.source == FoodSource.MANUAL
                     Card(
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(NutriRadius.sm),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 3.dp)
@@ -793,7 +794,7 @@ private fun AiEstimateScreen(
             result != null -> {
                 val food = result!!
                 Card(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(NutriRadius.md),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                     modifier = Modifier.fillMaxWidth()
                 ) {

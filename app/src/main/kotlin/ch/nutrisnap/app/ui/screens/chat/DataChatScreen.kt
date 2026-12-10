@@ -195,7 +195,7 @@ fun DataChatScreen(
                         placeholder = {
                             Text("Coach fragen…", fontSize = NutriFont.BodyLarge)
                         },
-                        shape = RoundedCornerShape(24.dp),
+                        shape = RoundedCornerShape(NutriRadius.xxl),
                         singleLine = true,
                         enabled = !isLoading,
                         colors = OutlinedTextFieldDefaults.colors(

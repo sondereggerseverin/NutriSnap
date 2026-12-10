@@ -40,6 +40,7 @@ import ch.nutrisnap.app.data.repository.FoodItemRepository
 import ch.nutrisnap.app.domain.RecipeNutritionAnalyzer
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import ch.nutrisnap.app.ui.theme.NutriRadius
 
 
 // ── Main Sheet ────────────────────────────────────────────────────────────────
@@ -335,7 +336,7 @@ fun IngredientVerifySheet(
                     // Summary card
                     Card(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                        shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()
+                        shape = RoundedCornerShape(NutriRadius.md), modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
                             Modifier.padding(12.dp).fillMaxWidth(),

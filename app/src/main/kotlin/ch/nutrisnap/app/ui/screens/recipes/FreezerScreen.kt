@@ -31,6 +31,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import ch.nutrisnap.app.ui.theme.NutriRadius
 
 @Composable
 fun FreezerScreen(vm: FreezerViewModel = viewModel()) {
@@ -130,7 +131,7 @@ private fun FrozenMealCard(
     }
 
     Card(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(NutriRadius.md),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(14.dp)) {
@@ -149,7 +150,7 @@ private fun FrozenMealCard(
                         contentDescription = meal.name,
                         modifier = Modifier
                             .size(64.dp)
-                            .clip(RoundedCornerShape(10.dp)),
+                            .clip(RoundedCornerShape(NutriRadius.sm)),
                         contentScale = ContentScale.Crop
                     )
                     Spacer(Modifier.width(12.dp))
@@ -163,7 +164,7 @@ private fun FrozenMealCard(
                     )
                 }
                 Surface(
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(NutriRadius.xl),
                     color = MaterialTheme.colorScheme.primaryContainer
                 ) {
                     Text(

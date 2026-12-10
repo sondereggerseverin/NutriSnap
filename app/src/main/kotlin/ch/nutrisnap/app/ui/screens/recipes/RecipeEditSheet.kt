@@ -36,6 +36,7 @@ import ch.nutrisnap.app.data.model.Recipe
 import ch.nutrisnap.app.data.model.RecipeCategory
 import ch.nutrisnap.app.ui.components.ComposeCropScreen
 import coil.compose.AsyncImage
+import ch.nutrisnap.app.ui.theme.NutriRadius
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -202,11 +203,11 @@ fun RecipeEditSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(180.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(NutriRadius.md))
                             .border(
                                 1.dp,
                                 MaterialTheme.colorScheme.outlineVariant,
-                                RoundedCornerShape(12.dp)
+                                RoundedCornerShape(NutriRadius.md)
                             )
                             .clickable {
                                 suppressDismiss = true

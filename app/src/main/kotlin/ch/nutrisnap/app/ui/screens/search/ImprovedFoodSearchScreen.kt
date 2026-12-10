@@ -26,11 +26,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ch.nutrisnap.app.data.model.FoodItem
 import ch.nutrisnap.app.data.model.FoodSource
+import ch.nutrisnap.app.data.model.favoriteKey
 import ch.nutrisnap.app.data.repository.FoodSearchRepository
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import ch.nutrisnap.app.domain.FoodRanker
 import ch.nutrisnap.app.domain.FoodSearchText
+import ch.nutrisnap.app.ui.theme.NutriRadius
 
 sealed class SearchState {
     object Idle : SearchState()
@@ -144,11 +146,11 @@ private fun IdleSearchContent(recentFoods: List<FoodItem>, frequentFoods: List<F
     LazyColumn {
         if (recentFoods.isNotEmpty()) {
             item { SectionHeader("Zuletzt gegessen") }
-            items(recentFoods.take(5)) { food -> FoodListItem(food, onClick = { onFoodSelected(food) }) }
+            items(recentFoods.take(5), key = { it.id }) { food -> FoodListItem(food, onClick = { onFoodSelected(food) }) }
         }
         if (frequentFoods.isNotEmpty()) {
             item { SectionHeader("Haeufig genutzt") }
-            items(frequentFoods.take(5)) { food -> FoodListItem(food, onClick = { onFoodSelected(food) }) }
+            items(frequentFoods.take(5), key = { it.id }) { food -> FoodListItem(food, onClick = { onFoodSelected(food) }) }
         }
     }
 }
@@ -166,7 +168,7 @@ private fun SearchResultsList(items: List<FoodItem>, query: String, onFoodSelect
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        items(items) { food -> FoodListItem(food, onClick = { onFoodSelected(food) }) }
+        items(items, key = { it.barcode ?: it.favoriteKey() }) { food -> FoodListItem(food, onClick = { onFoodSelected(food) }) }
     }
 }
 
@@ -186,11 +188,11 @@ private fun FoodListItem(food: FoodItem, onClick: () -> Unit) {
                     contentDescription = food.name,
                     modifier = Modifier
                         .size(44.dp)
-                        .clip(RoundedCornerShape(8.dp)),
+                        .clip(RoundedCornerShape(NutriRadius.sm)),
                     contentScale = ContentScale.Crop
                 )
             } else {
-                FoodThumbFallback(food.name, 44.dp, shape = RoundedCornerShape(8.dp))
+                FoodThumbFallback(food.name, 44.dp, shape = RoundedCornerShape(NutriRadius.sm))
             }
         },
         headlineContent = { Text(food.name, fontWeight = FontWeight.Medium) },

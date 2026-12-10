@@ -1,7 +1,7 @@
 package ch.nutrisnap.app.ui.screens.recipes
 
 import ch.nutrisnap.app.ui.theme.NutriFont
-import ch.nutrisnap.app.ui.theme.StatusColors
+import ch.nutrisnap.app.ui.theme.NutriColors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ch.nutrisnap.app.data.model.FoodItem
 import ch.nutrisnap.app.data.model.MatchSource
+import ch.nutrisnap.app.ui.theme.NutriRadius
 
 @Composable
 internal fun ComponentSectionHeader(
@@ -173,8 +174,8 @@ internal fun IngredientVerifyRow(
                     .clip(CircleShape)
                     .background(
                         when {
-                            isOverride -> StatusColors.Info.copy(alpha = 0.15f)
-                            isMatched  -> StatusColors.Good.copy(alpha = 0.12f)
+                            isOverride -> NutriColors.info.copy(alpha = 0.15f)
+                            isMatched  -> NutriColors.good.copy(alpha = 0.12f)
                             else       -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f)
                         }
                     ),
@@ -189,8 +190,8 @@ internal fun IngredientVerifyRow(
                     contentDescription = null,
                     modifier = Modifier.size(15.dp),
                     tint = when {
-                        isOverride -> StatusColors.Info
-                        isMatched  -> StatusColors.Good
+                        isOverride -> NutriColors.info
+                        isMatched  -> NutriColors.good
                         else       -> MaterialTheme.colorScheme.error
                     }
                 )
@@ -225,7 +226,7 @@ internal fun IngredientVerifyRow(
                         "Unsicher – bitte prüfen",
                         fontSize = NutriFont.Caption,
                         fontWeight = FontWeight.Medium,
-                        color = StatusColors.Warning,
+                        color = NutriColors.warning,
                         maxLines = 1
                     )
                 } else if (showMatchSub) {
@@ -233,8 +234,8 @@ internal fun IngredientVerifyRow(
                         text = matchLabel,
                         fontSize = NutriFont.Caption,
                         color = when {
-                            isOverride -> StatusColors.Info
-                            isMatched  -> StatusColors.Good
+                            isOverride -> NutriColors.info
+                            isMatched  -> NutriColors.good
                             else       -> MaterialTheme.colorScheme.error
                         },
                         maxLines = 1
@@ -253,7 +254,7 @@ internal fun IngredientVerifyRow(
             )
             Text(
                 "kcal",
-                fontSize = NutriFont.Tiny,
+                fontSize = NutriFont.Caption,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
@@ -384,7 +385,7 @@ internal fun IngredientVerifyRow(
                                 val selected = kotlin.math.abs(state.effectiveAmountG - preset.grams) < 0.5f
                                 Box(
                                     Modifier
-                                        .clip(RoundedCornerShape(16.dp))
+                                        .clip(RoundedCornerShape(NutriRadius.lg))
                                         .background(
                                             if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
                                             else MaterialTheme.colorScheme.surface
@@ -423,7 +424,7 @@ internal fun IngredientVerifyRow(
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             singleLine = true,
                             modifier = Modifier.weight(1f).focusRequester(amountFocusRequester),
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(NutriRadius.sm),
                             isError = amountInput.isNotBlank() && parseAmountInput(amountInput) == null
                         )
                         IconButton(onClick = { saveAmount() }) {
@@ -506,7 +507,7 @@ internal fun IngredientVerifyRow(
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             singleLine = true,
                             modifier = Modifier.weight(1f).focusRequester(fiberFocusRequester),
-                            shape = RoundedCornerShape(10.dp)
+                            shape = RoundedCornerShape(NutriRadius.sm)
                         )
                         IconButton(onClick = { saveFiber() }) {
                             Icon(Icons.Default.Check, "Speichern", tint = MaterialTheme.colorScheme.primary)
@@ -523,7 +524,7 @@ internal fun IngredientVerifyRow(
                             Spacer(Modifier.width(6.dp))
                             Icon(Icons.Default.Edit, "manuell überschrieben", Modifier.size(12.dp),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(" manuell", fontSize = NutriFont.Tiny, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                            Text(" manuell", fontSize = NutriFont.Caption, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
@@ -593,7 +594,7 @@ internal fun IngredientVerifyRow(
 internal fun SmallScanButton(onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(NutriRadius.sm),
         color = MaterialTheme.colorScheme.secondary,
         modifier = Modifier.height(28.dp)
     ) {
@@ -612,7 +613,7 @@ internal fun SmallScanButton(onClick: () -> Unit) {
 @Composable
 internal fun MacroChip(label: String, value: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, fontSize = NutriFont.Tiny, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(0.6f))
+        Text(label, fontSize = NutriFont.Caption, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(0.6f))
         Text(value, fontSize = NutriFont.Body, fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onPrimaryContainer)
     }

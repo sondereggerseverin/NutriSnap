@@ -35,6 +35,7 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import ch.nutrisnap.app.ui.theme.MacroColors
 import kotlin.math.roundToInt
+import ch.nutrisnap.app.ui.theme.NutriFont
 
 private val SMALL = DpSize(110.dp, 110.dp)
 private val MEDIUM = DpSize(250.dp, 110.dp)
@@ -96,7 +97,7 @@ private fun CompactLayout(s: WidgetSnapshot) {
             "${s.remaining.roundToInt()}",
             style = TextStyle(
                 fontWeight = FontWeight.Bold,
-                fontSize = 14.sp,
+                fontSize = NutriFont.Body,
                 color = WidgetOnBackground,
                 textAlign = TextAlign.Center
             )
@@ -121,7 +122,7 @@ private fun WideLayout(s: WidgetSnapshot) {
                 "${s.remaining.roundToInt()} kcal übrig",
                 style = TextStyle(
                     fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
+                    fontSize = NutriFont.BodyLarge,
                     color = WidgetOnBackground
                 )
             )
@@ -129,7 +130,7 @@ private fun WideLayout(s: WidgetSnapshot) {
             Text(
                 "P ${s.proteinRemaining.roundToInt()}g übrig",
                 style = TextStyle(
-                    fontSize = 12.sp,
+                    fontSize = NutriFont.Small,
                     color = ColorProvider(androidx.compose.ui.graphics.Color(MacroColors.protein.toArgb()))
                 )
             )
@@ -137,7 +138,7 @@ private fun WideLayout(s: WidgetSnapshot) {
             Text(
                 "Wasser ${s.waterMl}/${s.waterGoalMl} ml",
                 style = TextStyle(
-                    fontSize = 11.sp,
+                    fontSize = NutriFont.Caption,
                     color = ColorProvider(androidx.compose.ui.graphics.Color(0xFF4FC3F7))
                 )
             )
@@ -172,7 +173,7 @@ private fun CalorieRing(s: WidgetSnapshot, ringSizeDp: Int) {
             "${(s.progress * 100).roundToInt()}%",
             style = TextStyle(
                 fontWeight = FontWeight.Bold,
-                fontSize = 13.sp,
+                fontSize = NutriFont.Body,
                 color = WidgetOnBackground,
                 textAlign = TextAlign.Center
             )
@@ -202,7 +203,7 @@ private fun MacroDot(argbColor: Int, grams: Float) {
         Spacer(modifier = GlanceModifier.width(4.dp))
         Text(
             "${grams.roundToInt()}g",
-            style = TextStyle(fontSize = 11.sp, color = WidgetOnBackground)
+            style = TextStyle(fontSize = NutriFont.Caption, color = WidgetOnBackground)
         )
     }
 }
@@ -211,6 +212,6 @@ private fun MacroDot(argbColor: Int, grams: Float) {
 private fun StreakLine(streak: Int) {
     Text(
         "🔥 $streak",
-        style = TextStyle(fontSize = 12.sp, color = WidgetOnBackground)
+        style = TextStyle(fontSize = NutriFont.Small, color = WidgetOnBackground)
     )
 }

@@ -19,7 +19,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import ch.nutrisnap.app.ui.theme.MacroColors
+import ch.nutrisnap.app.ui.theme.NutriColors
 import ch.nutrisnap.app.ui.theme.NutriRadius
 import ch.nutrisnap.app.ui.theme.NutriSpacing
 
@@ -52,21 +52,21 @@ fun ScanChooserScreen(
                 icon = Icons.Default.PhotoCamera,
                 title = "Essen fotografieren",
                 subtitle = "KI erkennt und trennt jede Zutat – du kannst alles manuell anpassen",
-                color = MacroColors.calories,
+                color = NutriColors.calories,
                 onClick = onPhotoEstimate
             )
             ScanOptionCard(
                 icon = Icons.Default.QrCodeScanner,
                 title = "Barcode scannen",
                 subtitle = "Verpacktes Produkt per Barcode suchen und ins Tagebuch eintragen",
-                color = MacroColors.protein,
+                color = NutriColors.protein,
                 onClick = onBarcode
             )
             ScanOptionCard(
                 icon = Icons.Default.CameraAlt,
                 title = "Nährwerttabelle fotografieren",
                 subtitle = "Werte von der Verpackung automatisch auslesen",
-                color = MacroColors.carbs,
+                color = NutriColors.carbs,
                 onClick = onLabelPhoto
             )
         }

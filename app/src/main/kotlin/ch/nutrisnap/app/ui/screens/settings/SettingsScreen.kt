@@ -33,7 +33,7 @@ import ch.nutrisnap.app.domain.FudCalorieCalculator
 import ch.nutrisnap.app.data.repository.UserProfile
 import ch.nutrisnap.app.health.HealthConnectManager
 import ch.nutrisnap.app.health.HealthConnectStatus
-import ch.nutrisnap.app.ui.theme.MacroColors
+import ch.nutrisnap.app.ui.theme.NutriColors
 import ch.nutrisnap.app.ui.theme.NutriRadius
 import ch.nutrisnap.app.ui.theme.NutriSpacing
 import kotlinx.coroutines.launch
@@ -47,38 +47,12 @@ import ch.nutrisnap.app.ui.theme.KEY_INVENTORY_TAB_ENABLED
 import ch.nutrisnap.app.ui.theme.KEY_AUTO_GERMAN_METRIC
 import ch.nutrisnap.app.ui.theme.KEY_MANUAL_ACTIVITY_ENABLED
 import ch.nutrisnap.app.ui.theme.KEY_AGGRESSIVE_SPORT_DAY
-import ch.nutrisnap.app.ui.theme.KEY_FRESH_UI
-import ch.nutrisnap.app.ui.theme.KEY_FRESH_RECIPE_CARDS
-import ch.nutrisnap.app.ui.theme.KEY_FRESH_RECIPE_DETAIL
-import ch.nutrisnap.app.ui.theme.KEY_CLASSIC_RECIPE_LIST
 import ch.nutrisnap.app.ui.theme.KEY_RECIPE_GRID_DENSITY
 import ch.nutrisnap.app.ui.theme.KEY_RECIPE_GRID_COLUMNS
 import ch.nutrisnap.app.ui.theme.KEY_RECIPE_FAST_AI_PARSE
 import ch.nutrisnap.app.ui.theme.KEY_RECIPE_FAST_SCRAPE
 import ch.nutrisnap.app.ui.theme.KEY_RECIPE_PERSISTENT_CACHE
 import ch.nutrisnap.app.ui.theme.KEY_RECIPE_VIDEO_TRANSCRIPT
-import ch.nutrisnap.app.ui.theme.KEY_FRESH_HOME
-import ch.nutrisnap.app.ui.theme.KEY_TOGGLE_TOUCH_MEAL_QUICKADD
-import ch.nutrisnap.app.ui.theme.KEY_TOGGLE_TOUCH_MEAL_ICON
-import ch.nutrisnap.app.ui.theme.KEY_TOGGLE_TOUCH_DIARY_ICONS
-import ch.nutrisnap.app.ui.theme.KEY_TOGGLE_TOUCH_MEAL_HEADER
-import ch.nutrisnap.app.ui.theme.KEY_TOGGLE_TOUCH_YESTERDAY_BTN
-import ch.nutrisnap.app.ui.theme.KEY_TOGGLE_TOUCH_RECIPE_MENU
-import ch.nutrisnap.app.ui.theme.KEY_TOGGLE_MACRO_COLOR_SEPARATION
-import ch.nutrisnap.app.ui.theme.KEY_TOGGLE_CARD_ELEVATION
-import ch.nutrisnap.app.ui.theme.KEY_TOGGLE_DARK_MODE_CONTRAST
-import ch.nutrisnap.app.ui.theme.KEY_TOGGLE_CALORIES_REMAINING_HIGHLIGHT
-import ch.nutrisnap.app.ui.theme.KEY_TOGGLE_HOME_ACTIVITY_MERGE
-import ch.nutrisnap.app.ui.theme.KEY_TOGGLE_HOME_REORDER
-import ch.nutrisnap.app.ui.theme.KEY_TOGGLE_DIARY_LAYOUT_COMPACT
-import ch.nutrisnap.app.ui.theme.KEY_TOGGLE_DIARY_FAB_CONSOLIDATION
-import ch.nutrisnap.app.ui.theme.KEY_TOGGLE_RECIPES_FAB_CONSOLIDATION
-import ch.nutrisnap.app.ui.theme.KEY_TOGGLE_BUTTON_STANDARD_SIZING
-import ch.nutrisnap.app.ui.theme.KEY_TOGGLE_RECIPE_CHIP_SIZING
-import ch.nutrisnap.app.ui.theme.KEY_TOGGLE_PROGRESS_BAR_COLOR_SHIFT
-import ch.nutrisnap.app.ui.theme.KEY_TOGGLE_TYPOGRAPHY_NUMBERS
-import ch.nutrisnap.app.ui.theme.KEY_TOGGLE_NAV_LABEL_RENAME
-import ch.nutrisnap.app.ui.theme.KEY_TOGGLE_NAV_SHORTCUTS
 import ch.nutrisnap.app.ui.theme.KEY_MEAL_PHOTO_SUMMARY
 import ch.nutrisnap.app.ui.theme.KEY_DISH_NAME_AI_ESTIMATE
 import ch.nutrisnap.app.ui.theme.KEY_MICRO_NUTRIENT_FILL
@@ -191,7 +165,7 @@ fun SettingsScreen(
     val weightRepo = remember { ch.nutrisnap.app.data.repository.WeightRepository(ch.nutrisnap.app.data.db.NutriDatabase.getInstance(context)) }
     var showWeightDialog by remember { mutableStateOf(false) }
     var latestWeightKg by remember { mutableStateOf<Float?>(null) }
-    val prefs by context.notifDataStore.data.collectAsStateWithLifecycle(initialValue = null)
+    val prefs = ch.nutrisnap.app.ui.theme.LocalUiPrefs.current
     val waterGoalPref = prefs?.get(KEY_WATER_GOAL_ML) ?: ch.nutrisnap.app.ui.screens.home.DEFAULT_WATER_GOAL_ML
     var waterGoalText by remember(waterGoalPref) { mutableStateOf(waterGoalPref.toString()) }
     val currentThemeName = prefs?.get(ch.nutrisnap.app.ui.theme.KEY_APP_THEME) ?: AppTheme.FOREST_GREEN.name
@@ -219,9 +193,8 @@ fun SettingsScreen(
     ) {
         // ── Header ──────────────────────────────────────────────────────────
         if (section == null) {
-            val renameNav = prefs?.get(KEY_TOGGLE_NAV_LABEL_RENAME) ?: false
             Text(
-                if (renameNav) "Einstellungen" else "Mehr",
+                "Mehr",
                 fontWeight = FontWeight.Bold,
                 fontSize = NutriFont.Display
             )
@@ -325,24 +298,7 @@ fun SettingsScreen(
                     )
                 }
                 SettingsCard(title = "Rezept-Übersicht", icon = Icons.Default.RestaurantMenu) {
-                    val classicList = prefs?.get(KEY_CLASSIC_RECIPE_LIST) ?: false
-                    Text(
-                        "Standard: kompakte 2-Spalten-Kacheln (mehr Rezepte sichtbar). Schalter an = Design vor dem Redesign (Stand CI #758, 1-Spalten-Liste).",
-                        fontSize = NutriFont.Small,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(NutriSpacing.sm))
-                    SettingsSwitchRow(
-                        title = "Altes Design (vor #758)",
-                        subtitle = "1-Spalten-Liste wie zuvor",
-                        checked = classicList,
-                        onCheckedChange = { checked ->
-                            scope.launch {
-                                context.notifDataStore.edit { it[KEY_CLASSIC_RECIPE_LIST] = checked }
-                            }
-                        }
-                    )
-                    if (!classicList) {
+                    run {
                         val density4 = (prefs?.get(KEY_RECIPE_GRID_DENSITY) ?: 6) == 4
                         val cols3 = (prefs?.get(KEY_RECIPE_GRID_COLUMNS) ?: 2) >= 3
                         Spacer(Modifier.height(NutriSpacing.sm))
@@ -438,65 +394,6 @@ fun SettingsScreen(
                         onCheckedChange = { checked ->
                             scope.launch {
                                 context.notifDataStore.edit { it[KEY_RECIPE_VIDEO_TRANSCRIPT] = checked }
-                            }
-                        }
-                    )
-                }
-                SettingsCard(title = "Design-Experiment", icon = Icons.Default.AutoAwesome) {
-                    Text(
-                        "Optionaler Look: große Rezeptbilder, weichere Karten. Standard bleibt, solange die Schalter aus sind.",
-                        fontSize = NutriFont.Small,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(NutriSpacing.sm))
-                    val freshUi = prefs?.get(KEY_FRESH_UI) ?: false
-                    val freshCards = prefs?.get(KEY_FRESH_RECIPE_CARDS) ?: false
-                    val freshHome = prefs?.get(KEY_FRESH_HOME) ?: false
-                    val freshDetail = prefs?.get(KEY_FRESH_RECIPE_DETAIL) ?: false
-                    SettingsSwitchRow(
-                        title = "Frisches Design (Master)",
-                        subtitle = "Aktiviert die Unteroptionen",
-                        checked = freshUi,
-                        onCheckedChange = { checked ->
-                            scope.launch {
-                                context.notifDataStore.edit {
-                                    it[KEY_FRESH_UI] = checked
-                                    if (checked) {
-                                        it[KEY_FRESH_RECIPE_CARDS] = true
-                                        it[KEY_FRESH_HOME] = true
-                                        it[KEY_FRESH_RECIPE_DETAIL] = true
-                                    }
-                                }
-                            }
-                        }
-                    )
-                    SettingsSwitchRow(
-                        title = "Große Rezept-Karten",
-                        subtitle = "Bild oben, Makro-Pills",
-                        checked = freshCards || freshUi,
-                        onCheckedChange = { checked ->
-                            scope.launch {
-                                context.notifDataStore.edit { it[KEY_FRESH_RECIPE_CARDS] = checked }
-                            }
-                        }
-                    )
-                    SettingsSwitchRow(
-                        title = "Home weicher",
-                        subtitle = "Kompaktere Mahlzeiten-Karten",
-                        checked = freshHome || freshUi,
-                        onCheckedChange = { checked ->
-                            scope.launch {
-                                context.notifDataStore.edit { it[KEY_FRESH_HOME] = checked }
-                            }
-                        }
-                    )
-                    SettingsSwitchRow(
-                        title = "Strukturierte Rezept-Detail",
-                        subtitle = "Menge | Einheit | Name ausgerichtet, klarere Gruppen",
-                        checked = freshDetail || freshUi,
-                        onCheckedChange = { checked ->
-                            scope.launch {
-                                context.notifDataStore.edit { it[KEY_FRESH_RECIPE_DETAIL] = checked }
                             }
                         }
                     )
@@ -607,211 +504,6 @@ fun SettingsScreen(
 
                 // ── Priority-Mikronährstoffe (Home) ──────────────────────────
                 PriorityNutrientsSettingsCard(prefs = prefs, scope = scope, context = context)
-                // ── Design-Backlog-Toggles ──────────────────────────────────
-                SettingsCard(title = "Touch-Targets", icon = Icons.Default.TouchApp) {
-                    Text(
-                        "Größere Tip-Flächen für häufig genutzte Aktionen (Material-Minimum 40–48 dp).",
-                        fontSize = NutriFont.Small,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    DesignToggleRow(
-                        title = "Meal-Quick-Add (Home)",
-                        subtitle = "Liste/Grid 44–48 dp statt 32–34 dp",
-                        key = KEY_TOGGLE_TOUCH_MEAL_QUICKADD,
-                        defaultOn = true,
-                        prefs = prefs,
-                        scope = scope,
-                        context = context
-                    )
-                    DesignToggleRow(
-                        title = "Meal-Icon-Kreis (Home)",
-                        subtitle = "44–48 dp statt 38 dp",
-                        key = KEY_TOGGLE_TOUCH_MEAL_ICON,
-                        defaultOn = true,
-                        prefs = prefs,
-                        scope = scope,
-                        context = context
-                    )
-                    DesignToggleRow(
-                        title = "Diary Zeilen-Icons",
-                        subtitle = "40 dp+ statt 32 dp",
-                        key = KEY_TOGGLE_TOUCH_DIARY_ICONS,
-                        defaultOn = true,
-                        prefs = prefs,
-                        scope = scope,
-                        context = context
-                    )
-                    DesignToggleRow(
-                        title = "Meal-Header Copy/Expand",
-                        subtitle = "40 dp+ statt 28 dp",
-                        key = KEY_TOGGLE_TOUCH_MEAL_HEADER,
-                        defaultOn = true,
-                        prefs = prefs,
-                        scope = scope,
-                        context = context
-                    )
-                    DesignToggleRow(
-                        title = "„Gestern übernehmen“",
-                        subtitle = "Höhe ≥40 dp / Tonal-Button",
-                        key = KEY_TOGGLE_TOUCH_YESTERDAY_BTN,
-                        defaultOn = true,
-                        prefs = prefs,
-                        scope = scope,
-                        context = context
-                    )
-                    DesignToggleRow(
-                        title = "Rezept-Karten-Menü (⋮)",
-                        subtitle = "40 dp+ statt 28 dp",
-                        key = KEY_TOGGLE_TOUCH_RECIPE_MENU,
-                        defaultOn = true,
-                        prefs = prefs,
-                        scope = scope,
-                        context = context
-                    )
-                }
-                SettingsCard(title = "Farben & Kontrast", icon = Icons.Default.ColorLens) {
-                    DesignToggleRow(
-                        title = "Macro-Farben absetzen",
-                        subtitle = "Komplementär-Hue statt Theme-Primary-Kollision",
-                        key = KEY_TOGGLE_MACRO_COLOR_SEPARATION,
-                        defaultOn = false,
-                        prefs = prefs,
-                        scope = scope,
-                        context = context
-                    )
-                    DesignToggleRow(
-                        title = "Card-Elevation erhöhen",
-                        subtitle = "2 dp / surfaceContainer statt 1 dp White",
-                        key = KEY_TOGGLE_CARD_ELEVATION,
-                        defaultOn = false,
-                        prefs = prefs,
-                        scope = scope,
-                        context = context
-                    )
-                    DesignToggleRow(
-                        title = "Kontrast-Modus (Text auf Primärfarbe)",
-                        subtitle = "Schwarz statt Weiss wo nötig, wirkt in Light + Dark (≥4.5:1 WCAG AA)",
-                        key = KEY_TOGGLE_DARK_MODE_CONTRAST,
-                        defaultOn = true,
-                        prefs = prefs,
-                        scope = scope,
-                        context = context
-                    )
-                    DesignToggleRow(
-                        title = "„Noch X kcal übrig“ hervorheben",
-                        subtitle = "Stärker mit Macro-/Primary-Farbe",
-                        key = KEY_TOGGLE_CALORIES_REMAINING_HIGHLIGHT,
-                        defaultOn = true,
-                        prefs = prefs,
-                        scope = scope,
-                        context = context
-                    )
-                }
-                SettingsCard(title = "Layout", icon = Icons.Default.ViewQuilt) {
-                    DesignToggleRow(
-                        title = "Activity-Karten zusammenlegen",
-                        subtitle = "Health Connect + manuelle Aktivität",
-                        key = KEY_TOGGLE_HOME_ACTIVITY_MERGE,
-                        defaultOn = true,
-                        prefs = prefs,
-                        scope = scope,
-                        context = context
-                    )
-                    DesignToggleRow(
-                        title = "Home-Reihenfolge neu",
-                        subtitle = "Ring → Meals → Makros → Activity",
-                        key = KEY_TOGGLE_HOME_REORDER,
-                        defaultOn = true,
-                        prefs = prefs,
-                        scope = scope,
-                        context = context
-                    )
-                    DesignToggleRow(
-                        title = "Diary kompakter",
-                        subtitle = "„Gestern übernehmen“ in Top-Bar/Navigator",
-                        key = KEY_TOGGLE_DIARY_LAYOUT_COMPACT,
-                        defaultOn = true,
-                        prefs = prefs,
-                        scope = scope,
-                        context = context
-                    )
-                }
-                SettingsCard(title = "FABs & Buttons", icon = Icons.Default.AddCircle) {
-                    DesignToggleRow(
-                        title = "Diary-FAB konsolidieren",
-                        subtitle = "Kamera-SmallFAB entfernen (bleibt in Add-Sheet)",
-                        key = KEY_TOGGLE_DIARY_FAB_CONSOLIDATION,
-                        defaultOn = true,
-                        prefs = prefs,
-                        scope = scope,
-                        context = context
-                    )
-                    DesignToggleRow(
-                        title = "Recipes-FABs konsolidieren",
-                        subtitle = "1 FAB + Overflow statt 4 gestapelter FABs",
-                        key = KEY_TOGGLE_RECIPES_FAB_CONSOLIDATION,
-                        defaultOn = true,
-                        prefs = prefs,
-                        scope = scope,
-                        context = context
-                    )
-                    DesignToggleRow(
-                        title = "Button-Standardgröße",
-                        subtitle = "Höhe 48 dp, Ecken NutriRadius.md",
-                        key = KEY_TOGGLE_BUTTON_STANDARD_SIZING,
-                        defaultOn = true,
-                        prefs = prefs,
-                        scope = scope,
-                        context = context
-                    )
-                    DesignToggleRow(
-                        title = "Portion-Chips größer",
-                        subtitle = "Klarerer Selected-State (Primary-Container)",
-                        key = KEY_TOGGLE_RECIPE_CHIP_SIZING,
-                        defaultOn = false,
-                        prefs = prefs,
-                        scope = scope,
-                        context = context
-                    )
-                    DesignToggleRow(
-                        title = "Progress-Bar bei Überschreitung",
-                        subtitle = "Rot bei Kalorien UND einzelnen Makros (Protein/Kohlenh./Fett)",
-                        key = KEY_TOGGLE_PROGRESS_BAR_COLOR_SHIFT,
-                        defaultOn = false,
-                        prefs = prefs,
-                        scope = scope,
-                        context = context
-                    )
-                }
-                SettingsCard(title = "Typografie & Navigation", icon = Icons.Default.TextFields) {
-                    DesignToggleRow(
-                        title = "Primärzahlen größer",
-                        subtitle = "titleLarge/headlineSmall, Sekundär min. 12 sp",
-                        key = KEY_TOGGLE_TYPOGRAPHY_NUMBERS,
-                        defaultOn = false,
-                        prefs = prefs,
-                        scope = scope,
-                        context = context
-                    )
-                    DesignToggleRow(
-                        title = "Nav-Label „Einstellungen“",
-                        subtitle = "Statt generischem „Mehr“",
-                        key = KEY_TOGGLE_NAV_LABEL_RENAME,
-                        defaultOn = false,
-                        prefs = prefs,
-                        scope = scope,
-                        context = context
-                    )
-                    DesignToggleRow(
-                        title = "Nav-Shortcuts sichtbar",
-                        subtitle = "Custom Foods / Meal Templates auf Home",
-                        key = KEY_TOGGLE_NAV_SHORTCUTS,
-                        defaultOn = false,
-                        prefs = prefs,
-                        scope = scope,
-                        context = context
-                    )
-                }
             }
 
             SettingsHubSection.Features -> {
@@ -1077,7 +769,7 @@ fun SettingsScreen(
                                 )
                                 Text(
                                     "Basis für die Zielberechnung",
-                                    fontSize = NutriFont.Tiny,
+                                    fontSize = NutriFont.Caption,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
                                 )
                             }
@@ -1126,7 +818,7 @@ fun SettingsScreen(
                     LaunchedEffect(Unit) { kotlinx.coroutines.delay(2000); showSaved = false }
                     Text(
                         "\u2713 Gespeichert",
-                        color = MacroColors.calories,
+                        color = NutriColors.calories,
                         fontWeight = FontWeight.Medium,
                         modifier = Modifier.align(Alignment.CenterHorizontally)
                     )
@@ -1192,7 +884,7 @@ fun SettingsScreen(
                         Text(
                             "✓ $n Rezepte aktualisiert (Standards, Fiber, KI)",
                             fontSize = NutriFont.Small,
-                            color = MacroColors.calories,
+                            color = NutriColors.calories,
                             fontWeight = FontWeight.Medium,
                             modifier = Modifier
                                 .clickable { vm.clearReanalyzeMessage() }
@@ -1250,7 +942,7 @@ fun SettingsScreen(
                         LaunchedEffect(Unit) { kotlinx.coroutines.delay(2000); showSaved = false }
                         Text(
                             "\u2713 Gespeichert",
-                            color = MacroColors.calories,
+                            color = NutriColors.calories,
                             fontWeight = FontWeight.Medium,
                             modifier = Modifier.align(Alignment.CenterHorizontally)
                         )
@@ -1286,7 +978,7 @@ private fun SettingsHubTile(
             Box(
                 Modifier
                     .size(40.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(NutriRadius.md))
                     .background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center
             ) {

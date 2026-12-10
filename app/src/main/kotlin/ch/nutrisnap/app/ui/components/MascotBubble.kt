@@ -42,7 +42,7 @@ fun MascotBubble(
                 .background(MaterialTheme.colorScheme.primaryContainer),
             contentAlignment = Alignment.Center
         ) {
-            Text(emoji, fontSize = 26.sp)
+            Text(emoji, fontSize = NutriFont.DisplayLarge)
         }
         Column(
             modifier = Modifier
@@ -79,14 +79,14 @@ fun OnboardingProgressBar(step: Int, totalSteps: Int, modifier: Modifier = Modif
         modifier = modifier
             .fillMaxWidth()
             .height(6.dp)
-            .clip(RoundedCornerShape(3.dp))
+            .clip(RoundedCornerShape(NutriRadius.xs))
             .background(MaterialTheme.colorScheme.surfaceVariant)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth(progress)
                 .fillMaxHeight()
-                .clip(RoundedCornerShape(3.dp))
+                .clip(RoundedCornerShape(NutriRadius.xs))
                 .background(MaterialTheme.colorScheme.primary)
         )
     }

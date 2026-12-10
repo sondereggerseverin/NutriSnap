@@ -26,9 +26,10 @@ import ch.nutrisnap.app.data.model.RecipeCategory
 import ch.nutrisnap.app.data.model.RecipeComponent
 import ch.nutrisnap.app.domain.IngredientSections
 import ch.nutrisnap.app.domain.RecipeNutritionAnalyzer
-import ch.nutrisnap.app.ui.theme.MacroColors
+import ch.nutrisnap.app.ui.theme.NutriColors
 import ch.nutrisnap.app.ui.theme.NutriSpacing
 import java.time.LocalDate
+import ch.nutrisnap.app.ui.theme.NutriRadius
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -278,7 +279,7 @@ fun MultiComponentAddToDiarySheet(
             Spacer(Modifier.height(8.dp))
             if (totalCals > 0f) {
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(NutriRadius.sm),
                     color = MaterialTheme.colorScheme.primaryContainer,
                     modifier = Modifier.fillMaxWidth()
                 ) {

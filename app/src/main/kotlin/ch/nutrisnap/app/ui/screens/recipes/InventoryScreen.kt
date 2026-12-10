@@ -24,6 +24,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ch.nutrisnap.app.data.model.InventoryItem
 import ch.nutrisnap.app.domain.InventoryExpiry
+import ch.nutrisnap.app.ui.theme.NutriRadius
 
 private val UNIT_OPTIONS = listOf("Stk", "g", "ml", "Packung", "Dose", "Glas", "Beutel", "kg", "l")
 private val LOCATION_OPTIONS = listOf("", "Kühlschrank", "Vorratsschrank", "Gefrierfach", "Keller")
@@ -185,7 +186,7 @@ private fun InventoryRow(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp)
+        shape = RoundedCornerShape(NutriRadius.md)
     ) {
         Row(
             Modifier

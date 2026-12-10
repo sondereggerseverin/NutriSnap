@@ -85,9 +85,9 @@ fun AddToDiarySheet(
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 24.dp)
         ) {
-            Text("Ins Tagebuch", fontWeight=FontWeight.Bold, fontSize=18.sp)
+            Text("Ins Tagebuch", fontWeight=FontWeight.Bold, fontSize=NutriFont.TitleLarge)
             Spacer(Modifier.height(4.dp))
-            Text(recipe.displayTitle(), fontSize=13.sp, color=MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(recipe.displayTitle(), fontSize=NutriFont.Body, color=MaterialTheme.colorScheme.onSurfaceVariant)
             if (yieldTotalG != null && yieldTotalG > 0f) {
                 Spacer(Modifier.height(6.dp))
                 Text(
@@ -135,7 +135,7 @@ fun AddToDiarySheet(
             }
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp), verticalAlignment=Alignment.CenterVertically) {
-                Text("Mahlzeit:", fontSize=13.sp, color=MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Mahlzeit:", fontSize=NutriFont.Body, color=MaterialTheme.colorScheme.onSurfaceVariant)
                 var mealExpanded by remember { mutableStateOf(false) }
                 Box {
                     OutlinedButton(onClick={mealExpanded=true}) {
@@ -149,7 +149,7 @@ fun AddToDiarySheet(
                 }
             }
             Spacer(Modifier.height(8.dp))
-            Text("Tag:", fontSize=13.sp, color=MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Tag:", fontSize=NutriFont.Body, color=MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(4.dp))
             Row(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -172,7 +172,7 @@ fun AddToDiarySheet(
             estCals?.let {
                 Spacer(Modifier.height(8.dp))
                 Text("≈ ${it.toInt()} kcal", fontWeight=FontWeight.SemiBold,
-                    color=MaterialTheme.colorScheme.primary, fontSize=15.sp)
+                    color=MaterialTheme.colorScheme.primary, fontSize=NutriFont.BodyLarge)
             }
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {

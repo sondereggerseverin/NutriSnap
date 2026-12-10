@@ -1,7 +1,7 @@
 package ch.nutrisnap.app.ui.screens.home
 
 import ch.nutrisnap.app.ui.theme.NutriFont
-import ch.nutrisnap.app.ui.theme.StatusColors
+import ch.nutrisnap.app.ui.theme.NutriColors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -12,7 +12,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,7 +32,6 @@ import ch.nutrisnap.app.domain.ActivityPreset
 import ch.nutrisnap.app.domain.estimateKcal
 import ch.nutrisnap.app.ui.components.MacroRing
 import ch.nutrisnap.app.ui.components.NutriCard
-import ch.nutrisnap.app.ui.screens.settings.notifDataStore
 import ch.nutrisnap.app.ui.theme.*
 
 @Composable
@@ -143,7 +141,7 @@ internal fun HealthCard(
                     Spacer(Modifier.width(4.dp))
                     Text(
                         "Automatisch synchronisiert via Health Connect",
-                        fontSize = NutriFont.Micro,
+                        fontSize = NutriFont.Caption,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                     )
                 }
@@ -165,7 +163,7 @@ internal fun HealthStatItem(icon: String, value: String, label: String) {
         )
         Text(
             label,
-            fontSize = NutriFont.Tiny,
+            fontSize = NutriFont.Caption,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
@@ -185,9 +183,6 @@ internal fun HomeHeader(
     val appTheme = LocalAppTheme.current
     val macros = rememberMacroColors()
     val overGoal = state.totalCalories > state.adjustedGoal && state.adjustedGoal > 0f
-    val headerContext = LocalContext.current
-    val headerPrefs by headerContext.notifDataStore.data.collectAsStateWithLifecycle(initialValue = null)
-    val highlightRemaining = headerPrefs?.get(KEY_TOGGLE_CALORIES_REMAINING_HIGHLIGHT) ?: true
 
     Column(
         Modifier
@@ -211,7 +206,7 @@ internal fun HomeHeader(
             Column(Modifier.weight(1f)) {
                 Text(
                     state.greeting,
-                    fontSize = NutriFont.Tiny,
+                    fontSize = NutriFont.Caption,
                     color = Color.White.copy(alpha = 0.75f),
                     fontWeight = FontWeight.Medium
                 )
@@ -227,12 +222,12 @@ internal fun HomeHeader(
                         onClick = {
                             if (state.isViewingToday) onShowYesterday() else onShowToday()
                         },
-                        shape = RoundedCornerShape(50),
+                        shape = NutriPillShape,
                         color = Color.White.copy(alpha = 0.18f)
                     ) {
                         Text(
                             if (state.isViewingToday) "Gestern" else "Heute",
-                            fontSize = NutriFont.Tiny,
+                            fontSize = NutriFont.Caption,
                             fontWeight = FontWeight.SemiBold,
                             color = Color.White,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
@@ -242,7 +237,7 @@ internal fun HomeHeader(
                         Spacer(Modifier.width(6.dp))
                         Text(
                             "Adaptiv · ${state.tdeeConfidence}%",
-                            fontSize = NutriFont.Tiny,
+                            fontSize = NutriFont.Caption,
                             color = Color.White.copy(alpha = 0.7f)
                         )
                     }
@@ -274,24 +269,17 @@ internal fun HomeHeader(
                         } else {
                             "${state.remaining.toInt()}"
                         },
-                        fontSize = primaryNumberFontSize(20.sp),
+                        fontSize = NutriFont.Headline,
                         fontWeight = FontWeight.Bold,
                         // Auf dem orangen Header ist reines Grün kaum lesbar -> stark
                         // aufgehellter Grünton (Hervorhebung bleibt, Kontrast passt).
-                        color = if (highlightRemaining) {
-                            if (overGoal) Color(0xFFFFF3C4) else lerp(macros.calories, Color.White, 0.8f)
-                        } else {
-                            Color.White
-                        }
+                        color = if (overGoal) Color(0xFFFFF3C4) else lerp(macros.calories, Color.White, 0.8f)
                     )
                     Text(
                         if (overGoal) "über" else "übrig",
-                        fontSize = secondaryNumberFontSize(10.sp),
-                        color = if (highlightRemaining && !overGoal) {
-                            lerp(macros.calories, Color.White, 0.8f).copy(alpha = 0.9f)
-                        } else {
-                            Color.White.copy(alpha = 0.75f)
-                        }
+                        fontSize = NutriFont.Caption,
+                        color = if (overGoal) Color.White.copy(alpha = 0.75f)
+                                else lerp(macros.calories, Color.White, 0.8f).copy(alpha = 0.9f)
                     )
                 }
             }
@@ -388,7 +376,7 @@ internal fun HeaderStatCell(
     ) {
         Text(
             label,
-            fontSize = NutriFont.Tiny,
+            fontSize = NutriFont.Caption,
             color = Color.White.copy(alpha = 0.65f),
             maxLines = 1
         )
@@ -442,14 +430,14 @@ internal fun MacroColumn(
             // Ziel sichtbar machen: "33/120g" statt nur "33g"
             Text(
                 "/${goalText}g",
-                fontSize = NutriFont.Tiny,
+                fontSize = NutriFont.Caption,
                 color = Color.White.copy(alpha = 0.75f),
                 maxLines = 1
             )
         }
         Text(
             label,
-            fontSize = NutriFont.Tiny,
+            fontSize = NutriFont.Caption,
             color = Color.White.copy(alpha = 0.85f),
             maxLines = 1
         )
@@ -458,14 +446,14 @@ internal fun MacroColumn(
             Modifier
                 .fillMaxWidth()
                 .height(3.dp)
-                .clip(RoundedCornerShape(2.dp))
+                .clip(RoundedCornerShape(NutriRadius.xs))
                 .background(Color.White.copy(alpha = 0.18f))
         ) {
             Box(
                 Modifier
                     .fillMaxWidth(pct)
                     .fillMaxHeight()
-                    .clip(RoundedCornerShape(2.dp))
+                    .clip(RoundedCornerShape(NutriRadius.xs))
                     .background(accent)
             )
         }
@@ -499,60 +487,24 @@ internal fun MealOverviewGrid(
     onClick: (MealOverview) -> Unit,
     onQuickAdd: (MealOverview) -> Unit
 ) {
-    val context = LocalContext.current
-    val prefs by context.notifDataStore.data.collectAsStateWithLifecycle(initialValue = null)
-    val freshHome = (prefs?.get(KEY_FRESH_HOME) == true) || (prefs?.get(KEY_FRESH_UI) == true)
-
-    if (freshHome) {
-        // 2×2-Raster: Ring + alle 4 Mahlzeiten auf einer Bildschirmhöhe
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = NutriSpacing.lg, vertical = NutriSpacing.sm),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(
-                if (isViewingToday) "Heute auf dem Plan" else "Gestern auf dem Plan",
-                fontWeight = FontWeight.Bold,
-                fontSize = NutriFont.Title
-            )
-            meals.chunked(2).forEach { rowMeals ->
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    rowMeals.forEach { meal ->
-                        MealTile(
-                            meal = meal,
-                            onClick = { onClick(meal) },
-                            onQuickAdd = { onQuickAdd(meal) },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    if (rowMeals.size == 1) Spacer(Modifier.weight(1f))
-                }
-            }
-        }
-    } else {
-        NutriCard(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = NutriSpacing.lg, vertical = NutriSpacing.xs)
-        ) {
-            Column {
-                meals.forEachIndexed { index, meal ->
-                    MealRowItem(
-                        meal = meal,
-                        onClick = { onClick(meal) },
-                        onQuickAdd = { onQuickAdd(meal) }
+    NutriCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = NutriSpacing.lg, vertical = NutriSpacing.xs)
+    ) {
+        Column {
+            meals.forEachIndexed { index, meal ->
+                MealRowItem(
+                    meal = meal,
+                    onClick = { onClick(meal) },
+                    onQuickAdd = { onQuickAdd(meal) }
+                )
+                if (index < meals.lastIndex) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(start = 70.dp),
+                        thickness = 1.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant
                     )
-                    if (index < meals.lastIndex) {
-                        HorizontalDivider(
-                            modifier = Modifier.padding(start = 58.dp),
-                            thickness = 1.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
-                        )
-                    }
                 }
             }
         }
@@ -564,13 +516,9 @@ internal fun MealOverviewGrid(
  *  eigenem Rand zu brauchen (wirkte zuvor unruhig/zusammenhangslos). */
 @Composable
 internal fun MealRowItem(meal: MealOverview, onClick: () -> Unit, onQuickAdd: () -> Unit) {
-    val context = LocalContext.current
-    val prefs by context.notifDataStore.data.collectAsStateWithLifecycle(initialValue = null)
-    val largerQuickAdd = prefs?.get(KEY_TOGGLE_TOUCH_MEAL_QUICKADD) ?: true
-    val largerIcon = prefs?.get(KEY_TOGGLE_TOUCH_MEAL_ICON) ?: true
-    val iconSize = if (largerIcon) 46.dp else 38.dp
-    val quickAddSize = if (largerQuickAdd) 46.dp else 34.dp
-    val quickAddIconSize = if (largerQuickAdd) 22.dp else 17.dp
+    val iconSize = NutriTouchTarget.avatar
+    val quickAddSize = NutriTouchTarget.min
+    val quickAddIconSize = NutriTouchTarget.icon
 
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
         Box(
@@ -578,7 +526,7 @@ internal fun MealRowItem(meal: MealOverview, onClick: () -> Unit, onQuickAdd: ()
                 .width(3.dp)
                 .fillMaxHeight()
                 .padding(vertical = 10.dp)
-                .clip(RoundedCornerShape(2.dp))
+                .clip(RoundedCornerShape(NutriRadius.xs))
                 .background(meal.color)
         )
         Row(
@@ -596,11 +544,11 @@ internal fun MealRowItem(meal: MealOverview, onClick: () -> Unit, onQuickAdd: ()
                 Box(
                     Modifier
                         .size(iconSize)
-                        .clip(RoundedCornerShape(11.dp))
+                        .clip(RoundedCornerShape(NutriRadius.md))
                         .background(meal.color.copy(alpha = 0.16f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(meal.icon, fontSize = if (largerIcon) 20.sp else 17.sp)
+                    Text(meal.icon, fontSize = NutriFont.Headline)
                 }
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
@@ -652,9 +600,9 @@ internal fun MealRowItem(meal: MealOverview, onClick: () -> Unit, onQuickAdd: ()
 @Composable
 private fun MealScoreBadge(score: Int) {
     val color = when {
-        score >= 80 -> StatusColors.Good
-        score >= 55 -> StatusColors.Warning
-        else -> StatusColors.Bad
+        score >= 80 -> NutriColors.good
+        score >= 55 -> NutriColors.warning
+        else -> NutriColors.bad
     }
     Box(
         modifier = Modifier
@@ -669,83 +617,6 @@ private fun MealScoreBadge(score: Int) {
             fontWeight = FontWeight.Bold,
             color = color
         )
-    }
-}
-
-/** Kompakte Kachel für 2×2-Home-Raster (alle 4 Mahlzeiten sichtbar). */
-@Composable
-internal fun MealTile(
-    meal: MealOverview,
-    onClick: () -> Unit,
-    onQuickAdd: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val context = LocalContext.current
-    val prefs by context.notifDataStore.data.collectAsStateWithLifecycle(initialValue = null)
-    val largerQuickAdd = prefs?.get(KEY_TOGGLE_TOUCH_MEAL_QUICKADD) ?: true
-    val largerIcon = prefs?.get(KEY_TOGGLE_TOUCH_MEAL_ICON) ?: true
-    val iconSize = if (largerIcon) 44.dp else 32.dp
-    val quickAddHeight = if (largerQuickAdd) 44.dp else 32.dp
-
-    Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(0.dp),
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
-        )
-    ) {
-        Column(Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
-            Row(
-                Modifier.fillMaxWidth().clickable(onClick = onClick),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    Modifier
-                        .size(iconSize)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(meal.color.copy(alpha = 0.22f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(meal.icon, fontSize = if (largerIcon) 18.sp else 16.sp)
-                }
-                Spacer(Modifier.width(6.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        meal.label,
-                        fontSize = NutriFont.Small,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            "${meal.kcal.toInt()} kcal",
-                            fontSize = NutriFont.Tiny,
-                            color = if (meal.count > 0) meal.color
-                            else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        meal.healthScore?.let { score ->
-                            Spacer(Modifier.width(4.dp))
-                            MealScoreBadge(score = score)
-                        }
-                    }
-                }
-            }
-            Spacer(Modifier.height(4.dp))
-            FilledTonalIconButton(
-                onClick = onQuickAdd,
-                modifier = Modifier.fillMaxWidth().height(quickAddHeight),
-                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = meal.color.copy(alpha = 0.16f),
-                    contentColor = meal.color
-                )
-            ) {
-                Icon(Icons.Default.Add, "Zu ${meal.label} hinzufügen", Modifier.size(if (largerQuickAdd) 22.dp else 20.dp))
-            }
-        }
     }
 }
 
@@ -829,52 +700,6 @@ private fun HomeScanChip(
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1
             )
-        }
-    }
-}
-
-/**
- * Design-Toggle #23 "Nav-Shortcuts sichtbar" (Mehr → Design). Schnellzugriffe zu
- * Eigene Lebensmittel / Meal-Vorlagen direkt auf Home statt nur über Mehr/Einstellungen
- * erreichbar. Default aus.
- */
-@Composable
-internal fun HomeNavShortcuts(
-    onCustomFoods: () -> Unit,
-    onMealTemplates: () -> Unit
-) {
-    NutriCard(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = NutriSpacing.lg, vertical = NutriSpacing.xs)
-    ) {
-        Column(Modifier.padding(NutriSpacing.md)) {
-            Text(
-                "Verwalten",
-                fontWeight = FontWeight.SemiBold,
-                fontSize = NutriFont.Body,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = NutriSpacing.sm)
-            )
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(NutriSpacing.sm)
-            ) {
-                HomeScanChip(
-                    icon = Icons.Default.Fastfood,
-                    label = "Eigene Foods",
-                    color = MaterialTheme.colorScheme.primary,
-                    onClick = onCustomFoods,
-                    modifier = Modifier.weight(1f)
-                )
-                HomeScanChip(
-                    icon = Icons.Default.ListAlt,
-                    label = "Vorlagen",
-                    color = MaterialTheme.colorScheme.secondary,
-                    onClick = onMealTemplates,
-                    modifier = Modifier.weight(1f)
-                )
-            }
         }
     }
 }
@@ -1012,7 +837,7 @@ internal fun ManualActivityCard(
 }
 
 /**
- * Design-Toggle #15 "Activity-Karten zusammenlegen" (Mehr → Design). Fasst
+ * Fasst
  * `HealthCard` (Health-Connect-Stats) und `ManualActivityCard` (manueller Eintrag)
  * in eine gemeinsame Karte statt zwei separater Karten mit Lücke dazwischen –
  * beide Bereiche bleiben unabhängig klickbar (Health Connect öffnen / manuelle
@@ -1472,7 +1297,7 @@ internal fun WhatToCookHomeCard(onClick: () -> Unit) {
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp)
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(NutriRadius.lg),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
         )
@@ -1511,7 +1336,7 @@ internal fun AnalysisHomeCard(onClick: () -> Unit) {
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp)
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(NutriRadius.lg),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
         )
@@ -1620,9 +1445,9 @@ private fun PriorityNutrientCard(
     onClick: () -> Unit = {}
 ) {
     val levelColor = when (status.level) {
-        ch.nutrisnap.app.domain.PriorityNutrientLevel.OK -> StatusColors.Good
-        ch.nutrisnap.app.domain.PriorityNutrientLevel.LOW -> StatusColors.Warning
-        ch.nutrisnap.app.domain.PriorityNutrientLevel.CRITICAL -> StatusColors.Bad
+        ch.nutrisnap.app.domain.PriorityNutrientLevel.OK -> NutriColors.good
+        ch.nutrisnap.app.domain.PriorityNutrientLevel.LOW -> NutriColors.warning
+        ch.nutrisnap.app.domain.PriorityNutrientLevel.CRITICAL -> NutriColors.bad
         ch.nutrisnap.app.domain.PriorityNutrientLevel.UNKNOWN ->
             MaterialTheme.colorScheme.onSurfaceVariant
     }
@@ -1680,7 +1505,7 @@ private fun PriorityNutrientCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(4.dp)
-                        .clip(RoundedCornerShape(2.dp)),
+                        .clip(RoundedCornerShape(NutriRadius.xs)),
                     color = levelColor,
                     trackColor = levelColor.copy(alpha = 0.15f),
                 )
@@ -1703,9 +1528,9 @@ internal fun DailyHealthScoreCard(
 ) {
     var showInfo by remember { mutableStateOf(false) }
     val scoreColor = when {
-        breakdown.score >= 80 -> StatusColors.Good
-        breakdown.score >= 55 -> StatusColors.Warning
-        else -> StatusColors.Bad
+        breakdown.score >= 80 -> NutriColors.good
+        breakdown.score >= 55 -> NutriColors.warning
+        else -> NutriColors.bad
     }
 
     NutriCard(
@@ -1820,7 +1645,7 @@ internal fun WaterTrackerCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(8.dp)
-                    .clip(RoundedCornerShape(4.dp)),
+                    .clip(RoundedCornerShape(NutriRadius.xs)),
                 color = Color(0xFF4FC3F7),
                 trackColor = MaterialTheme.colorScheme.surfaceVariant
             )

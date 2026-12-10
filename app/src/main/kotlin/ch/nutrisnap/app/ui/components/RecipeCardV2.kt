@@ -29,9 +29,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import ch.nutrisnap.app.data.model.Recipe
-import ch.nutrisnap.app.ui.screens.settings.notifDataStore
-import ch.nutrisnap.app.ui.theme.KEY_TOGGLE_TOUCH_RECIPE_MENU
-import ch.nutrisnap.app.ui.theme.MacroColors
+import ch.nutrisnap.app.ui.theme.NutriTouchTarget
+import ch.nutrisnap.app.ui.theme.NutriColors
 import ch.nutrisnap.app.ui.theme.NutriRadius
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
@@ -60,10 +59,8 @@ fun RecipeCardV2(
     var menuOpen by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     val context = LocalContext.current
-    val prefs by context.notifDataStore.data.collectAsStateWithLifecycle(initialValue = null)
-    val largerMenu = prefs?.get(KEY_TOGGLE_TOUCH_RECIPE_MENU) ?: true
-    val menuBtnSize = if (largerMenu) 40.dp else 28.dp
-    val menuIconSize = if (largerMenu) 22.dp else 18.dp
+    val menuBtnSize = NutriTouchTarget.min
+    val menuIconSize = NutriTouchTarget.icon
 
     val baseServings = recipe.servings.coerceAtLeast(1)
     val kcalPer = recipe.totalCalories?.div(baseServings)
@@ -97,7 +94,7 @@ fun RecipeCardV2(
                 recipe = recipe,
                 modifier = Modifier
                     .size(88.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(NutriRadius.md))
             )
 
             Spacer(Modifier.width(12.dp))
@@ -192,14 +189,14 @@ fun RecipeCardV2(
                             "${it.toInt()} kcal",
                             fontWeight = FontWeight.Bold,
                             fontSize = NutriFont.Subtitle,
-                            color = MacroColors.calories
+                            color = NutriColors.calories
                         )
                     }
-                    protein?.let { MacroInline("P", it, MacroColors.protein) }
-                    fat?.let { MacroInline("F", it, MacroColors.fat) }
-                    carbs?.let { MacroInline("KH", it, MacroColors.carbs) }
+                    protein?.let { MacroInline("P", it, NutriColors.protein) }
+                    fat?.let { MacroInline("F", it, NutriColors.fat) }
+                    carbs?.let { MacroInline("KH", it, NutriColors.carbs) }
                     if (fiber != null && fiber > 0f) {
-                        MacroInline("B", fiber, MacroColors.fiber)
+                        MacroInline("B", fiber, NutriColors.fiber)
                     }
                 }
 
@@ -216,7 +213,7 @@ fun RecipeCardV2(
                             val selected = portions == step
                             Surface(
                                 onClick = { portions = step },
-                                shape = RoundedCornerShape(6.dp),
+                                shape = RoundedCornerShape(NutriRadius.sm),
                                 color = if (selected) MaterialTheme.colorScheme.primary
                                 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
                                 modifier = Modifier.size(width = 34.dp, height = 26.dp)
@@ -502,7 +499,7 @@ fun RecipeGridCard(
                             "${kcalPer.toInt()} kcal",
                             fontWeight = FontWeight.Bold,
                             fontSize = kcalSize,
-                            color = MacroColors.calories,
+                            color = NutriColors.calories,
                             maxLines = 1
                         )
                         protPer?.takeIf { it > 0f }?.let {
@@ -510,7 +507,7 @@ fun RecipeGridCard(
                                 "${it.toInt()}P",
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = macroSize,
-                                color = MacroColors.protein,
+                                color = NutriColors.protein,
                                 maxLines = 1
                             )
                         }
@@ -521,7 +518,7 @@ fun RecipeGridCard(
                                     "${it.toInt()}KH",
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = macroSize,
-                                    color = MacroColors.carbs,
+                                    color = NutriColors.carbs,
                                     maxLines = 1
                                 )
                             }
@@ -530,7 +527,7 @@ fun RecipeGridCard(
                                     "${it.toInt()}F",
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = macroSize,
-                                    color = MacroColors.fat,
+                                    color = NutriColors.fat,
                                     maxLines = 1
                                 )
                             }

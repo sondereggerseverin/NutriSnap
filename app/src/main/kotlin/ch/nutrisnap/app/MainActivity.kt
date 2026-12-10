@@ -79,6 +79,8 @@ import ch.nutrisnap.app.utils.NetworkMonitor
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import ch.nutrisnap.app.ui.theme.NutriFont
+import ch.nutrisnap.app.ui.theme.NutriRadius
 
 sealed class Screen(val route: String, val label: String, val icon: ImageVector) {
     object Home      : Screen("home",       "Start",    Icons.Default.Home)
@@ -319,13 +321,11 @@ fun MainScaffold(
     }
 
     val context = androidx.compose.ui.platform.LocalContext.current
-    val navPrefs by context.notifDataStore.data.collectAsStateWithLifecycle(initialValue = null)
-    val renameNavLabel = navPrefs?.get(ch.nutrisnap.app.ui.theme.KEY_TOGGLE_NAV_LABEL_RENAME) ?: false
 
     Scaffold(bottomBar = {
         // Schwebende Nav-Leiste: Ecken bewusst eckiger (16dp statt 28dp), damit
         // rechte Labels („Einstellung“) nicht in der Rundung verschwinden.
-        val navShape = RoundedCornerShape(16.dp)
+        val navShape = RoundedCornerShape(NutriRadius.lg)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -347,10 +347,7 @@ fun MainScaffold(
                     modifier = Modifier.height(68.dp)
                 ) {
                     bottomNavItems.forEach { screen ->
-                        val label = when {
-                            screen is Screen.Settings && renameNavLabel -> "Einstellung"
-                            else -> screen.label
-                        }
+                        val label = screen.label
                         NavigationBarItem(
                             selected = currentRoute == screen.route ||
                                 currentRoute?.startsWith("${screen.route}?") == true,
@@ -365,7 +362,7 @@ fun MainScaffold(
                                 Text(
                                     label,
                                     maxLines = 1,
-                                    fontSize = 11.sp,
+                                    fontSize = NutriFont.Caption,
                                     softWrap = false
                                 )
                             }

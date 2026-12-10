@@ -34,6 +34,7 @@ import ch.nutrisnap.app.domain.PlannedMeal
 import ch.nutrisnap.app.domain.RecipeIngredient
 import ch.nutrisnap.app.domain.WorkoutTiming
 import kotlin.math.roundToInt
+import ch.nutrisnap.app.ui.theme.NutriRadius
 
 // ── Modus-Eingaben ─────────────────────────────────────────────────────────────
 
@@ -61,7 +62,7 @@ internal fun FreitextInput(
             placeholder = { Text("z.B. Schnelles Hähnchen mit Reis") },
             modifier = Modifier.fillMaxWidth(),
             minLines = 2, maxLines = 4,
-            shape = RoundedCornerShape(12.dp)
+            shape = RoundedCornerShape(NutriRadius.md)
         )
         // Vorschläge nur solange das Feld leer ist - danach nicht mehr im Weg.
         if (input.isBlank()) {
@@ -113,7 +114,7 @@ internal fun ZutatenInput(
                 placeholder = { Text("z.B. Eier") },
                 singleLine = true,
                 modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(NutriRadius.md),
                 keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done)
             )
             Spacer(Modifier.width(8.dp))
@@ -436,7 +437,7 @@ internal fun PlannedMealCard(
                         if (meal.timing.isNotBlank()) {
                             Spacer(Modifier.width(6.dp))
                             Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = MaterialTheme.shapes.small) {
-                                Text(meal.timing, Modifier.padding(horizontal = 6.dp, vertical = 2.dp), fontSize = NutriFont.Tiny)
+                                Text(meal.timing, Modifier.padding(horizontal = 6.dp, vertical = 2.dp), fontSize = NutriFont.Caption)
                             }
                         }
                     }
@@ -501,7 +502,7 @@ internal fun CookingMethodSelector(
 
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-        shape = RoundedCornerShape(16.dp)
+        shape = RoundedCornerShape(NutriRadius.lg)
     ) {
         Column(Modifier.padding(14.dp)) {
             Text("Zubereitung", fontSize = NutriFont.Small, fontWeight = FontWeight.SemiBold,
@@ -588,7 +589,7 @@ internal fun MethodCard(
         Surface(
             onClick = onClick,
             modifier = Modifier.fillMaxWidth().height(72.dp),
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(NutriRadius.md),
             color = containerColor,
             border = if (isSelected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null
         ) {

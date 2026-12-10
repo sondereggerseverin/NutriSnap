@@ -64,8 +64,7 @@ fun RecipesHubScreen(
     sharedRecipeJson: String? = null,
     openCookSheet: Boolean = false
 ) {
-    val context = LocalContext.current
-    val prefs by context.notifDataStore.data.collectAsStateWithLifecycle(initialValue = null)
+    val prefs = ch.nutrisnap.app.ui.theme.LocalUiPrefs.current
     val inventoryEnabled = prefs?.get(KEY_INVENTORY_TAB_ENABLED) ?: true
 
     val visibleTabs = remember(inventoryEnabled) {

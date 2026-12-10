@@ -28,6 +28,7 @@ import ch.nutrisnap.app.data.model.parseMealOrder
 import ch.nutrisnap.app.ui.theme.KEY_MEAL_ORDER
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import ch.nutrisnap.app.ui.theme.NutriRadius
 
 private fun MealType.label() = when (this) {
     MealType.BREAKFAST -> "Frühstück"
@@ -51,7 +52,7 @@ fun MealOrderScreen(onBack: () -> Unit) {
     val density = LocalDensity.current
     val rowHeightPx = with(density) { 64.dp.toPx() }
 
-    val storedOrder by context.notifDataStore.data.collectAsStateWithLifecycle(initialValue = null)
+    val storedOrder = ch.nutrisnap.app.ui.theme.LocalUiPrefs.current
 
     val items = remember { mutableStateListOf<MealType>() }
     var initialized by remember { mutableStateOf(false) }
@@ -95,7 +96,7 @@ fun MealOrderScreen(onBack: () -> Unit) {
                         .zIndex(if (isDragged) 1f else 0f)
                         .offset { IntOffset(0, if (isDragged) dragOffsetY.roundToInt() else 0) }
                         .padding(vertical = 4.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(NutriRadius.md))
                         .background(if (isDragged) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface)
                         .padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically

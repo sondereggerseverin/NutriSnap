@@ -22,7 +22,7 @@ import androidx.lifecycle.viewModelScope
 import ch.nutrisnap.app.data.db.NutriDatabase
 import ch.nutrisnap.app.data.repository.DiaryRepository
 import ch.nutrisnap.app.data.repository.UserProfileRepository
-import ch.nutrisnap.app.ui.theme.MacroColors
+import ch.nutrisnap.app.ui.theme.NutriColors
 import ch.nutrisnap.app.ui.theme.NutriRadius
 import ch.nutrisnap.app.ui.theme.NutriSpacing
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -202,11 +202,11 @@ private fun SummaryCard(avgCalories: Float, goalCalories: Float) {
             horizontalArrangement = Arrangement.SpaceEvenly
         ) {
             SummaryItem("\u00D8 Kalorien", "${avgCalories.toInt()} kcal", MaterialTheme.colorScheme.onSurface)
-            SummaryItem("Ziel", "${goalCalories.toInt()} kcal", MacroColors.calories)
+            SummaryItem("Ziel", "${goalCalories.toInt()} kcal", NutriColors.calories)
             SummaryItem(
                 "Differenz",
                 "${if (avgCalories - goalCalories >= 0) "+" else ""}${(avgCalories - goalCalories).toInt()} kcal",
-                if (avgCalories > goalCalories) MaterialTheme.colorScheme.error else MacroColors.calories
+                if (avgCalories > goalCalories) MaterialTheme.colorScheme.error else NutriColors.calories
             )
         }
     }
@@ -241,9 +241,9 @@ private fun MacroSummaryTable(weeklyData: List<DailyStats>) {
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceEvenly
     ) {
-        MacroStat("\uD83E\uDD69 Protein", "${avgProtein.toInt()}g", MacroColors.protein)
-        MacroStat("\uD83C\uDF5E Kohlenhydrate", "${avgCarbs.toInt()}g", MacroColors.carbs)
-        MacroStat("\uD83E\uDDC8 Fett", "${avgFat.toInt()}g", MacroColors.fat)
+        MacroStat("\uD83E\uDD69 Protein", "${avgProtein.toInt()}g", NutriColors.protein)
+        MacroStat("\uD83C\uDF5E Kohlenhydrate", "${avgCarbs.toInt()}g", NutriColors.carbs)
+        MacroStat("\uD83E\uDDC8 Fett", "${avgFat.toInt()}g", NutriColors.fat)
     }
 }
 

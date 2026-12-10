@@ -24,7 +24,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import ch.nutrisnap.app.domain.DeficiencySeverity
 import ch.nutrisnap.app.domain.NutrientDeficiencyTrend
 import ch.nutrisnap.app.domain.NutrientDeficiencyViewModel
-import ch.nutrisnap.app.ui.theme.MacroColors
+import ch.nutrisnap.app.ui.theme.NutriColors
 import ch.nutrisnap.app.ui.theme.NutriRadius
 import ch.nutrisnap.app.ui.theme.NutriSpacing
 
@@ -63,7 +63,7 @@ fun DeficiencyTrendScreen(
             )
             result.trends.isEmpty() -> EmptyState(
                 icon = Icons.Default.CheckCircle,
-                iconTint = MacroColors.calories,
+                iconTint = NutriColors.calories,
                 title = "Alles im grünen Bereich",
                 message = "Basierend auf ${result.trackedDays} getrackten Tagen liegt deine Zufuhr bei " +
                     "allen ausgewerteten Vitaminen und Mineralstoffen über 80% der EU-Referenzmenge.",
@@ -121,7 +121,7 @@ private fun EmptyState(
 
 @Composable
 private fun TrendCard(trend: NutrientDeficiencyTrend) {
-    val color = if (trend.severity == DeficiencySeverity.KRITISCH) MacroColors.fat else MacroColors.carbs
+    val color = if (trend.severity == DeficiencySeverity.KRITISCH) NutriColors.fat else NutriColors.carbs
     Card(shape = RoundedCornerShape(NutriRadius.lg)) {
         Column(Modifier.padding(NutriSpacing.lg)) {
             Row(
@@ -140,7 +140,7 @@ private fun TrendCard(trend: NutrientDeficiencyTrend) {
             Spacer(Modifier.height(NutriSpacing.sm))
             LinearProgressIndicator(
                 progress = { (trend.avgPctOfNrv / 100f).coerceIn(0f, 1f) },
-                modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
+                modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(NutriRadius.xs)),
                 color = color,
                 trackColor = MaterialTheme.colorScheme.surfaceVariant,
                 strokeCap = androidx.compose.ui.graphics.StrokeCap.Round

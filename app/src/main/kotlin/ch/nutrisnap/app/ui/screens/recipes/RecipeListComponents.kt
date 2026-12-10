@@ -27,6 +27,7 @@ import ch.nutrisnap.app.ui.theme.KEY_RECIPE_RATINGS
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import java.io.File
+import ch.nutrisnap.app.ui.theme.NutriRadius
 
 // ── Recipe Card ───────────────────────────────────────────────────────────────
 @Composable
@@ -34,13 +35,12 @@ internal fun RecipeCard(recipe: Recipe, onClick: () -> Unit, onDelete: () -> Uni
     onAddToDiary: () -> Unit, onEdit: () -> Unit) {
     var showConfirm by remember { mutableStateOf(false) }
     val incomplete = recipe.isIncomplete()
-    val context = LocalContext.current
-    val prefs by context.notifDataStore.data.collectAsStateWithLifecycle(initialValue = null)
+    val prefs = ch.nutrisnap.app.ui.theme.LocalUiPrefs.current
     val stars = recipeStarsFromPrefs(prefs?.get(KEY_RECIPE_RATINGS), recipe.id)
     // Fresh-Layout läuft über RecipeCardV2; hier nur Warnzeile + klassische Karte
     Card(
         Modifier.fillMaxWidth().clickable(onClick = onClick),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(NutriRadius.md),
         colors = CardDefaults.cardColors(
             containerColor = if (incomplete) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
                               else MaterialTheme.colorScheme.surface
@@ -142,7 +142,7 @@ internal fun RecipeThumbnail(
     recipe:   Recipe,
     modifier: Modifier = Modifier,
     size:     androidx.compose.ui.unit.Dp? = null,
-    shape:    RoundedCornerShape = RoundedCornerShape(10.dp),
+    shape:    RoundedCornerShape = RoundedCornerShape(NutriRadius.sm),
     onRetryImage: (() -> Unit)? = null,
     imageRefreshStatus: String? = null
 ) {

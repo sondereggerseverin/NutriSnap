@@ -68,13 +68,8 @@ import ch.nutrisnap.app.domain.joinIngredientLine
 import ch.nutrisnap.app.domain.normalizeForCoverageMatch
 import ch.nutrisnap.app.domain.RecipeGermanMetricConverter
 import ch.nutrisnap.app.ui.theme.KEY_RECIPE_RATINGS
-import ch.nutrisnap.app.ui.theme.KEY_FRESH_UI
-import ch.nutrisnap.app.ui.theme.KEY_FRESH_RECIPE_CARDS
-import ch.nutrisnap.app.ui.theme.KEY_FRESH_RECIPE_DETAIL
-import ch.nutrisnap.app.ui.theme.KEY_CLASSIC_RECIPE_LIST
 import ch.nutrisnap.app.ui.theme.KEY_RECIPE_GRID_DENSITY
 import ch.nutrisnap.app.ui.theme.KEY_RECIPE_GRID_COLUMNS
-import ch.nutrisnap.app.ui.theme.KEY_TOGGLE_RECIPES_FAB_CONSOLIDATION
 import ch.nutrisnap.app.ui.components.RecipeGridCard
 import ch.nutrisnap.app.ui.screens.settings.notifDataStore
 import androidx.datastore.preferences.core.edit
@@ -84,8 +79,10 @@ import org.json.JSONObject
 import ch.nutrisnap.app.domain.UrlExtractor
 import ch.nutrisnap.app.ui.components.EmptyState
 import ch.nutrisnap.app.ui.components.MicronutrientTable
-import ch.nutrisnap.app.ui.theme.MacroColors
+import ch.nutrisnap.app.ui.theme.NutriColors
 import coil.compose.AsyncImage
+import ch.nutrisnap.app.ui.theme.NutriPillShape
+import ch.nutrisnap.app.ui.theme.NutriRadius
 
 // ── Unit conversions (Brüche + cups/tbsp/°F → metrisch) ───────────────────────
 /* healComponentsProportional entfernt – ersetzt durch enrichComponentsFromMatches */
@@ -147,7 +144,7 @@ private fun FabMenuItem(
         Surface(
             color = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface,
-            shape = RoundedCornerShape(8.dp),
+            shape = RoundedCornerShape(NutriRadius.sm),
             shadowElevation = 2.dp
         ) {
             Text(label, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), fontSize = NutriFont.Body)
@@ -220,11 +217,7 @@ fun RecipesScreen(
     val budgetScaleState by vm.budgetScaleState.collectAsStateWithLifecycle()
     val pendingTargetKcal by vm.pendingTargetKcal.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val prefs by context.notifDataStore.data.collectAsStateWithLifecycle(initialValue = null)
-    val classicList = prefs?.get(KEY_CLASSIC_RECIPE_LIST) == true
-    val freshCards = (prefs?.get(KEY_FRESH_RECIPE_CARDS) == true) || (prefs?.get(KEY_FRESH_UI) == true)
-    val consolidateFab = prefs?.get(KEY_TOGGLE_RECIPES_FAB_CONSOLIDATION) ?: true
-    val useGrid = !classicList
+    val prefs = ch.nutrisnap.app.ui.theme.LocalUiPrefs.current
     val window = ch.nutrisnap.app.ui.rememberWindowInfo()
     // 6 (Standard, ~3 Zeilen) oder 4 (größere Kacheln wie früher, ~2 Zeilen)
     val gridDensity = when (val d = prefs?.get(KEY_RECIPE_GRID_DENSITY)) {
@@ -292,10 +285,8 @@ fun RecipesScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         floatingActionButton = {
             val scheme = MaterialTheme.colorScheme
-            if (consolidateFab) {
-                // Design-Toggle #18 "Recipes-FABs konsolidieren": 1 FAB + Overflow-Menü
-                // statt Speed-Dial mit 4 gestapelten Mini-FABs.
-                Box {
+            // 1 FAB + Overflow-Menü statt Speed-Dial mit 4 gestapelten Mini-FABs.
+            Box {
                     FloatingActionButton(
                         onClick = { fabExpanded = !fabExpanded },
                         containerColor = scheme.primary,
@@ -329,62 +320,6 @@ fun RecipesScreen(
                         )
                     }
                 }
-            } else {
-            val rotation by animateFloatAsState(if (fabExpanded) 45f else 0f, label = "fabRotation")
-            Column(horizontalAlignment = Alignment.End) {
-                AnimatedVisibility(
-                    visible = fabExpanded,
-                    enter = fadeIn() + expandVertically(expandFrom = Alignment.Bottom),
-                    exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Bottom)
-                ) {
-                    Column(horizontalAlignment = Alignment.End) {
-                        FabMenuItem(
-                            icon = Icons.Default.Kitchen,
-                            label = "Was koche ich?",
-                            containerColor = scheme.primaryContainer,
-                            contentColor = scheme.onPrimaryContainer,
-                            onClick = { fabExpanded = false; showCookSheet = true }
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        FabMenuItem(
-                            icon = Icons.Default.PlaylistAdd,
-                            label = "Mehrere importieren",
-                            containerColor = scheme.secondaryContainer,
-                            contentColor = scheme.onSecondaryContainer,
-                            onClick = { fabExpanded = false; showBatchSheet = true }
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        FabMenuItem(
-                            icon = Icons.Default.Link,
-                            label = "Rezept importieren",
-                            containerColor = scheme.secondaryContainer,
-                            contentColor = scheme.onSecondaryContainer,
-                            onClick = { fabExpanded = false; showImportSheet = true }
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        FabMenuItem(
-                            icon = Icons.Default.Edit,
-                            label = "Freies Rezept erstellen",
-                            containerColor = scheme.primary,
-                            contentColor = scheme.onPrimary,
-                            onClick = { fabExpanded = false; showCreateSheet = true }
-                        )
-                        Spacer(Modifier.height(14.dp))
-                    }
-                }
-                FloatingActionButton(
-                    onClick = { fabExpanded = !fabExpanded },
-                    containerColor = scheme.primary,
-                    contentColor = scheme.onPrimary
-                ) {
-                    Icon(
-                        Icons.Default.Add,
-                        contentDescription = if (fabExpanded) "Menü schliessen" else "Rezept-Aktionen",
-                        modifier = Modifier.rotate(rotation)
-                    )
-                }
-            }
-            }
         }
     ) { padding ->
         // fillMaxSize + weight(1f) am Grid/List: sonst misst Column die Lazy-Liste
@@ -429,7 +364,7 @@ fun RecipesScreen(
                     .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 4.dp)
                     .heightIn(max = 52.dp),
                 singleLine = true,
-                shape = RoundedCornerShape(percent = 50),
+                shape = NutriPillShape,
                 textStyle = LocalTextStyle.current.copy(fontSize = NutriFont.Body),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
@@ -571,7 +506,7 @@ fun RecipesScreen(
                                 RecipeSort.NAME        -> "A–Z"
                                 RecipeSort.CALORIES    -> "kcal"
                             },
-                        fontSize = NutriFont.Tiny,
+                        fontSize = NutriFont.Caption,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         modifier = Modifier.padding(end = 2.dp)
@@ -883,7 +818,7 @@ fun RecipesScreen(
                     message = if (hideIncomplete) "Keine vollständigen Rezepte" else "Noch keine Rezepte gespeichert",
                     sub = if (hideIncomplete) "Schalte den Filter aus, um alle zu sehen" else "Tippe auf + und füge einen Link ein"
                 )
-            } else if (useGrid) {
+            } else {
                 // Kachelhöhe ergibt sich aus 4:3-Foto + Info-Block – keine erzwungene
                 // Zeilenzahl mehr, dafür konsistenter Fotocrop unabhängig von der Bildschirmgrösse.
                 // 3-Spalten braucht etwas mehr Luft, sonst wirken Kacheln gequetscht
@@ -921,64 +856,7 @@ fun RecipesScreen(
                         )
                     }
                 }
-            } else {
-                // Klassische 1-Spalten-Liste (ursprüngliches Design); auf Tablet zentriert begrenzt
-                val listPadH = if (window.isTablet) 24.dp else 16.dp
-                LazyColumn(
-                    // Gleicher Bottom-Puffer wie im Grid (132dp = Bottom-Nav + FAB + Luft) –
-                    // vorher 80dp, letzte Karte hatte weniger Abstand zur Nav als im Grid.
-                    contentPadding = PaddingValues(start = listPadH, end = listPadH, top = 6.dp, bottom = 132.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.weight(1f).fillMaxWidth()
-                ) {
-                    items(displayedRecipes, key = { it.id }) { recipe ->
-                        if (recipe.isIncomplete()) {
-                            RecipeCard(
-                                recipe,
-                                onClick = { selectedRecipe = recipe },
-                                onDelete = { vm.deleteRecipe(recipe) },
-                                onAddToDiary = { addToDiaryRecipe = recipe },
-                                onEdit = { editRecipe = recipe }
-                            )
-                        } else if (freshCards) {
-                            ch.nutrisnap.app.ui.components.RecipeCardV2(
-                                recipe = recipe,
-                                onClick = { selectedRecipe = recipe },
-                                onAddToDiary = { _ -> addToDiaryRecipe = recipe },
-                                onEdit = { editRecipe = recipe },
-                                onDelete = { vm.deleteRecipe(recipe) },
-                                onDuplicate = { vm.duplicateRecipe(recipe) },
-                                onToggleFavorite = { vm.toggleFavorite(recipe) }
-                            )
-                        } else {
-                            RecipeCard(
-                                recipe,
-                                onClick = { selectedRecipe = recipe },
-                                onDelete = { vm.deleteRecipe(recipe) },
-                                onAddToDiary = { addToDiaryRecipe = recipe },
-                                onEdit = { editRecipe = recipe }
-                            )
-                        }
-                    }
-                }
             }
-        }
-        AnimatedVisibility(
-            visible = fabExpanded && !consolidateFab,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier.fillMaxSize()
-        ) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.32f))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) { fabExpanded = false }
-            )
         }
         }
     }

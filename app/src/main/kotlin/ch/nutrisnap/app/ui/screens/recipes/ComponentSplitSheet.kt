@@ -28,6 +28,7 @@ import ch.nutrisnap.app.domain.IngredientSections.ResolvedSection
 import ch.nutrisnap.app.ui.theme.NutriFont
 import java.util.Locale
 import kotlin.math.roundToInt
+import ch.nutrisnap.app.ui.theme.NutriRadius
 
 /** Marker für „neuen Abschnitt anlegen“ im Namensdialog (Umbenennen nutzt den Abschnittsindex). */
 private const val DIALOG_ADD = -1
@@ -224,7 +225,7 @@ private fun SectionCard(
     onDelete: () -> Unit,
     onMove: (lineIdx: Int, targetName: String) -> Unit
 ) {
-    Card(shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+    Card(shape = RoundedCornerShape(NutriRadius.md), modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
         Column(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(

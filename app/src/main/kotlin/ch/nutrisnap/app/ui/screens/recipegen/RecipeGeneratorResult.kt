@@ -34,6 +34,8 @@ import ch.nutrisnap.app.domain.PlannedMeal
 import ch.nutrisnap.app.domain.RecipeIngredient
 import ch.nutrisnap.app.domain.WorkoutTiming
 import kotlin.math.roundToInt
+import ch.nutrisnap.app.ui.theme.NutriPillShape
+import ch.nutrisnap.app.ui.theme.NutriRadius
 
 // ── Rezept-Karte ───────────────────────────────────────────────────────────────
 
@@ -64,7 +66,7 @@ internal fun RecipeResultCard(
     var fatText      by remember(recipe, isEditing) { mutableStateOf(recipe.fat.toInt().toString()) }
     var servingsText by remember(recipe, isEditing) { mutableStateOf(recipe.servings.toString()) }
 
-    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(NutriRadius.lg)) {
         Column {
             // Kompakteres Hero-Bild (Swissmilk: Fokus ohne Bildschirm zu füllen)
             Box(
@@ -200,7 +202,7 @@ internal fun RecipeResultCard(
                     )
                     // Eine Nährwert-Zeile statt vier Chips
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(NutriRadius.sm),
                         color = MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -297,7 +299,7 @@ internal fun RecipeResultCard(
                         verticalAlignment = Alignment.Top
                     ) {
                         Surface(
-                            shape = RoundedCornerShape(50),
+                            shape = NutriPillShape,
                             color = MaterialTheme.colorScheme.primaryContainer,
                             modifier = Modifier.size(22.dp)
                         ) {

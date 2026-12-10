@@ -27,7 +27,7 @@ import ch.nutrisnap.app.data.model.isGramTrackedRecipe
 import ch.nutrisnap.app.data.model.isPortionTracked
 import ch.nutrisnap.app.data.model.isRecipeEntry
 import ch.nutrisnap.app.data.model.isFoodEntry
-import ch.nutrisnap.app.ui.theme.MacroColors
+import ch.nutrisnap.app.ui.theme.NutriColors
 import ch.nutrisnap.app.ui.theme.NutriSpacing
 import ch.nutrisnap.app.ui.components.MicronutrientTable
 
@@ -104,11 +104,11 @@ internal fun EditEntryDialog(
                         Text(
                             "${(entry.calories * factor).toInt()} kcal",
                             fontWeight = FontWeight.SemiBold,
-                            color = MacroColors.calories
+                            color = NutriColors.calories
                         )
-                        Text("P ${(entry.protein * factor).toInt()}g", fontSize = NutriFont.Small, color = MacroColors.protein)
-                        Text("K ${(entry.carbs * factor).toInt()}g", fontSize = NutriFont.Small, color = MacroColors.carbs)
-                        Text("F ${(entry.fat * factor).toInt()}g", fontSize = NutriFont.Small, color = MacroColors.fat)
+                        Text("P ${(entry.protein * factor).toInt()}g", fontSize = NutriFont.Small, color = NutriColors.protein)
+                        Text("K ${(entry.carbs * factor).toInt()}g", fontSize = NutriFont.Small, color = NutriColors.carbs)
+                        Text("F ${(entry.fat * factor).toInt()}g", fontSize = NutriFont.Small, color = NutriColors.fat)
                     }
                 }
             }
@@ -262,15 +262,15 @@ internal fun EntryDetailSheet(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
-                EntryMacroItem("Kalorien", "${entry.calories.toInt()}", "kcal", MacroColors.calories, entry.isGloballyOverridden) { onEditMacro(MacroField.CALORIES) }
-                EntryMacroItem("Protein", "${entry.protein.toInt()}", "g", MacroColors.protein, entry.isGloballyOverridden) { onEditMacro(MacroField.PROTEIN) }
-                EntryMacroItem("Kohlenhy.", "${entry.carbs.toInt()}", "g", MacroColors.carbs, entry.isGloballyOverridden) { onEditMacro(MacroField.CARBS) }
-                EntryMacroItem("Fett", "${entry.fat.toInt()}", "g", MacroColors.fat, entry.isGloballyOverridden) { onEditMacro(MacroField.FAT) }
+                EntryMacroItem("Kalorien", "${entry.calories.toInt()}", "kcal", NutriColors.calories, entry.isGloballyOverridden) { onEditMacro(MacroField.CALORIES) }
+                EntryMacroItem("Protein", "${entry.protein.toInt()}", "g", NutriColors.protein, entry.isGloballyOverridden) { onEditMacro(MacroField.PROTEIN) }
+                EntryMacroItem("Kohlenhy.", "${entry.carbs.toInt()}", "g", NutriColors.carbs, entry.isGloballyOverridden) { onEditMacro(MacroField.CARBS) }
+                EntryMacroItem("Fett", "${entry.fat.toInt()}", "g", NutriColors.fat, entry.isGloballyOverridden) { onEditMacro(MacroField.FAT) }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     "Lange drücken zum direkten Anpassen eines Werts",
-                    fontSize = NutriFont.Tiny,
+                    fontSize = NutriFont.Caption,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = NutriSpacing.xs)
                 )
@@ -450,8 +450,8 @@ internal fun EntryMacroItem(
             fontSize = NutriFont.TitleLarge,
             color = color
         )
-        Text(unit, fontSize = NutriFont.Tiny, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(label, fontSize = NutriFont.Tiny, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(unit, fontSize = NutriFont.Caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(label, fontSize = NutriFont.Caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (isOverridden) ManualOverrideBadge()
     }
 }

@@ -2,19 +2,25 @@ package ch.nutrisnap.app.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import ch.nutrisnap.app.ui.screens.settings.notifDataStore
@@ -33,6 +39,7 @@ object NutriSpacing {
 }
 
 object NutriRadius {
+    val xs = 4.dp
     val sm = 8.dp
     val md = 12.dp
     val lg = 16.dp
@@ -40,150 +47,164 @@ object NutriRadius {
     val xxl = 24.dp
 }
 
-// ── Font Sizes ────────────────────────────────────────────────────────────────
-// Feste Schriftgrössen-Stufen für Stellen, an denen die Material-Typografie
-// (MaterialTheme.typography) bewusst nicht passt (kompakte Karten, Labels, Zahlen).
+/** Pillenform für Chips/Filter – ersetzt verstreute `RoundedCornerShape(50)`. */
+val NutriPillShape: Shape = RoundedCornerShape(percent = 50)
 
-object NutriFont {
-    val Micro = 9.sp
-    val Tiny = 10.sp
-    val Caption = 11.sp
-    val Small = 12.sp
-    val Body = 13.sp
-    val BodyLarge = 14.sp
-    val Subtitle = 15.sp
-    val Title = 16.sp
-    val TitleLarge = 18.sp
-    val Headline = 20.sp
-    val HeadlineLarge = 22.sp
-    val Display = 24.sp
-}
-
-// ── Status Colors ─────────────────────────────────────────────────────────────
-// Semantische Statusfarben (gut / Warnung / schlecht / Info). Einheitlich statt
-// pro Screen hartcodiert, damit Theme- und Kontrast-Anpassungen an einer Stelle passieren.
-
-object StatusColors {
-    val Good = Color(0xFF2E7D32)
-    val GoodBright = Color(0xFF4CAF50)
-    val Warning = Color(0xFFF9A825)
-    val Bad = Color(0xFFC62828)
-    val Info = Color(0xFF1565C0)
-}
-
-// ── Macro Colors ──────────────────────────────────────────────────────────────
-
-object MacroColors {
-    val protein = Color(0xFF3B82F6)
-    val carbs = Color(0xFFF59E0B)
-    val fat = Color(0xFFEF4444)
-    val calories = Color(0xFF10B981)
-    val fiber = Color(0xFF8B5CF6)
+/**
+ * Mindest-Trefferflächen. Android/Material fordert 48dp; die App hatte vorher
+ * pro Stelle eigene Werte (34/38/40/46dp), zur Laufzeit umschaltbar.
+ */
+object NutriTouchTarget {
+    /** Pflicht-Minimum für alles Klickbare. */
+    val min = 48.dp
+    /** Icon innerhalb einer Trefferfläche. */
+    val icon = 24.dp
+    /** Runder Avatar/Icon-Kreis in Listenzeilen. */
+    val avatar = 46.dp
 }
 
 /**
- * Design-Toggle #9 "Macro-Farben absetzen" (Mehr → Design). Die fixen `MacroColors`
- * kollidieren bei mehreren Themes mit der Primärfarbe (z. B. Default-Theme Grün
- * `#16A34A` vs. `MacroColors.calories` `#10B981`, oder Blau vs. `MacroColors.protein`)
- * – die Makro-Farbe wirkt dann wie ein weiteres Theme-Element statt wie ein
- * eigenständiges Datenlabel. Bei aktiviertem Toggle wird pro Farbe geprüft, ob ihr
- * Farbton (Hue) zu nah an der aktuellen Theme-Primärfarbe liegt; falls ja, wird der
- * Hue um 120° gedreht (Farbrad-Drittel – bleibt gut unterscheidbar, ohne bei exakt
- * 180° wieder in eine andere fixe Farbe zu kollidieren). Default = aus, alle 5 Farben
- * bleiben exakt wie bisher.
+ * Elevation-Stufen. Flach ist der Zielzustand (Material 3 trennt über Farbe, nicht
+ * über Schatten); `raised` nur für temporär überlagernde Flächen (Sheets, Dialoge).
  */
-data class MacroColorSet(
+object NutriElevation {
+    val flat = 0.dp
+    val card = 1.dp
+    val raised = 3.dp
+}
+
+// ── Font Sizes ────────────────────────────────────────────────────────────────
+// Eine Leiter statt 1sp-Schritte. Untergrenze ist 11sp (lesbar); die frühere
+// Micro=9sp/Tiny=10sp-Stufe ist entfernt, Body liegt auf Androids 14sp-Minimum
+// für Fließtext.
+
+object NutriFont {
+    /** Einheiten, Mikro-Labels. Absolute Untergrenze. */
+    val Caption = 11.sp
+    /** Sekundärtext, Chips. */
+    val Small = 12.sp
+    /** Standard-Fließtext. */
+    val Body = 14.sp
+    /** Betonter Fließtext. */
+    val BodyLarge = 15.sp
+    /** Alias von BodyLarge – Karten-Unterzeilen. */
+    val Subtitle = 15.sp
+    /** Karten-Titel. */
+    val Title = 16.sp
+    /** Abschnitts-Titel. */
+    val TitleLarge = 18.sp
+    /** Primärzahlen in Karten. */
+    val Headline = 20.sp
+    val HeadlineLarge = 22.sp
+    /** Große Kennzahl (z. B. kcal-Ring). */
+    val Display = 24.sp
+    val DisplayLarge = 28.sp
+    /** Einzelne Hero-Zahl pro Screen. */
+    val Hero = 34.sp
+}
+
+// ── Semantische Farben (hell/dunkel getrennt) ─────────────────────────────────
+// Makro- und Statusfarben waren fixe, auf Weiß getrimmte Werte und liefen im
+// Dark Mode auf `surface` (#1E293B) teils unter 3:1 – als Textfarbe unlesbar.
+// Jetzt zwei Sets: gesättigt-dunkel auf Weiß, aufgehellt auf dunklem Surface
+// (alle Textwerte ≥ 4.5:1, alle Flächen ≥ 3:1).
+
+@Immutable
+data class NutriColorSet(
     val protein: Color,
     val carbs: Color,
     val fat: Color,
     val calories: Color,
-    val fiber: Color
+    val fiber: Color,
+    val good: Color,
+    val goodBright: Color,
+    val warning: Color,
+    val bad: Color,
+    val info: Color
 )
 
-private const val MACRO_HUE_COLLISION_THRESHOLD_DEG = 30f
+private val LightColorSet = NutriColorSet(
+    protein    = Color(0xFF2563EB),
+    carbs      = Color(0xFFD97706),
+    fat        = Color(0xFFDC2626),
+    calories   = Color(0xFF059669),
+    fiber      = Color(0xFF7C3AED),
+    good       = Color(0xFF15803D),
+    goodBright = Color(0xFF16A34A),
+    warning    = Color(0xFFB45309),
+    bad        = Color(0xFFB91C1C),
+    info       = Color(0xFF1D4ED8)
+)
 
-private fun hueOf(color: Color): Float {
-    val hsv = FloatArray(3)
-    android.graphics.Color.RGBToHSV(
-        (color.red * 255f).toInt().coerceIn(0, 255),
-        (color.green * 255f).toInt().coerceIn(0, 255),
-        (color.blue * 255f).toInt().coerceIn(0, 255),
-        hsv
-    )
-    return hsv[0]
-}
+private val DarkColorSet = NutriColorSet(
+    protein    = Color(0xFF60A5FA),
+    carbs      = Color(0xFFFBBF24),
+    fat        = Color(0xFFF87171),
+    calories   = Color(0xFF34D399),
+    fiber      = Color(0xFFA78BFA),
+    good       = Color(0xFF4ADE80),
+    goodBright = Color(0xFF4ADE80),
+    warning    = Color(0xFFFBBF24),
+    bad        = Color(0xFFF87171),
+    info       = Color(0xFF60A5FA)
+)
 
-private fun hueDistanceDeg(a: Float, b: Float): Float {
-    val d = kotlin.math.abs(a - b) % 360f
-    return if (d > 180f) 360f - d else d
-}
+val LocalNutriColors = staticCompositionLocalOf { LightColorSet }
 
-private fun separateFromPrimary(macroColor: Color, themePrimary: Color): Color {
-    if (hueDistanceDeg(hueOf(macroColor), hueOf(themePrimary)) >= MACRO_HUE_COLLISION_THRESHOLD_DEG) {
-        return macroColor
-    }
-    val hsv = FloatArray(3)
-    android.graphics.Color.RGBToHSV(
-        (macroColor.red * 255f).toInt().coerceIn(0, 255),
-        (macroColor.green * 255f).toInt().coerceIn(0, 255),
-        (macroColor.blue * 255f).toInt().coerceIn(0, 255),
-        hsv
-    )
-    hsv[0] = (hsv[0] + 120f) % 360f
-    return Color(android.graphics.Color.HSVToColor(hsv))
-}
-
-@Composable
-fun rememberMacroColors(): MacroColorSet {
-    val context = LocalContext.current
-    val prefs by context.notifDataStore.data.collectAsStateWithLifecycle(initialValue = null)
-    val separated = prefs?.get(KEY_TOGGLE_MACRO_COLOR_SEPARATION) ?: false
-    if (!separated) {
-        return MacroColorSet(
-            protein = MacroColors.protein,
-            carbs = MacroColors.carbs,
-            fat = MacroColors.fat,
-            calories = MacroColors.calories,
-            fiber = MacroColors.fiber
-        )
-    }
-    val primary = LocalAppTheme.current.primary
-    return MacroColorSet(
-        protein = separateFromPrimary(MacroColors.protein, primary),
-        carbs = separateFromPrimary(MacroColors.carbs, primary),
-        fat = separateFromPrimary(MacroColors.fat, primary),
-        calories = separateFromPrimary(MacroColors.calories, primary),
-        fiber = separateFromPrimary(MacroColors.fiber, primary)
-    )
+/**
+ * Zugriffspunkt für semantische Farben in Composables. Löst im Dark Mode
+ * automatisch auf das aufgehellte Set auf.
+ */
+object NutriColors {
+    val protein: Color    @Composable @ReadOnlyComposable get() = LocalNutriColors.current.protein
+    val carbs: Color      @Composable @ReadOnlyComposable get() = LocalNutriColors.current.carbs
+    val fat: Color        @Composable @ReadOnlyComposable get() = LocalNutriColors.current.fat
+    val calories: Color   @Composable @ReadOnlyComposable get() = LocalNutriColors.current.calories
+    val fiber: Color      @Composable @ReadOnlyComposable get() = LocalNutriColors.current.fiber
+    val good: Color       @Composable @ReadOnlyComposable get() = LocalNutriColors.current.good
+    val goodBright: Color @Composable @ReadOnlyComposable get() = LocalNutriColors.current.goodBright
+    val warning: Color    @Composable @ReadOnlyComposable get() = LocalNutriColors.current.warning
+    val bad: Color        @Composable @ReadOnlyComposable get() = LocalNutriColors.current.bad
+    val info: Color       @Composable @ReadOnlyComposable get() = LocalNutriColors.current.info
 }
 
 /**
- * Design-Toggle #22 "Primärzahlen größer" (Mehr → Design). Primärzahlen (Kalorien-/
- * Makro-Werte, die zentrale Aussage einer Karte) sind aktuell uneinheitlich zwischen
- * 14sp und 22sp verteilt; Sekundärtext fällt teils unter 12sp (schlecht lesbar).
- * Bei aktiviertem Toggle: Primärzahlen werden auf mindestens `headlineSmall` (Token-
- * grösse, aktuell 20sp) angehoben, Sekundärtext auf mindestens 12sp – beides nur nach
- * oben (`maxOf`), nie eine Verkleinerung bereits grösserer Werte. Default aus =
- * unveränderte, an der jeweiligen Stelle hart codierte Grösse.
+ * Statische Hell-Variante für Nicht-Compose-Kontexte (Glance-Widget, das kein
+ * MaterialTheme sieht). Innerhalb der App immer `NutriColors` verwenden.
  */
-@Composable
-fun rememberTypographyNumbersEnabled(): Boolean {
-    val context = LocalContext.current
-    val prefs by context.notifDataStore.data.collectAsStateWithLifecycle(initialValue = null)
-    return prefs?.get(KEY_TOGGLE_TYPOGRAPHY_NUMBERS) ?: false
+object MacroColors {
+    val protein = LightColorSet.protein
+    val carbs = LightColorSet.carbs
+    val fat = LightColorSet.fat
+    val calories = LightColorSet.calories
+    val fiber = LightColorSet.fiber
 }
 
-@Composable
-fun primaryNumberFontSize(current: androidx.compose.ui.unit.TextUnit): androidx.compose.ui.unit.TextUnit {
-    if (!rememberTypographyNumbersEnabled()) return current
-    val target = MaterialTheme.typography.headlineSmall.fontSize
-    return if (current.value >= target.value) current else target
-}
+/** Makro-Farbsatz als Wertobjekt – für Stellen, die alle fünf Farben durchreichen. */
+typealias MacroColorSet = NutriColorSet
 
 @Composable
-fun secondaryNumberFontSize(current: androidx.compose.ui.unit.TextUnit): androidx.compose.ui.unit.TextUnit {
-    if (!rememberTypographyNumbersEnabled()) return current
-    return if (current.value >= 12f) current else 12.sp
+@ReadOnlyComposable
+fun rememberMacroColors(): NutriColorSet = LocalNutriColors.current
+
+// ── UI-Preferences: eine Subscription für den ganzen Baum ─────────────────────
+// Vorher hat jede Karte, jeder Button und jede Mahlzeiten-Zeile `notifDataStore.data`
+// einzeln gesammelt (eigener Collector + eigener State pro Instanz) und mit
+// `initialValue = null` im ersten Frame die Default-Werte gerendert – jeder
+// Preference-Write ließ den halben Baum neu komponieren, und beim Start lief ein
+// sichtbarer Re-Layout. Jetzt liest `NutriSnapTheme` einmal und stellt das Ergebnis
+// über ein CompositionLocal bereit; nur echte Leser rekomponieren.
+
+val LocalUiPrefs = compositionLocalOf<Preferences?> { null }
+
+/**
+ * Erster Preference-Snapshot, synchron in `NutriSnapApplication` geladen. Verhindert,
+ * dass der erste Frame mit Fallback-Theme und Fallback-Größen gerendert und direkt
+ * danach neu gelayoutet wird.
+ */
+object UiPrefsBootstrap {
+    @Volatile
+    var initial: Preferences? = null
 }
 
 // ── Theme Definitions ─────────────────────────────────────────────────────────
@@ -293,19 +314,19 @@ enum class AppTheme(
     ),
     // Legacy – bleiben gültig, erscheinen nicht im Picker
     MINT_FRESH(
-        label = "Mint", emoji = "\uD83C\uDF43",
+        label = "Mint", emoji = "🍃",
         primary = Color(0xFF2DD4BF), primaryDark = Color(0xFF0F9B8E), primaryLight = Color(0xFFD9FBF0),
         accent = Color(0xFF0EA5E9), accentLight = Color(0xFFE0F2FE), background = Color(0xFFECFDF5),
         showInPicker = false
     ),
     GOLDEN_AMBER(
-        label = "Golden", emoji = "\uD83C\uDF6F",
+        label = "Golden", emoji = "🍯",
         primary = Color(0xFFD97706), primaryDark = Color(0xFF92400E), primaryLight = Color(0xFFFEF3C7),
         accent = Color(0xFF0891B2), accentLight = Color(0xFFCFFAFE), background = Color(0xFFFEFCE8),
         showInPicker = false
     ),
     CITRUS_ZEST(
-        label = "Citrus", emoji = "\uD83C\uDF4B",
+        label = "Citrus", emoji = "🍋",
         primary = Color(0xFF65A30D), primaryDark = Color(0xFF3F6212), primaryLight = Color(0xFFECFCCB),
         accent = Color(0xFFDB2777), accentLight = Color(0xFFFCE7F3), background = Color(0xFFFAFDF0),
         showInPicker = false
@@ -315,13 +336,13 @@ enum class AppTheme(
         val pickerThemes: List<AppTheme> get() = entries.filter { it.showInPicker }
     }
 
-    fun toColorScheme(contrastSafeOnPrimary: Boolean = false) = lightColorScheme(
+    fun toColorScheme() = lightColorScheme(
         primary            = primary,
-        onPrimary          = if (contrastSafeOnPrimary) contrastSafeOnColor(primary) else Color.White,
+        onPrimary          = contrastSafeOnColor(primary),
         primaryContainer   = primaryLight,
         onPrimaryContainer = primaryDark,
         secondary          = accent,
-        onSecondary        = Color.White,
+        onSecondary        = contrastSafeOnColor(accent),
         secondaryContainer = accentLight,
         onSecondaryContainer = primaryDark,
         background         = background,
@@ -329,9 +350,11 @@ enum class AppTheme(
         surface            = Color.White,
         onSurface          = Color(0xFF0F172A),
         surfaceVariant     = Color(0xFFF1F5F9),
-        onSurfaceVariant   = Color(0xFF64748B),
-        outline            = Color(0xFFE2E8F0),
-        outlineVariant     = Color(0xFFF1F5F9),
+        // Vorher #64748B (slate-500) = 4.3:1 auf Weiß – knapp unter WCAG AA für
+        // den Sekundärtext, der in der App überall verwendet wird.
+        onSurfaceVariant   = Color(0xFF52627A),
+        outline            = Color(0xFFCBD5E1),
+        outlineVariant     = Color(0xFFE2E8F0),
         error              = Color(0xFFDC2626),
         onError            = Color.White,
         errorContainer     = Color(0xFFFEE2E2),
@@ -341,19 +364,19 @@ enum class AppTheme(
         surfaceTint        = primary
     )
 
-    fun toDarkColorScheme(contrastSafeOnPrimary: Boolean = false) = darkColorScheme(
-        // Primär: gesättigte Markenfarbe, weiße Icons darauf (hoher Kontrast)
+    fun toDarkColorScheme() = darkColorScheme(
+        // Primär: gesättigte Markenfarbe, kontrastsichere Schrift darauf
         primary            = primary,
-        onPrimary          = if (contrastSafeOnPrimary) contrastSafeOnColor(primary) else Color.White,
+        onPrimary          = contrastSafeOnColor(primary),
         primaryContainer   = primaryDark,
         onPrimaryContainer = primaryLight,
         // Secondary: ebenfalls gesättigt – verhindert „zu helle“ FABs/Icons
         secondary          = accent,
-        onSecondary        = Color.White,
+        onSecondary        = contrastSafeOnColor(accent),
         secondaryContainer = primaryDark,
         onSecondaryContainer = primaryLight,
         tertiary           = accent,
-        onTertiary         = Color.White,
+        onTertiary         = contrastSafeOnColor(accent),
         tertiaryContainer  = primaryDark,
         onTertiaryContainer = primaryLight,
         background         = Color(0xFF0F172A),
@@ -361,9 +384,10 @@ enum class AppTheme(
         surface            = Color(0xFF1E293B),
         onSurface          = Color(0xFFE2E8F0),
         surfaceVariant     = Color(0xFF334155),
-        onSurfaceVariant   = Color(0xFF94A3B8),
-        outline            = Color(0xFF334155),
-        outlineVariant     = Color(0xFF1E293B),
+        // Vorher #94A3B8 – jetzt eine Stufe heller für 7:1 auf `surface`.
+        onSurfaceVariant   = Color(0xFFA9B6C8),
+        outline            = Color(0xFF475569),
+        outlineVariant     = Color(0xFF334155),
         error              = Color(0xFFFCA5A5),
         onError            = Color(0xFF7F1D1D),
         errorContainer     = Color(0xFF991B1B),
@@ -403,14 +427,6 @@ val KEY_INVENTORY_TAB_ENABLED = androidx.datastore.preferences.core.booleanPrefe
 val KEY_AGGRESSIVE_SPORT_DAY = androidx.datastore.preferences.core.booleanPreferencesKey("aggressive_sport_day")
 /** JSON-Map recipeId → Sterne 1–5, z.B. {"12":4,"3":5} */
 val KEY_RECIPE_RATINGS = stringPreferencesKey("recipe_ratings_json")
-/** FreshBatch-inspiriertes UI (Experiment, default aus). */
-val KEY_FRESH_UI = androidx.datastore.preferences.core.booleanPreferencesKey("fresh_ui")
-val KEY_FRESH_RECIPE_CARDS = androidx.datastore.preferences.core.booleanPreferencesKey("fresh_recipe_cards")
-val KEY_FRESH_HOME = androidx.datastore.preferences.core.booleanPreferencesKey("fresh_home")
-/** Strukturierte Rezept-Detail-Ansicht: ausgerichtete Menge|Einheit|Name, klarere Gruppen (default aus). */
-val KEY_FRESH_RECIPE_DETAIL = androidx.datastore.preferences.core.booleanPreferencesKey("fresh_recipe_detail")
-/** true = klassische 1-Spalten-Liste (bisheriges Design), false/absent = kompakte 2-Spalten-Grid-Übersicht */
-val KEY_CLASSIC_RECIPE_LIST = androidx.datastore.preferences.core.booleanPreferencesKey("classic_recipe_list")
 /**
  * Ziel-Zeilen sichtbarer Rezept-Kacheln auf einem Phone-Bildschirm (Grid).
  * Erlaubt: 6 (Standard, 3 Zeilen) oder 4 (größere Kacheln wie früher, 2 Zeilen).
@@ -433,35 +449,6 @@ val KEY_RECIPE_FAST_SCRAPE = androidx.datastore.preferences.core.booleanPreferen
 val KEY_RECIPE_PERSISTENT_CACHE = androidx.datastore.preferences.core.booleanPreferencesKey("recipe_persistent_cache")
 /** Bei schwacher Caption Video via Groq-Whisper transkribieren (default aus). */
 val KEY_RECIPE_VIDEO_TRANSCRIPT = androidx.datastore.preferences.core.booleanPreferencesKey("recipe_video_transcript")
-
-// ── Design-Toggles (Design-Backlog, einzeln schaltbar unter Mehr → Design) ────
-// Touch-Targets (Default an)
-val KEY_TOGGLE_TOUCH_MEAL_QUICKADD = androidx.datastore.preferences.core.booleanPreferencesKey("toggle_touch_meal_quickadd")
-val KEY_TOGGLE_TOUCH_MEAL_ICON = androidx.datastore.preferences.core.booleanPreferencesKey("toggle_touch_meal_icon")
-val KEY_TOGGLE_TOUCH_DIARY_ICONS = androidx.datastore.preferences.core.booleanPreferencesKey("toggle_touch_diary_icons")
-val KEY_TOGGLE_TOUCH_MEAL_HEADER = androidx.datastore.preferences.core.booleanPreferencesKey("toggle_touch_meal_header")
-val KEY_TOGGLE_TOUCH_YESTERDAY_BTN = androidx.datastore.preferences.core.booleanPreferencesKey("toggle_touch_yesterday_btn")
-val KEY_TOGGLE_TOUCH_RECIPE_MENU = androidx.datastore.preferences.core.booleanPreferencesKey("toggle_touch_recipe_menu")
-// Farben (Default aus, außer Cropper)
-val KEY_TOGGLE_MACRO_COLOR_SEPARATION = androidx.datastore.preferences.core.booleanPreferencesKey("toggle_macro_color_separation")
-val KEY_TOGGLE_CARD_ELEVATION = androidx.datastore.preferences.core.booleanPreferencesKey("toggle_card_elevation")
-val KEY_TOGGLE_DARK_MODE_CONTRAST = androidx.datastore.preferences.core.booleanPreferencesKey("toggle_dark_mode_contrast")
-val KEY_TOGGLE_CALORIES_REMAINING_HIGHLIGHT = androidx.datastore.preferences.core.booleanPreferencesKey("toggle_calories_remaining_highlight")
-// Layout
-val KEY_TOGGLE_HOME_ACTIVITY_MERGE = androidx.datastore.preferences.core.booleanPreferencesKey("toggle_home_activity_merge")
-val KEY_TOGGLE_HOME_REORDER = androidx.datastore.preferences.core.booleanPreferencesKey("toggle_home_reorder")
-val KEY_TOGGLE_DIARY_LAYOUT_COMPACT = androidx.datastore.preferences.core.booleanPreferencesKey("toggle_diary_layout_compact")
-// FABs & Buttons
-val KEY_TOGGLE_DIARY_FAB_CONSOLIDATION = androidx.datastore.preferences.core.booleanPreferencesKey("toggle_diary_fab_consolidation")
-val KEY_TOGGLE_RECIPES_FAB_CONSOLIDATION = androidx.datastore.preferences.core.booleanPreferencesKey("toggle_recipes_fab_consolidation")
-val KEY_TOGGLE_BUTTON_STANDARD_SIZING = androidx.datastore.preferences.core.booleanPreferencesKey("toggle_button_standard_sizing")
-val KEY_TOGGLE_RECIPE_CHIP_SIZING = androidx.datastore.preferences.core.booleanPreferencesKey("toggle_recipe_chip_sizing")
-val KEY_TOGGLE_PROGRESS_BAR_COLOR_SHIFT = androidx.datastore.preferences.core.booleanPreferencesKey("toggle_progress_bar_color_shift")
-// Typografie
-val KEY_TOGGLE_TYPOGRAPHY_NUMBERS = androidx.datastore.preferences.core.booleanPreferencesKey("toggle_typography_numbers")
-// Navigation
-val KEY_TOGGLE_NAV_LABEL_RENAME = androidx.datastore.preferences.core.booleanPreferencesKey("toggle_nav_label_rename")
-val KEY_TOGGLE_NAV_SHORTCUTS = androidx.datastore.preferences.core.booleanPreferencesKey("toggle_nav_shortcuts")
 
 // ── Experimentell: Ernährung / AI (Yazio-Vergleich) ───────────────────────────
 /** Foto → Gesamtschätzung Gericht (Name + Makros), Yazio-ähnlich (default an). */
@@ -497,11 +484,9 @@ val NutriSnapTypography = Typography(
 )
 
 /**
- * Design-Toggle #11 "Dark-Mode-Kontrast" (Mehr → Design) – trotz Name wirkt der Fix in
- * Light UND Dark: `onPrimary = Color.White` ist bei 4/10 Themes (u. a. Default-Theme
- * Grün) unter WCAG-AA (4.5:1), siehe docs/design-audit-2026-08.md §4.1. Gleiche
- * Luminanz-Idee wie `CropperDefaults.toolbarColor()`, hier per echtem WCAG-Kontrastwert
- * statt reinem Schwellwert. Default = unverändert Weiss (Toggle aus).
+ * Schriftfarbe auf einer Füllfarbe: Weiß nur, wenn es WCAG AA (4.5:1) erreicht,
+ * sonst Schwarz. `onPrimary = Color.White` war bei 4 von 10 Themes (u. a. Gelb
+ * und Grün) darunter.
  */
 private fun contrastSafeOnColor(background: Color): Color {
     val bgLuminance = background.luminance()
@@ -512,21 +497,24 @@ private fun contrastSafeOnColor(background: Color): Color {
 @Composable
 fun NutriSnapTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current
-    val prefs by context.notifDataStore.data.collectAsStateWithLifecycle(initialValue = null)
+    val prefs by context.notifDataStore.data
+        .collectAsStateWithLifecycle(initialValue = UiPrefsBootstrap.initial)
     val themeName = prefs?.get(KEY_APP_THEME) ?: AppTheme.FOREST_GREEN.name
     val theme = runCatching { AppTheme.valueOf(themeName) }.getOrDefault(AppTheme.FOREST_GREEN)
     val useDarkColors = isSystemInDarkTheme()
-    val contrastSafeOnPrimary = prefs?.get(KEY_TOGGLE_DARK_MODE_CONTRAST) ?: true
 
-    CompositionLocalProvider(LocalAppTheme provides theme) {
+    CompositionLocalProvider(
+        LocalAppTheme provides theme,
+        LocalUiPrefs provides prefs,
+        LocalNutriColors provides if (useDarkColors) DarkColorSet else LightColorSet
+    ) {
         MaterialTheme(
-            colorScheme = if (useDarkColors) theme.toDarkColorScheme(contrastSafeOnPrimary) else theme.toColorScheme(contrastSafeOnPrimary),
+            colorScheme = if (useDarkColors) theme.toDarkColorScheme() else theme.toColorScheme(),
             typography  = NutriSnapTypography
         ) {
             // Malt den App-Hintergrund über die gesamte Fensterfläche (inkl. Statusleisten-
-            // Bereich). Ohne das schimmert das helle Basis-Android-Theme (Theme.Material.
-            // Light) überall dort durch, wo kein Composable selbst einen Hintergrund setzt –
-            // vorher unsichtbar, weil der volle Sync-Balken genau das zufällig überdeckt hat.
+            // Bereich). Ohne das schimmert das helle Basis-Android-Theme überall dort durch,
+            // wo kein Composable selbst einen Hintergrund setzt.
             Surface(
                 modifier = Modifier.fillMaxSize(),
                 color = MaterialTheme.colorScheme.background
