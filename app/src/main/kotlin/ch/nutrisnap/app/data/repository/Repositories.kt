@@ -17,7 +17,6 @@ import ch.nutrisnap.app.data.supabase.SyncStatusHolder
 import ch.nutrisnap.app.service.SyncQueueWorker
 import ch.nutrisnap.app.data.db.FoodSearchIndex
 import ch.nutrisnap.app.domain.FoodRanker
-import ch.nutrisnap.app.domain.FoodSearchText
 import ch.nutrisnap.app.domain.RecipeScraper
 import ch.nutrisnap.app.domain.SearchUtils
 import ch.nutrisnap.app.ui.screens.settings.notifDataStore
@@ -1102,13 +1101,14 @@ class FoodItemRepository(db: NutriDatabase) {
             runCatching { customFoodDao.searchOnce(q) }.getOrDefault(emptyList())
         }.map { it.toFoodItem() }
             .distinctBy { it.barcode ?: it.name.lowercase().trim() }
-        val tokens = FoodSearchText.tokens(query)
         return (local + custom)
             .distinctBy { it.barcode ?: (it.name.lowercase().trim() + "|" + (it.brand?.lowercase()?.trim() ?: "")) }
             .mapNotNull { with(ch.nutrisnap.app.domain.NutritionSanity) { it.sanitized() } }
             .let { FoodSearchRepository.cleanSearchResults(it) }
-            .filter { tokens.isEmpty() || FoodRanker.isWeakOrBetter(it, tokens) }
-            .let { FoodRanker.rank(it, query) }
+            // Deckung entscheidet, nicht nur ein Teiltreffer: Varianten-Anfragen
+            // (Kompositum-Kopf, Synonyme) liefern Kandidaten, aber bewertet wird
+            // immer gegen die Original-Anfrage.
+            .let { FoodRanker.searchResults(it, query) }
             .take(20)
     }
 
@@ -1131,14 +1131,12 @@ class FoodItemRepository(db: NutriDatabase) {
         val remoteList = remoteRepo.search(query)
         val names = (local + custom).map { it.name.lowercase() }.toSet()
         val combined = local + custom + remoteList.filter { it.name.lowercase() !in names }
-        val tokens = FoodSearchText.tokens(query)
         return combined
             .distinctBy { it.barcode ?: (it.name.lowercase().trim() + "|" + (it.brand?.lowercase()?.trim() ?: "")) }
             .mapNotNull { with(ch.nutrisnap.app.domain.NutritionSanity) { it.sanitized() } }
             .let { FoodSearchRepository.cleanSearchResults(it) }
-            // Ohne Textmatch raus: timesUsed allein darf keine fremden Zutaten an die Spitze schieben
-            .filter { tokens.isEmpty() || FoodRanker.isWeakOrBetter(it, tokens) }
-            .let { FoodRanker.rank(it, query) }
+            // Ohne Deckung raus: timesUsed allein darf keine fremden Zutaten nach oben schieben
+            .let { FoodRanker.searchResults(it, query) }
     }
 
     /** Ergänzt Näherungstreffer, wenn die Varianten zusammen zu wenig gefunden haben. */

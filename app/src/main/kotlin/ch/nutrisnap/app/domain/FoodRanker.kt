@@ -4,67 +4,170 @@ import ch.nutrisnap.app.data.model.FoodItem
 import ch.nutrisnap.app.data.model.FoodSource
 
 /**
- * Ein einziger Score statt handgepflegter Wortlisten: Textübereinstimmung dominiert,
- * danach entscheiden Beliebtheit, eigene Nutzung und Datenqualität (ähnlich Yazio/FDDB:
- * was man oft isst und was alle scannen, steht oben).
+ * Relevanz und Reihenfolge der Lebensmittelsuche.
  *
- *  Textmatch:  exakt 1000 · beginnt mit 800 · alle Tokens Wortanfang 600 (+50 erstes Wort)
- *              · Kompositum zusammengeschrieben 600 · Teilstring 350 · Name+Marke 250
- *              · Näherung (Tippfehler) 200
- *  Bonus:      exaktes Wort +30/Token (nur Mehrwort) · generisch (ohne Marke/Barcode) +40/+20
- *              · Popularität bis +150 · eigene Nutzung bis +240 · USDA/Swiss/BLS +20
- *  Malus:      lange Namen bis −40 · ohne Nährwerte −400 · KI-Schätzung −300
+ * Zwei Stufen, bewusst getrennt:
+ *
+ * 1. **Deckung** ([relevance]): Jedes Wort der Anfrage muss im Eintrag vorkommen –
+ *    als ganzes Wort, Wortanfang, Teil des zusammengeschriebenen Namens, in der Marke
+ *    oder näherungsweise (Tippfehler). Wird ein Wort gar nicht getroffen, ist der
+ *    Eintrag kein Treffer. Genau daran scheiterte die alte Suche: „weisswurst" lieferte
+ *    „Mandelmus weiss", weil ein kurzes Namenswort als Präfix der langen Anfrage zählte.
+ *
+ * 2. **Reihenfolge** ([score]): Der Textwert dominiert (×3), erst danach entscheiden
+ *    eigene Nutzung, Beliebtheit und Datenqualität. Vorher konnte `timesUsed` allein
+ *    bis zu +1000 Punkte geben und damit exakte Treffer überholen.
+ *
+ * Textwert: exakt 1000 · zusammengeschrieben gleich 980 · jedes Wort ganz enthalten 885
+ * · beginnt mit der Anfrage 880 · sonst 300 + 5× schwächstes Anfragewort (ganzes Wort 100 · Wortanfang 85
+ * · im Namen enthalten 70 · Marke 45 · Näherung 35) · Teildeckung bis 200.
  */
 object FoodRanker {
 
+    // Wie gut ein einzelnes Anfragewort im Eintrag steckt.
+    private const val T_EXACT_WORD = 100
+    private const val T_PREFIX_WORD = 85
+    private const val T_COMPACT = 70
+    private const val T_BRAND = 45
+    private const val T_FUZZY = 35
+
+    /** Ab dieser Trefferzahl reichen die vollwertigen Treffer; sonst wird aufgefüllt. */
+    private const val MIN_FULL_HITS = 5
+
+    /** Deckungsstufen. */
+    const val RELEVANCE_NONE = -1
+    const val RELEVANCE_PARTIAL = 0
+    const val RELEVANCE_NEAR = 1
+    const val RELEVANCE_FULL = 2
+
+    private class Parsed(
+        val words: List<String>,
+        val joined: String,
+        val compact: String,
+        val brandWords: List<String>
+    )
+
+    private fun parse(item: FoodItem): Parsed {
+        val words = FoodSearchText.tokens(item.name, max = 40)
+        val joined = words.joinToString(" ")
+        return Parsed(
+            words = words,
+            joined = joined,
+            compact = joined.replace(" ", ""),
+            brandWords = FoodSearchText.tokens(item.brand.orEmpty(), max = 10)
+        )
+    }
+
+    private fun tokenScore(token: String, p: Parsed): Int = when {
+        p.words.any { it == token } -> T_EXACT_WORD
+        p.words.any { it.startsWith(token) } -> T_PREFIX_WORD
+        // Erst ab drei Zeichen, sonst findet "ei" jedes "Speiseeis".
+        token.length >= 3 && p.compact.contains(token) -> T_COMPACT
+        p.brandWords.any { it.startsWith(token) } -> T_BRAND
+        FoodFuzzy.matchesWord(token, p.words) -> T_FUZZY
+        else -> 0
+    }
+
+    private fun tokenScores(p: Parsed, queryTokens: List<String>): List<Int> =
+        queryTokens.map { tokenScore(it, p) }
+
+    private fun textScore(p: Parsed, queryTokens: List<String>, scores: List<Int>): Int {
+        if (queryTokens.isEmpty()) return 0
+        val weakest = scores.minOrNull() ?: 0
+        if (weakest == 0) {
+            val hit = scores.count { it > 0 }
+            return 200 * hit / queryTokens.size
+        }
+        val qJoined = queryTokens.joinToString(" ")
+        val qCompact = qJoined.replace(" ", "")
+        return when {
+            p.joined == qJoined -> 1000
+            p.compact == qCompact -> 980
+            // Jedes Anfragewort steht als ganzes Wort im Namen ("Münchner Weißwurst")
+            // – knapp stärker als ein blosser Wortanfang ("Weißwurstsenf"), den
+            // Abstand macht die Strafe für zusätzliche Wörter.
+            weakest == T_EXACT_WORD -> 885
+            p.joined.startsWith("$qJoined ") || p.compact.startsWith(qCompact) -> 880
+            else -> 300 + weakest * 5
+        }
+    }
+
+    /** -1 kein Treffer · 0 Teildeckung · 1 nur Näherung/Marke · 2 jedes Wort im Namen. */
+    fun relevance(item: FoodItem, queryTokens: List<String>): Int {
+        if (queryTokens.isEmpty()) return RELEVANCE_FULL
+        val scores = tokenScores(parse(item), queryTokens)
+        val weakest = scores.minOrNull() ?: 0
+        return when {
+            weakest >= T_COMPACT -> RELEVANCE_FULL
+            weakest > 0 -> RELEVANCE_NEAR
+            scores.any { it > 0 } -> RELEVANCE_PARTIAL
+            else -> RELEVANCE_NONE
+        }
+    }
+
     fun score(item: FoodItem, queryTokens: List<String>): Int {
         if (queryTokens.isEmpty()) return 0
-        val words = FoodSearchText.tokens(item.name, max = 40)
-        val nameJ = words.joinToString(" ")
-        val brand = FoodSearchText.fold(item.brand.orEmpty())
-        val qj = queryTokens.joinToString(" ")
-        val qCompact = queryTokens.joinToString("")
+        val p = parse(item)
+        val scores = tokenScores(p, queryTokens)
+        var s = textScore(p, queryTokens, scores) * 3
 
-        var s = when {
-            nameJ == qj -> 1000
-            nameJ.startsWith(qj) -> 800
-            queryTokens.all { t -> words.any { it.startsWith(t) } } ->
-                600 + if (words.firstOrNull()?.startsWith(queryTokens.first()) == true) 50 else 0
-            nameJ.replace(" ", "").contains(qCompact) -> 600
-            queryTokens.all { nameJ.contains(it) } -> 350
-            queryTokens.all { nameJ.contains(it) || brand.contains(it) } -> 250
-            // Näherungstreffer: über WEAK (100), damit der Filter sie durchlässt, aber
-            // klar unter einem echten Teilstring-Treffer (350).
-            FoodFuzzy.matchesAll(queryTokens, item.name) -> 200
-            else -> queryTokens.count { nameJ.contains(it) || brand.contains(it) } * 100 / queryTokens.size
-        }
-
-        // Exakte Wörter nur bei Mehrwort-Anfragen belohnen (bei "kakao" soll "Kakaopulver"
-        // nicht hinter "Kakao schwach entölt" landen).
-        if (queryTokens.size >= 2) s += queryTokens.count { it in words } * 30
-        s -= minOf(40, nameJ.length / 2)
-        if (item.brand.isNullOrBlank() && item.barcode.isNullOrBlank()) {
-            s += if (queryTokens.size == 1) 40 else 20
-        }
-        s += item.popularity.coerceIn(0, 100) * 3 / 2
-        // Bereits getrackte Lebensmittel klar nach oben (Yazio-ähnlich)
-        s += minOf(item.timesUsed, 50) * 20
-        if (item.source == FoodSource.USDA || item.source == FoodSource.SWISS_FSVO || item.source == FoodSource.BLS) s += 20
-        s += item.completenessScore.coerceIn(0, 100) / 10
+        // Gleichstand auflösen – nie den Textwert überstimmen (max. ~+200).
+        s += minOf(item.timesUsed, 20) * 5
+        s += item.popularity.coerceIn(0, 100) * 3 / 5
+        s += item.completenessScore.coerceIn(0, 100) / 20
+        if (item.brand.isNullOrBlank() && item.barcode.isNullOrBlank()) s += 25
+        if (item.source == FoodSource.USDA || item.source == FoodSource.SWISS_FSVO ||
+            item.source == FoodSource.BLS
+        ) s += 10
+        s -= minOf(30, p.joined.length / 3)
+        // Je mehr Wörter über die Anfrage hinaus, desto unspezifischer der Eintrag:
+        // "Kakaopulver" vor "Kakao schwach entölt - Bio".
+        s -= minOf(60, (p.words.size - queryTokens.size).coerceAtLeast(0) * 15)
 
         val hasNutrition = (item.calories ?: 0f) > 0f || (item.protein ?: 0f) > 0f ||
             (item.carbs ?: 0f) > 0f || (item.fat ?: 0f) > 0f
-        if (!hasNutrition) s -= 400
+        if (!hasNutrition) s -= 1500
         val b = item.brand.orEmpty().lowercase()
-        if (b.contains("ki-gesch") || b.contains("ki-gericht")) s -= 300
+        if (b.contains("ki-gesch") || b.contains("ki-gericht")) s -= 900
         return s
     }
 
+    fun score(item: FoodItem, query: String): Int =
+        score(item, FoodSearchText.tokens(query))
+
     /**
-     * Sortiert absteigend:
-     * 1) Favoriten (optional [favoriteKeys] = name|brand)
-     * 2) Score (Textmatch + timesUsed + Popularität …)
-     * 3) kürzerer Name
+     * Treffer auswählen: vollwertige zuerst; Näherungstreffer und Teildeckung füllen nur
+     * auf, wenn es zu wenige gibt. So verdrängt „Weißwurst" alles Ungefähre, aber bei
+     * einem Tippfehler bleibt trotzdem etwas übrig.
+     */
+    fun selectRelevant(items: List<FoodItem>, query: String): List<FoodItem> {
+        val tokens = FoodSearchText.tokens(query)
+        if (tokens.isEmpty()) return items
+        val full = ArrayList<FoodItem>()
+        val near = ArrayList<FoodItem>()
+        val partial = ArrayList<FoodItem>()
+        for (item in items) {
+            when (relevance(item, tokens)) {
+                RELEVANCE_FULL -> full += item
+                RELEVANCE_NEAR -> near += item
+                RELEVANCE_PARTIAL -> partial += item
+            }
+        }
+        var pool = if (full.size >= MIN_FULL_HITS) full else full + near
+        if (pool.size < MIN_FULL_HITS) pool = pool + partial
+        return pool
+    }
+
+    /** [selectRelevant] + [rank] in einem Durchgang – der übliche Weg für die Suche. */
+    fun searchResults(
+        items: List<FoodItem>,
+        query: String,
+        favoriteKeys: Set<String> = emptySet()
+    ): List<FoodItem> = rank(selectRelevant(items, query), query, favoriteKeys)
+
+    /**
+     * Sortiert absteigend: Favoriten, dann Score, dann kürzerer Name.
+     * Filtert nicht – dafür ist [selectRelevant] da.
      */
     fun rank(
         items: List<FoodItem>,
@@ -75,16 +178,14 @@ object FoodRanker {
         if (q.isEmpty()) {
             if (favoriteKeys.isEmpty()) return items
             return items.sortedWith(
-                compareByDescending<FoodItem> {
-                    foodKey(it) in favoriteKeys
-                }.thenByDescending { it.timesUsed }.thenBy { it.name.length }
+                compareByDescending<FoodItem> { foodKey(it) in favoriteKeys }
+                    .thenByDescending { it.timesUsed }.thenBy { it.name.length }
             )
         }
         return items
             .map { item ->
-                val key = foodKey(item)
                 var s = score(item, q)
-                if (key in favoriteKeys) s += 5000 // immer über reinem Textmatch
+                if (foodKey(item) in favoriteKeys) s += 10_000
                 item to s
             }
             .sortedWith(
@@ -97,25 +198,18 @@ object FoodRanker {
     private fun foodKey(item: FoodItem): String =
         "${item.name.trim().lowercase()}|${item.brand?.trim()?.lowercase() ?: ""}"
 
-    /**
-     * Schwellen für Filter (nicht nur Sortierung):
-     *  EXACTISH ≥ 800  – Name beginnt mit Query / exakt (früher relevance == 4/3)
-     *  STRONG   ≥ 350  – alle Query-Tokens im Namen (früher relevance ≥ 2)
-     *  WEAK     ≥ 100  – mindestens ein Token trifft (früher relevance == 1)
-     */
-    const val SCORE_EXACTISH = 800
-    const val SCORE_STRONG = 350
-    const val SCORE_WEAK = 100
+    /** Name ist die Anfrage oder beginnt damit. */
+    fun isExactish(item: FoodItem, queryTokens: List<String>): Boolean {
+        if (queryTokens.isEmpty()) return false
+        val p = parse(item)
+        return textScore(p, queryTokens, tokenScores(p, queryTokens)) >= 880
+    }
 
-    fun score(item: FoodItem, query: String): Int =
-        score(item, FoodSearchText.tokens(query))
-
-    fun isExactish(item: FoodItem, queryTokens: List<String>): Boolean =
-        score(item, queryTokens) >= SCORE_EXACTISH
-
+    /** Jedes Anfragewort steckt im Namen (keine blosse Näherung). */
     fun isStrong(item: FoodItem, queryTokens: List<String>): Boolean =
-        score(item, queryTokens) >= SCORE_STRONG
+        relevance(item, queryTokens) >= RELEVANCE_FULL
 
+    /** Überhaupt ein Treffer – inklusive Tippfehler und Teildeckung. */
     fun isWeakOrBetter(item: FoodItem, queryTokens: List<String>): Boolean =
-        score(item, queryTokens) >= SCORE_WEAK
+        relevance(item, queryTokens) >= RELEVANCE_PARTIAL
 }

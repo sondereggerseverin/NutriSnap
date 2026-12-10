@@ -248,14 +248,15 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
             delay(280)
             _isSearching.value = true
             val favKeys = favorites.value.map { it.favoriteKey() }.toSet()
-            val favMatches = favorites.value.filter {
-                FoodRanker.isWeakOrBetter(it, FoodSearchText.tokens(query))
-            }
+            val queryTokens = FoodSearchText.tokens(query)
+            val favMatches = favorites.value.filter { FoodRanker.isWeakOrBetter(it, queryTokens) }
+            // searchResults statt rank: Favoriten stehen oben, müssen die Anfrage aber
+            // genauso decken wie alles andere.
             fun prioritize(list: List<FoodItem>): List<FoodItem> {
                 val merged = (favMatches + list).distinctBy {
                     it.barcode ?: it.favoriteKey()
                 }
-                return FoodRanker.rank(merged, query, favKeys)
+                return FoodRanker.searchResults(merged, query, favKeys)
             }
             val local = runCatching { foodRepo.searchLocalOnly(query) }.getOrDefault(emptyList())
             if (local.isNotEmpty() || favMatches.isNotEmpty()) {

@@ -187,7 +187,10 @@ object SearchUtils {
                         // Nur Kopf + "Kopf Suffix" — NICHT das nackte Suffix ("brot"),
                         // sonst flutet die lokale Suche mit allen Broten bei "leinsamenbrot".
                         out += "$head $s"
-                        out += head
+                        // Der nackte Kopf nur, wenn er selbst spezifisch ist: "leinsamen"
+                        // ja, "weiss" (aus "weisswurst") nein – das holte sonst jedes
+                        // Produkt mit "weiss" im Namen als Kandidat.
+                        if (head.length >= 6) out += head
                     }
                     break
                 }

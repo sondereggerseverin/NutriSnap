@@ -73,7 +73,7 @@ class FoodSearchRepository(
         if (cachedDistinct.size >= 12 &&
             cachedDistinct.count { FoodRanker.isExactish(it, queryTokens) } >= 3
         ) {
-            return FoodRanker.rank(cachedDistinct, effectiveQuery).take(20)
+            return FoodRanker.searchResults(cachedDistinct, effectiveQuery).take(20)
         }
 
         return coroutineScope {
@@ -149,15 +149,11 @@ class FoodSearchRepository(
                         }
                         if (filtered.isNotEmpty()) filtered else usable
                     } else usable
-                    // Harte Spezifität über FoodRanker: STRONG zuerst, WEAK nur auffüllen.
-                    val specific = plausible.filter { FoodRanker.isStrong(it, queryTokens) }
-                    val weak = plausible.filter {
-                        !FoodRanker.isStrong(it, queryTokens) && FoodRanker.isWeakOrBetter(it, queryTokens)
-                    }
+                    // Deckung entscheidet: vollwertige Treffer zuerst, Näherung und
+                    // Teiltreffer füllen nur auf, wenn es sonst zu wenige wären.
+                    val selected = FoodRanker.selectRelevant(plausible, effectiveQuery)
                     when {
-                        specific.size >= 5 -> specific
-                        specific.isNotEmpty() -> (specific + weak).distinct().take(15)
-                        weak.isNotEmpty() -> weak.take(10)
+                        selected.isNotEmpty() -> selected
                         plausible.isNotEmpty() -> plausible.take(10)
                         else -> list
                     }

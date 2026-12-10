@@ -116,7 +116,10 @@ object FoodFuzzy {
     fun matchesWord(token: String, words: List<String>): Boolean {
         val tol = tolerance(token.length)
         for (w in words) {
-            if (w.startsWith(token) || token.startsWith(w)) return true
+            if (w.startsWith(token)) return true
+            // Umgekehrt (Anfrage länger als das Namenswort) nur bei fast gleicher Länge:
+            // sonst galt "Mandelmus weiss" als Treffer für "weisswurst".
+            if (token.startsWith(w) && w.length >= token.length - tol) return true
             if (tol == 0) continue
             if (distance(token, w, tol) <= tol) return true
             // Tippfehler in einem langen Produktnamen: nur den gleich langen Anfang vergleichen
