@@ -13,6 +13,9 @@ import java.util.zip.GZIPInputStream
  *
  * - Idempotent: Dedup über Barcode und name|brand (lowercase) gegen den Bestand.
  *   Bestehende Einträge (z. B. eigene Produkte) werden nie überschrieben.
+ * - Wiederaufsetzbar: der Zeilenstand wird pro Batch gesichert. Bei ~285 000 Zeilen
+ *   dauert der Durchlauf lange genug, dass die App zwischendurch beendet werden kann –
+ *   ohne Zeilenstand hätte der nächste Start wieder bei Null angefangen.
  * - Fehlt die Asset-Datei (Katalog noch nicht gebaut), passiert nichts.
  * - Über einen Versions-Marker (Dateigrösse) wird nur bei neuem Katalog erneut importiert.
  *
@@ -22,6 +25,8 @@ object OffCatalogImporter {
     const val ASSET_NAME = "off_catalog.jsonl.gz"
     private const val PREFS = "off_catalog"
     private const val KEY_VERSION = "imported_version"
+    private const val KEY_PROGRESS_LINES = "imported_lines"
+    private const val KEY_PROGRESS_VERSION = "imported_lines_version"
     // 400k Zeilen in 500er-Schritten wären 800 Transaktionen; jede Insert-Zeile zieht
     // zusätzlich den FTS-Trigger nach sich.
     private const val BATCH = 2000
@@ -32,15 +37,23 @@ object OffCatalogImporter {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (prefs.getLong(KEY_VERSION, -1L) == version) return 0
 
+        // Zeilenstand nur übernehmen, wenn er zum selben Asset gehört.
+        val skipLines = if (prefs.getLong(KEY_PROGRESS_VERSION, -1L) == version) {
+            prefs.getInt(KEY_PROGRESS_LINES, 0)
+        } else 0
+
         val dao = NutriDatabase.getInstance(context).foodItemDao()
         val barcodes = dao.getAllBarcodes().toHashSet()
         val keys = dao.getAllNameBrandKeys().toHashSet()
 
         var imported = 0
+        var lineNo = 0
         val batch = ArrayList<FoodItem>(BATCH)
         context.assets.open(ASSET_NAME).use { raw ->
             GZIPInputStream(raw).bufferedReader(Charsets.UTF_8).useLines { lines ->
                 for (line in lines) {
+                    lineNo++
+                    if (lineNo <= skipLines) continue
                     val item = parseLine(line) ?: continue
                     val bc = item.barcode
                     if (bc != null && !barcodes.add(bc)) continue
@@ -50,6 +63,10 @@ object OffCatalogImporter {
                         dao.insertAll(batch.toList())
                         imported += batch.size
                         batch.clear()
+                        prefs.edit()
+                            .putInt(KEY_PROGRESS_LINES, lineNo)
+                            .putLong(KEY_PROGRESS_VERSION, version)
+                            .apply()
                     }
                 }
             }
@@ -58,7 +75,11 @@ object OffCatalogImporter {
             dao.insertAll(batch.toList())
             imported += batch.size
         }
-        prefs.edit().putLong(KEY_VERSION, version).apply()
+        prefs.edit()
+            .putLong(KEY_VERSION, version)
+            .remove(KEY_PROGRESS_LINES)
+            .remove(KEY_PROGRESS_VERSION)
+            .apply()
         return imported
     }
 

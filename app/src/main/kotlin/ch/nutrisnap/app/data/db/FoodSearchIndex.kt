@@ -139,5 +139,11 @@ internal object FoodSearchIndex {
             "WHERE $TABLE MATCH ? $ORDER LIMIT $limit"
 
     private const val MIN_BEFORE_INFIX = 15
-    private const val CANDIDATE_LIMIT = 400
+
+    /**
+     * Mit der Sortierung oben stehen die brauchbaren Zeilen vorn, deshalb reicht ein
+     * kleineres Fenster als ohne. Bei bis zu sechs Anfrage-Varianten je Tastenanschlag
+     * entscheidet dieser Wert direkt, wie viele FoodItem-Objekte pro Suche entstehen.
+     */
+    private const val CANDIDATE_LIMIT = 250
 }

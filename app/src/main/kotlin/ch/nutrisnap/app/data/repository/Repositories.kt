@@ -37,7 +37,13 @@ import java.time.LocalDate
  *  bleibt immer erfolgreich; Cloud-Push läuft parallel mit Retry. */
 private val syncScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-/** Unter so wenig Treffern lohnt der zusätzliche Tippfehler-Durchlauf. */
+/**
+ * Unter so wenig Treffern lohnt der zusätzliche Tippfehler-Durchlauf. Er läuft einmal
+ * pro Suche und nur für die Originalanfrage: pro Variante wären es bei sechs Varianten
+ * bis zu zwölf zusätzliche Abfragen je Tastenanschlag, und eine Synonym- oder
+ * Kompositum-Variante ist schon eine Erweiterung – darauf nochmal Tippfehler zu suchen
+ * bringt nichts.
+ */
 private const val MIN_HITS_BEFORE_FUZZY = 5
 
 /**
@@ -1078,13 +1084,7 @@ class FoodItemRepository(db: NutriDatabase) {
     ): List<FoodItem> {
         val indexed = runCatching { FoodSearchIndex.candidates(dao, q, allowInfix = allowInfix) }
             .getOrDefault(emptyList())
-        if (indexed.size >= MIN_HITS_BEFORE_FUZZY) return indexed
-        // Zu wenig Treffer: Tippfehler-Pfad dazunehmen (findet „Brokkoli" für „brokoli").
-        val fuzzy = runCatching { FoodSearchIndex.fuzzyCandidates(dao, q) }
-            .getOrDefault(emptyList())
-        if (indexed.isNotEmpty() || fuzzy.isNotEmpty()) {
-            return (indexed + fuzzy).distinctBy { it.id }
-        }
+        if (indexed.isNotEmpty()) return indexed
         val fts = SearchUtils.toFtsMatchQuery(q)
         if (fts.isNotBlank()) {
             val hits = runCatching { dao.searchFts(fts) }.getOrDefault(emptyList())
@@ -1104,9 +1104,9 @@ class FoodItemRepository(db: NutriDatabase) {
     suspend fun searchLocalOnly(query: String): List<FoodItem> {
         if (query.isBlank()) return emptyList()
         val variants = SearchUtils.localQueryVariants(query)
-        val local = variants.withIndex().flatMap { (i, q) ->
+        val local = withFuzzyFallback(query, variants.withIndex().flatMap { (i, q) ->
             localFoodSearch(dao, q, allowInfix = i == 0)
-        }.distinctBy { it.barcode ?: it.name.lowercase().trim() }
+        }).distinctBy { it.barcode ?: it.name.lowercase().trim() }
         val custom = variants.flatMap { q ->
             runCatching { customFoodDao.searchOnce(q) }.getOrDefault(emptyList())
         }.map { it.toFoodItem() }
@@ -1130,9 +1130,9 @@ class FoodItemRepository(db: NutriDatabase) {
         // Lokale Queries mit Varianten (Kompositum-Split, Tokens, Synonyme),
         // damit z.B. "kalbsplätzli" auch "Kalbs Plätzli" in custom_foods findet.
         val variants = SearchUtils.localQueryVariants(query)
-        val local = variants.withIndex().flatMap { (i, q) ->
+        val local = withFuzzyFallback(query, variants.withIndex().flatMap { (i, q) ->
             localFoodSearch(dao, q, allowInfix = i == 0)
-        }.distinctBy { it.barcode ?: it.name.lowercase().trim() }
+        }).distinctBy { it.barcode ?: it.name.lowercase().trim() }
         val custom = variants.flatMap { q ->
             runCatching { customFoodDao.searchOnce(q) }.getOrDefault(emptyList())
         }.map { it.toFoodItem() }
@@ -1148,6 +1148,14 @@ class FoodItemRepository(db: NutriDatabase) {
             // Ohne Textmatch raus: timesUsed allein darf keine fremden Zutaten an die Spitze schieben
             .filter { tokens.isEmpty() || FoodRanker.isWeakOrBetter(it, tokens) }
             .let { FoodRanker.rank(it, query) }
+    }
+
+    /** Ergänzt Näherungstreffer, wenn die Varianten zusammen zu wenig gefunden haben. */
+    private suspend fun withFuzzyFallback(query: String, hits: List<FoodItem>): List<FoodItem> {
+        if (hits.size >= MIN_HITS_BEFORE_FUZZY) return hits
+        val fuzzy = runCatching { FoodSearchIndex.fuzzyCandidates(dao, query) }
+            .getOrDefault(emptyList())
+        return if (fuzzy.isEmpty()) hits else (hits + fuzzy).distinctBy { it.id }
     }
 
     suspend fun searchBarcode(barcode: String): FoodItem? {
