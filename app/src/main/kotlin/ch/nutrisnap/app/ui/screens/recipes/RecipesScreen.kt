@@ -67,7 +67,6 @@ import ch.nutrisnap.app.domain.parseIngredientLine
 import ch.nutrisnap.app.domain.joinIngredientLine
 import ch.nutrisnap.app.domain.normalizeForCoverageMatch
 import ch.nutrisnap.app.domain.RecipeGermanMetricConverter
-import ch.nutrisnap.app.ui.theme.KEY_RECIPE_RATINGS
 import ch.nutrisnap.app.ui.theme.KEY_RECIPE_GRID_DENSITY
 import ch.nutrisnap.app.ui.theme.KEY_RECIPE_GRID_COLUMNS
 import ch.nutrisnap.app.ui.components.RecipeGridCard
@@ -101,63 +100,6 @@ internal fun scaleNumbers(line: String, ratio: Float): String {
 }
 
 // ── Structured ingredient parsing ─────────────────────────────────────────────
-/** Sterne 1–5 aus DataStore (KEY_RECIPE_RATINGS), 0 = noch nicht bewertet. */
-internal fun recipeStarsFromPrefs(prefsJson: String?, recipeId: Long): Int {
-    if (prefsJson.isNullOrBlank()) return 0
-    return runCatching {
-        val root = org.json.JSONObject(prefsJson)
-        val entry = root.opt(recipeId.toString()) ?: return 0
-        when (entry) {
-            is org.json.JSONObject -> entry.optInt("stars", 0)
-            is Number -> entry.toInt()
-            else -> 0
-        }
-    }.getOrDefault(0)
-}
-
-@Composable
-internal fun RecipeStarsRow(stars: Int, modifier: Modifier = Modifier) {
-    if (stars <= 0) return
-    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-        repeat(5) { i ->
-            Icon(
-                Icons.Default.Star,
-                contentDescription = null,
-                modifier = Modifier.size(14.dp),
-                tint = if (i < stars) MaterialTheme.colorScheme.primary
-                       else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.25f)
-            )
-        }
-    }
-}
-
-
-@Composable
-private fun FabMenuItem(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    containerColor: Color,
-    contentColor: Color,
-    onClick: () -> Unit
-) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Surface(
-            color = MaterialTheme.colorScheme.surface,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            shape = RoundedCornerShape(NutriRadius.sm),
-            shadowElevation = 2.dp
-        ) {
-            Text(label, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), fontSize = NutriFont.Body)
-        }
-        SmallFloatingActionButton(
-            onClick = onClick,
-            containerColor = containerColor,
-            contentColor = contentColor
-        ) {
-            Icon(icon, label, tint = contentColor)
-        }
-    }
-}
 
 // ── Screen ────────────────────────────────────────────────────────────────────
 internal fun Recipe.isIncomplete(): Boolean {
@@ -393,8 +335,8 @@ fun RecipesScreen(
             }
 
             // Primärleiste: Alle · ★ Favoriten · Filter · Sort (kein endloses Swipen)
-            val favCount = state.recipes.count { it.isFavorite }
-            val incompleteCount = state.recipes.count { it.isIncomplete() }
+            val favCount = remember(state.recipes) { state.recipes.count { it.isFavorite } }
+            val incompleteCount = remember(state.recipes) { state.recipes.count { it.isIncomplete() } }
             val hasActiveFilters = state.categoryFilter != null ||
                 state.platformFilter != null ||
                 state.cookedFilter != CookedFilter.ALL ||
@@ -407,13 +349,20 @@ fun RecipesScreen(
                 collectionFilterId != null,
                 hideIncomplete
             ).count { it }
-            val displayedRecipes = state.recipes
-                .let { if (favoritesOnly) it.filter { r -> r.isFavorite } else it }
-                .let { list ->
-                    val cid = collectionFilterId
-                    if (cid != null) list.filter { it.collectionId == cid } else list
-                }
-                .let { if (hideIncomplete) it.filterNot { r -> r.isIncomplete() } else it }
+            // isIncomplete() scannt pro Rezept mehrere Strings. Ohne remember lief die
+            // Filterkette bei jeder Rekomposition über alle Rezepte – also auch bei
+            // jedem Tastenanschlag im Suchfeld.
+            val displayedRecipes = remember(
+                state.recipes, favoritesOnly, collectionFilterId, hideIncomplete
+            ) {
+                state.recipes
+                    .let { if (favoritesOnly) it.filter { r -> r.isFavorite } else it }
+                    .let { list ->
+                        val cid = collectionFilterId
+                        if (cid != null) list.filter { it.collectionId == cid } else list
+                    }
+                    .let { if (hideIncomplete) it.filterNot { r -> r.isIncomplete() } else it }
+            }
 
             Row(
                 Modifier

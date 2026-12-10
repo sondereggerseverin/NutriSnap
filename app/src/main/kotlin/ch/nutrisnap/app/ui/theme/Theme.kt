@@ -156,16 +156,26 @@ val LocalNutriColors = staticCompositionLocalOf { LightColorSet }
  * automatisch auf das aufgehellte Set auf.
  */
 object NutriColors {
-    val protein: Color    @Composable @ReadOnlyComposable get() = LocalNutriColors.current.protein
-    val carbs: Color      @Composable @ReadOnlyComposable get() = LocalNutriColors.current.carbs
-    val fat: Color        @Composable @ReadOnlyComposable get() = LocalNutriColors.current.fat
-    val calories: Color   @Composable @ReadOnlyComposable get() = LocalNutriColors.current.calories
-    val fiber: Color      @Composable @ReadOnlyComposable get() = LocalNutriColors.current.fiber
-    val good: Color       @Composable @ReadOnlyComposable get() = LocalNutriColors.current.good
-    val goodBright: Color @Composable @ReadOnlyComposable get() = LocalNutriColors.current.goodBright
-    val warning: Color    @Composable @ReadOnlyComposable get() = LocalNutriColors.current.warning
-    val bad: Color        @Composable @ReadOnlyComposable get() = LocalNutriColors.current.bad
-    val info: Color       @Composable @ReadOnlyComposable get() = LocalNutriColors.current.info
+    val protein: Color
+        @Composable @ReadOnlyComposable get() = LocalNutriColors.current.protein
+    val carbs: Color
+        @Composable @ReadOnlyComposable get() = LocalNutriColors.current.carbs
+    val fat: Color
+        @Composable @ReadOnlyComposable get() = LocalNutriColors.current.fat
+    val calories: Color
+        @Composable @ReadOnlyComposable get() = LocalNutriColors.current.calories
+    val fiber: Color
+        @Composable @ReadOnlyComposable get() = LocalNutriColors.current.fiber
+    val good: Color
+        @Composable @ReadOnlyComposable get() = LocalNutriColors.current.good
+    val goodBright: Color
+        @Composable @ReadOnlyComposable get() = LocalNutriColors.current.goodBright
+    val warning: Color
+        @Composable @ReadOnlyComposable get() = LocalNutriColors.current.warning
+    val bad: Color
+        @Composable @ReadOnlyComposable get() = LocalNutriColors.current.bad
+    val info: Color
+        @Composable @ReadOnlyComposable get() = LocalNutriColors.current.info
 }
 
 /**
@@ -179,9 +189,6 @@ object MacroColors {
     val calories = LightColorSet.calories
     val fiber = LightColorSet.fiber
 }
-
-/** Makro-Farbsatz als Wertobjekt – für Stellen, die alle fünf Farben durchreichen. */
-typealias MacroColorSet = NutriColorSet
 
 @Composable
 @ReadOnlyComposable
@@ -398,15 +405,6 @@ enum class AppTheme(
     )
 }
 
-// Legacy color aliases (used by Components.kt)
-val Green900 = Color(0xFF065F46)
-val Green700 = Color(0xFF059669)
-val Green400 = Color(0xFF34D399)
-val Green100 = Color(0xFFD1FAE5)
-val Cream    = Color(0xFFF0FDF4)
-val Coral    = Color(0xFFEA580C)
-val CoralLight = Color(0xFFFED7AA)
-
 val LocalAppTheme = staticCompositionLocalOf { AppTheme.FOREST_GREEN }
 
 val KEY_APP_THEME = stringPreferencesKey("app_theme")
@@ -425,8 +423,6 @@ val KEY_WATER_TRACKER_ENABLED = androidx.datastore.preferences.core.booleanPrefe
 /** Inventar-Tab im Rezepte-Hub anzeigen (default an). */
 val KEY_INVENTORY_TAB_ENABLED = androidx.datastore.preferences.core.booleanPreferencesKey("inventory_tab_enabled")
 val KEY_AGGRESSIVE_SPORT_DAY = androidx.datastore.preferences.core.booleanPreferencesKey("aggressive_sport_day")
-/** JSON-Map recipeId → Sterne 1–5, z.B. {"12":4,"3":5} */
-val KEY_RECIPE_RATINGS = stringPreferencesKey("recipe_ratings_json")
 /**
  * Ziel-Zeilen sichtbarer Rezept-Kacheln auf einem Phone-Bildschirm (Grid).
  * Erlaubt: 6 (Standard, 3 Zeilen) oder 4 (größere Kacheln wie früher, 2 Zeilen).

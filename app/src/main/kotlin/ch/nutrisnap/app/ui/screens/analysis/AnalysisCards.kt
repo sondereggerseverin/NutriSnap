@@ -1,5 +1,6 @@
 package ch.nutrisnap.app.ui.screens.analysis
 
+import ch.nutrisnap.app.ui.components.NutriCard
 import ch.nutrisnap.app.ui.theme.NutriFont
 import ch.nutrisnap.app.ui.theme.NutriColors
 import androidx.compose.foundation.background
@@ -498,12 +499,7 @@ internal fun StreakCard(streak: Int) {
 
 @Composable
 internal fun AnalysisCard(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Card(
-        Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(NutriRadius.lg),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(1.dp)
-    ) {
+    NutriCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(NutriSpacing.lg)) {
             Text(title, fontWeight = FontWeight.SemiBold, fontSize = NutriFont.Subtitle)
             Spacer(Modifier.height(NutriSpacing.md))

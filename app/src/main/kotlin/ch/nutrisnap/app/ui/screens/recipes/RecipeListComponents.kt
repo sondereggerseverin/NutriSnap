@@ -23,102 +23,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ch.nutrisnap.app.data.model.Recipe
 import ch.nutrisnap.app.ui.screens.settings.notifDataStore
-import ch.nutrisnap.app.ui.theme.KEY_RECIPE_RATINGS
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import java.io.File
 import ch.nutrisnap.app.ui.theme.NutriRadius
-
-// ── Recipe Card ───────────────────────────────────────────────────────────────
-@Composable
-internal fun RecipeCard(recipe: Recipe, onClick: () -> Unit, onDelete: () -> Unit,
-    onAddToDiary: () -> Unit, onEdit: () -> Unit) {
-    var showConfirm by remember { mutableStateOf(false) }
-    val incomplete = recipe.isIncomplete()
-    val prefs = ch.nutrisnap.app.ui.theme.LocalUiPrefs.current
-    val stars = recipeStarsFromPrefs(prefs?.get(KEY_RECIPE_RATINGS), recipe.id)
-    // Fresh-Layout läuft über RecipeCardV2; hier nur Warnzeile + klassische Karte
-    Card(
-        Modifier.fillMaxWidth().clickable(onClick = onClick),
-        shape = RoundedCornerShape(NutriRadius.md),
-        colors = CardDefaults.cardColors(
-            containerColor = if (incomplete) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                              else MaterialTheme.colorScheme.surface
-        ),
-        elevation = CardDefaults.cardElevation(if (incomplete) 0.dp else 2.dp)
-    ) {
-        if (incomplete) {
-            // Kompakte Darstellung für leere Web-Importe ohne Caption/Bild/Kalorien
-            Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.WarningAmber, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.outline)
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(recipe.displayTitle(), fontSize = NutriFont.Body, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("Unvollständig – Caption fehlt, tippe zum Ergänzen", fontSize = NutriFont.Caption,
-                        color = MaterialTheme.colorScheme.outline)
-                }
-                IconButton(onClick = { showConfirm = true }, Modifier.size(32.dp)) {
-                    Icon(Icons.Default.DeleteOutline, "Löschen", Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error)
-                }
-            }
-        } else {
-            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                RecipeThumbnail(recipe = recipe, size = 72.dp)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(recipe.displayTitle(), fontWeight = FontWeight.Bold, fontSize = NutriFont.Subtitle,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (stars > 0) {
-                        Spacer(Modifier.height(2.dp))
-                        RecipeStarsRow(stars)
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        recipe.platform?.let { PlatformChip(it) }
-                        recipe.totalCalories?.let { MiniChip("🔥 ${(it/recipe.servings.coerceAtLeast(1)).toInt()} kcal/Port.") }
-                        recipe.prepTimeMinutes?.let { MiniChip("⏱ $it min") }
-                    }
-                    Text("${recipe.servings} Port.", fontSize = NutriFont.Caption,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 2.dp))
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    IconButton(onClick = onAddToDiary, Modifier.size(48.dp)) {
-                        Icon(Icons.Default.PlaylistAdd, "Ins Tagebuch", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
-                    }
-                    IconButton(onClick = onEdit, Modifier.size(48.dp)) {
-                        Icon(Icons.Default.Edit, "Bearbeiten", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    IconButton(onClick = { showConfirm = true }, Modifier.size(48.dp)) {
-                        Icon(Icons.Default.DeleteOutline, "Löschen", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
-                    }
-                }
-            }
-        }
-    }
-    if (showConfirm) {
-        AlertDialog(onDismissRequest = { showConfirm = false },
-            title = { Text("Rezept löschen?") }, text = { Text(recipe.displayTitle()) },
-            confirmButton = { TextButton(onClick = { onDelete(); showConfirm = false }) { Text("Löschen", color = MaterialTheme.colorScheme.error) } },
-            dismissButton = { TextButton(onClick = { showConfirm = false }) { Text("Abbrechen") } })
-    }
-}
-
-@Composable internal fun PlatformChip(platform: String) {
-    val (icon, label) = when (platform.lowercase()) {
-        "instagram" -> Icons.Default.CameraAlt to "Instagram"
-        "tiktok"    -> Icons.Default.VideoLibrary to "TikTok"
-        "ki"        -> Icons.Default.AutoAwesome to "KI"
-        "manual"    -> Icons.Default.Edit to "Frei"
-        else        -> Icons.Default.Language to "Web"
-    }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, Modifier.size(11.dp), tint = MaterialTheme.colorScheme.secondary)
-        Spacer(Modifier.width(3.dp))
-        Text(label, fontSize = NutriFont.Caption, color = MaterialTheme.colorScheme.secondary)
-    }
-}
 
 /**
  * Recipe image with a graceful fallback. If [Recipe.imageUrl] is set, shows it
@@ -203,9 +111,6 @@ internal fun platformVisuals(platform: String?): Pair<List<Color>, androidx.comp
         "manual"    -> listOf(Color(0xFF457B9D), Color(0xFF1D3557)) to Icons.Default.Edit
         else        -> listOf(Color(0xFF2D6A4F), Color(0xFF40916C)) to Icons.Default.RestaurantMenu
     }
-
-@Composable internal fun MiniChip(text: String) =
-    Text(text, fontSize = NutriFont.Caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 
 

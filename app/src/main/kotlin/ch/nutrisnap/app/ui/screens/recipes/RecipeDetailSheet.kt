@@ -46,6 +46,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import ch.nutrisnap.app.ui.theme.NutriPillShape
 import ch.nutrisnap.app.ui.theme.NutriRadius
+import ch.nutrisnap.app.ui.theme.NutriSpacing
 
 // ── Detail Sheet ──────────────────────────────────────────────────────────────
 @OptIn(ExperimentalMaterial3Api::class)

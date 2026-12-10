@@ -41,9 +41,6 @@ private val NutriButtonStyleDefault = NutriButtonStyle(
     shape = RoundedCornerShape(NutriRadius.md)
 )
 
-/** Einheitliche Buttonhöhe und -form über alle Button-Varianten hinweg. */
-fun nutriButtonStyle(): NutriButtonStyle = NutriButtonStyleDefault
-
 @Composable
 fun rememberNutriButtonStyle(): NutriButtonStyle = NutriButtonStyleDefault
 
@@ -60,85 +57,6 @@ fun NutriCard(
         Card(onClick = onClick, modifier = modifier, shape = shape, colors = colors, elevation = elevation, content = content)
     } else {
         Card(modifier = modifier, shape = shape, colors = colors, elevation = elevation, content = content)
-    }
-}
-
-@Composable
-fun MacroBar(
-    calories: Float,
-    goal: Float,
-    protein: Float,
-    carbs: Float,
-    fat: Float,
-    modifier: Modifier = Modifier
-) {
-    val progress  = (calories / goal.coerceAtLeast(1f)).coerceIn(0f, 1f)
-    val remaining = (goal - calories).coerceAtLeast(0f)
-
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(NutriRadius.lg),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(1.dp)
-    ) {
-        Column(Modifier.padding(NutriSpacing.lg)) {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text(
-                        "${calories.toInt()}",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = NutriFont.DisplayLarge,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        "von ${goal.toInt()} kcal",
-                        fontSize = NutriFont.Body,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        "${remaining.toInt()}",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = NutriFont.Display,
-                        color = if (remaining > 0) NutriColors.calories else MaterialTheme.colorScheme.error
-                    )
-                    Text(
-                        if (remaining > 0) "übrig" else "überschritten",
-                        fontSize = NutriFont.Small,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(NutriSpacing.md))
-
-            LinearProgressIndicator(
-                progress        = { progress },
-                modifier        = Modifier
-                    .fillMaxWidth()
-                    .height(10.dp)
-                    .clip(RoundedCornerShape(NutriRadius.xs)),
-                color           = if (progress < 1f) NutriColors.calories else MaterialTheme.colorScheme.error,
-                trackColor      = MaterialTheme.colorScheme.surfaceVariant,
-                strokeCap       = androidx.compose.ui.graphics.StrokeCap.Round
-            )
-
-            Spacer(Modifier.height(NutriSpacing.lg))
-
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly
-            ) {
-                MacroChip("Protein",  protein, NutriColors.protein)
-                MacroChip("Kohlenh.", carbs,   NutriColors.carbs)
-                MacroChip("Fett",     fat,     NutriColors.fat)
-            }
-        }
     }
 }
 

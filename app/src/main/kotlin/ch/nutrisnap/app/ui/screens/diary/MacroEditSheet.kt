@@ -29,7 +29,7 @@ import ch.nutrisnap.app.ui.theme.NutriSpacing
  *  groesseren Schritten als Gramm-Makros). */
 private fun MacroField.step(): Float = if (this == MacroField.CALORIES) 10f else 1f
 
-@androidx.compose.runtime.Composable
+@Composable
 @androidx.compose.runtime.ReadOnlyComposable
 private fun MacroField.color(): Color = when (this) {
     MacroField.CALORIES -> NutriColors.calories
