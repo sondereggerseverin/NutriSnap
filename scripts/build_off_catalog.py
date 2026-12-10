@@ -339,6 +339,13 @@ def popularity_score(scans: int) -> int:
     return max(0, min(100, int(round(20 * math.log10(1 + max(scans, 0))))))
 
 
+# Mit 285k Produkten haben 97.6% null Scans – vorher schnitt die 80k-Grenze genau die
+# gescannten heraus, jetzt ist das Popularitätssignal für fast alles weg. Schweizer
+# Produkte bekommen deshalb einen Sockel: sie landen über der ungescannten Masse, aber
+# unter allem mit echten Scans.
+CH_POPULARITY_FLOOR = 15
+
+
 def dedup_sort(products: list[dict], max_products: int) -> list[dict]:
     seen_bc: set[str] = set()
     seen_key: set[str] = set()
@@ -362,6 +369,8 @@ def dedup_sort(products: list[dict], max_products: int) -> list[dict]:
             ranked.append((float(10**9), m))
             continue
         m["popularity"] = popularity_score(scans)
+        if is_ch and m["popularity"] < CH_POPULARITY_FLOOR:
+            m["popularity"] = CH_POPULARITY_FLOOR
         # Schweizer Produkte beim Schneiden bevorzugen (global wenig gescannt)
         ranked.append((scans * 3.0 if is_ch else float(scans), m))
     ranked.sort(key=lambda t: t[0], reverse=True)
