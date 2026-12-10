@@ -73,6 +73,8 @@ data class RecipeGenUiState(
     val isDayPlanLoading: Boolean = false,
     val dayPlanError: String? = null,
     val dayPlanSavedMealIndices: Set<Int> = emptySet(),
+    /** Tag, auf den der Plan gebucht wird – vorher immer fix heute. */
+    val dayPlanTargetDate: LocalDate = LocalDate.now(),
     val dayPlanAllSaved: Boolean = false,
     // Kochgerät (gilt für alle Modi + Tagesplan)
     val cookingMethod: CookingMethod = CookingMethod.STOVETOP,
@@ -310,8 +312,21 @@ class RecipeGeneratorViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Trägt eine einzelne geplante Mahlzeit ins heutige Tagebuch ein. */
+    /** Zieltag für den Plan; schon gebuchte Mahlzeiten werden wieder freigegeben. */
+    fun setDayPlanTargetDate(date: LocalDate) {
+        _state.update {
+            if (it.dayPlanTargetDate == date) it
+            else it.copy(
+                dayPlanTargetDate = date,
+                dayPlanSavedMealIndices = emptySet(),
+                dayPlanAllSaved = false
+            )
+        }
+    }
+
+    /** Trägt eine einzelne geplante Mahlzeit in das Tagebuch des Zieltags ein. */
     fun addPlannedMealToDiary(meal: PlannedMeal, index: Int) {
+        val target = _state.value.dayPlanTargetDate
         viewModelScope.launch {
             diaryRepo.insertAndSync(
                 DiaryEntry(
@@ -319,7 +334,7 @@ class RecipeGeneratorViewModel(app: Application) : AndroidViewModel(app) {
                     foodName    = meal.title,
                     amountGrams = 0f,
                     mealType    = meal.mealType.toMealTypeOrDefault(),
-                    dateStr     = LocalDate.now().toString(),
+                    dateStr     = target.toString(),
                     calories    = meal.calories,
                     protein     = meal.protein,
                     carbs       = meal.carbs,
@@ -330,9 +345,10 @@ class RecipeGeneratorViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Trägt alle Mahlzeiten des generierten Tagesplans auf einmal ins heutige Tagebuch ein. */
+    /** Trägt alle Mahlzeiten des generierten Tagesplans auf einmal ins Tagebuch des Zieltags ein. */
     fun addAllPlannedMealsToDiary() {
         val plan = _state.value.dayPlan ?: return
+        val target = _state.value.dayPlanTargetDate
         viewModelScope.launch {
             plan.meals.forEach { meal ->
                 diaryRepo.insertAndSync(
@@ -341,7 +357,7 @@ class RecipeGeneratorViewModel(app: Application) : AndroidViewModel(app) {
                         foodName    = meal.title,
                         amountGrams = 0f,
                         mealType    = meal.mealType.toMealTypeOrDefault(),
-                        dateStr     = LocalDate.now().toString(),
+                        dateStr     = target.toString(),
                         calories    = meal.calories,
                         protein     = meal.protein,
                         carbs       = meal.carbs,

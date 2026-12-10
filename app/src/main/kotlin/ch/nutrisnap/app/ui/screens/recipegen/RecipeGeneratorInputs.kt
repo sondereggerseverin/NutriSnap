@@ -369,6 +369,8 @@ internal fun DayPlanResultCard(
     plan: DayPlan,
     savedMealIndices: Set<Int>,
     allSaved: Boolean,
+    targetDate: java.time.LocalDate,
+    onTargetDateChange: (java.time.LocalDate) -> Unit,
     onAddMeal: (PlannedMeal, Int) -> Unit,
     onAddAll: () -> Unit
 ) {
@@ -390,6 +392,24 @@ internal fun DayPlanResultCard(
                     Text(plan.note, fontSize = NutriFont.Small, color = MaterialTheme.colorScheme.onPrimaryContainer)
                 }
             }
+        }
+
+        // Zieltag: ein Plan ist meist für morgen gedacht, nicht für den laufenden Tag.
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Buchen für", fontSize = NutriFont.Small,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val today = java.time.LocalDate.now()
+            listOf(today to "Heute", today.plusDays(1) to "Morgen", today.plusDays(2) to "+2 Tage")
+                .forEach { (date, label) ->
+                    FilterChip(
+                        selected = targetDate == date,
+                        onClick = { onTargetDateChange(date) },
+                        label = { Text(label, fontSize = NutriFont.Small) }
+                    )
+                }
         }
 
         plan.meals.forEachIndexed { i, meal ->

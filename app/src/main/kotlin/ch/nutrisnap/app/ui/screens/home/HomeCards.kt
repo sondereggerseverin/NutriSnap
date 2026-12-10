@@ -768,14 +768,24 @@ internal fun WeightEntryDialog(
     onConfirm: (Float) -> Unit,
     onDismiss: () -> Unit,
     /** Täglicher Prompt: klarerer Titel + „Später“ statt „Abbrechen“. */
-    dailyPrompt: Boolean = false
+    dailyPrompt: Boolean = false,
+    /** Tag, auf den der Eintrag geht – im Titel sichtbar, wenn es nicht heute ist. */
+    forDate: java.time.LocalDate = java.time.LocalDate.now()
 ) {
     var text by remember { mutableStateOf(currentWeight?.let { "%.1f".format(it) } ?: "") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text(if (dailyPrompt) "Gewicht für heute" else "Gewicht eintragen")
+            Text(
+                when {
+                    dailyPrompt -> "Gewicht für heute"
+                    forDate == java.time.LocalDate.now() -> "Gewicht eintragen"
+                    else -> "Gewicht für " + forDate.format(
+                        java.time.format.DateTimeFormatter.ofPattern("dd.MM.")
+                    )
+                }
+            )
         },
         text = {
             Column {

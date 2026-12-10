@@ -192,6 +192,8 @@ fun RecipeGeneratorScreen(vm: RecipeGeneratorViewModel = viewModel()) {
                             plan = plan,
                             savedMealIndices = state.dayPlanSavedMealIndices,
                             allSaved = state.dayPlanAllSaved,
+                            targetDate = state.dayPlanTargetDate,
+                            onTargetDateChange = vm::setDayPlanTargetDate,
                             onAddMeal = { meal, index -> vm.addPlannedMealToDiary(meal, index) },
                             onAddAll = { vm.addAllPlannedMealsToDiary() }
                         )

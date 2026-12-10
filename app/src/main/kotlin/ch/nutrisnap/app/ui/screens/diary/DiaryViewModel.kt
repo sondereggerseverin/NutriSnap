@@ -15,9 +15,6 @@ import ch.nutrisnap.app.data.repository.RecipeRepository
 import ch.nutrisnap.app.data.repository.UserProfileRepository
 import ch.nutrisnap.app.data.repository.WeightRepository
 import ch.nutrisnap.app.domain.AdaptiveTdeeCalculator
-import ch.nutrisnap.app.domain.GroqVisionService
-import android.graphics.Bitmap
-import android.content.Context
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.edit
 import ch.nutrisnap.app.ui.screens.settings.notifDataStore
@@ -208,10 +205,12 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
     private val _searchResults  = MutableStateFlow<List<FoodItem>>(emptyList())
     private val _isSearching    = MutableStateFlow(false)
     private val _barcodeResult  = MutableStateFlow<FoodItem?>(null)
+    private val _searchError    = MutableStateFlow<String?>(null)
 
     val searchResults:  StateFlow<List<FoodItem>> = _searchResults
     val isSearching:    StateFlow<Boolean>        = _isSearching
     val barcodeResult:  StateFlow<FoodItem?>      = _barcodeResult
+    val searchError:    StateFlow<String?>        = _searchError
 
     // Favorites — Reihenfolge tageszeit-bewusst (Feature 7): Foods, die üblicherweise
     // um diese Uhrzeit/an diesem Wochentag geloggt werden, stehen zuerst. Inhalt bleibt
@@ -237,6 +236,7 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
 
     fun searchFood(query: String) {
         searchJob?.cancel()
+        _searchError.value = null
         if (query.isBlank()) {
             _searchResults.value = emptyList()
             _isSearching.value = false
@@ -261,8 +261,13 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
             if (local.isNotEmpty() || favMatches.isNotEmpty()) {
                 _searchResults.value = prioritize(local)
             }
-            val all = runCatching { foodRepo.searchAll(query) }.getOrDefault(local)
-            _searchResults.value = prioritize(all)
+            // Fehler der Online-Suche sichtbar machen: "keine Treffer" und "nicht
+            // erreichbar" sahen vorher identisch aus.
+            val remote = runCatching { foodRepo.searchAll(query) }
+            _searchError.value = if (remote.isFailure)
+                "Online-Suche nicht erreichbar – nur lokale Treffer."
+            else null
+            _searchResults.value = prioritize(remote.getOrDefault(local))
             _isSearching.value = false
         }
     }
@@ -323,80 +328,6 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
      * Unbekanntes Produkt: Nährwert-Foto(s) auslesen, als CustomFood mit Barcode speichern
      * und optional sofort ins Tagebuch eintragen.
      */
-    fun captureUnknownProduct(
-        barcode: String,
-        labelBitmap: Bitmap,
-        secondBitmap: Bitmap? = null,
-        meal: MealType,
-        amountGrams: Float = 100f,
-        onDone: (FoodItem?) -> Unit
-    ) {
-        viewModelScope.launch {
-            try {
-                val vision = GroqVisionService()
-                val b64 = vision.bitmapToBase64JpegForText(labelBitmap, quality = 85)
-                var label = vision.analyzeNutritionLabel(b64).getOrElse { e ->
-                    onDone(null)
-                    return@launch
-                }
-                // Zweites Foto (falls Etikett getrennt) – fehlende Felder ergänzen
-                if (secondBitmap != null) {
-                    val b642 = vision.bitmapToBase64JpegForText(secondBitmap, quality = 85)
-                    vision.analyzeNutritionLabel(b642).getOrNull()?.let { second ->
-                        label = label.copy(
-                            caloriesPer100g = label.caloriesPer100g.takeIf { it > 0f } ?: second.caloriesPer100g,
-                            proteinPer100g = label.proteinPer100g.takeIf { it > 0f } ?: second.proteinPer100g,
-                            carbsPer100g = label.carbsPer100g.takeIf { it > 0f } ?: second.carbsPer100g,
-                            fatPer100g = label.fatPer100g.takeIf { it > 0f } ?: second.fatPer100g,
-                            fiberPer100g = label.fiberPer100g.takeIf { it > 0f } ?: second.fiberPer100g,
-                            sugarPer100g = label.sugarPer100g.takeIf { it > 0f } ?: second.sugarPer100g,
-                            saltPer100g = label.saltPer100g.takeIf { it > 0f } ?: second.saltPer100g,
-                            productName = label.productName.ifBlank { second.productName },
-                            brand = label.brand.ifBlank { second.brand }
-                        )
-                    }
-                }
-                val bc = ch.nutrisnap.app.utils.BarcodeUtils.normalize(barcode).ifBlank { barcode.trim() }
-                val name = label.productName.ifBlank { "Produkt $bc" }
-                val custom = CustomFoodItem(
-                    name = name,
-                    brand = label.brand.ifBlank { null },
-                    barcode = bc,
-                    calories = label.caloriesPer100g,
-                    protein = label.proteinPer100g,
-                    carbs = label.carbsPer100g,
-                    fat = label.fatPer100g,
-                    fiber = label.fiberPer100g,
-                    sugar = label.sugarPer100g,
-                    salt = label.saltPer100g,
-                    portionSizeG = 100f,
-                    source = "label_scan"
-                )
-                foodRepo.saveCustomFoodWithBarcode(custom)
-                val food = FoodItem(
-                    name = custom.name,
-                    brand = custom.brand,
-                    barcode = bc,
-                    calories = custom.calories,
-                    protein = custom.protein,
-                    carbs = custom.carbs,
-                    fat = custom.fat,
-                    fiber = custom.fiber,
-                    sugar = custom.sugar,
-                    salt = custom.salt,
-                    servingSize = 100f,
-                    source = FoodSource.MANUAL,
-                    completenessScore = 95
-                )
-                addEntry(food, amountGrams, meal)
-                rememberLastAmount(food, amountGrams)
-                onDone(food)
-            } catch (e: Exception) {
-                onDone(null)
-            }
-        }
-    }
-
     /** Kopiert alle Einträge von gestern auf das aktuell gewählte Datum. */
     fun addWater(deltaMl: Int = 250, date: LocalDate = _date.value) {
         if (deltaMl == 0) return
@@ -427,6 +358,7 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
     fun moveEntry(entry: DiaryEntry, date: java.time.LocalDate, meal: MealType, onDone: () -> Unit = {}) {
         viewModelScope.launch {
             repo.updateEntry(entry.copy(dateStr = date.toString(), mealType = meal))
+            syncEntryToHealthConnect(entry.id)
             onDone()
         }
     }
@@ -676,7 +608,8 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
         date: java.time.LocalDate? = null
     ) {
         viewModelScope.launch {
-            repo.addRecipeAsMeal(recipe, servingsFactor, meal, date ?: _date.value, gramsAmount)
+            val id = repo.addRecipeAsMeal(recipe, servingsFactor, meal, date ?: _date.value, gramsAmount)
+            syncEntryToHealthConnect(id)
         }
     }
 
@@ -693,7 +626,7 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             repo.addRecipeComponentsAsMeal(
                 recipe, components, gramsByComponentId, meal, date ?: _date.value
-            )
+            ).forEach { syncEntryToHealthConnect(it) }
         }
     }
 
@@ -727,6 +660,7 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
                     )
                 }
             }
+            syncEntryToHealthConnect(entry.id)
         }
     }
 
@@ -755,6 +689,7 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
                 MacroField.FIBER    -> withSnapshot.copy(fiber = newValue)
             }
             repo.updateEntry(updated)
+            syncEntryToHealthConnect(entry.id)
         }
     }
 
@@ -776,11 +711,32 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
                 originalFat      = null,
                 originalFiber    = null
             ))
+            syncEntryToHealthConnect(entry.id)
         }
     }
 
-    fun deleteEntry(entry: DiaryEntry) = viewModelScope.launch { repo.deleteEntry(entry) }
-    fun restoreEntry(entry: DiaryEntry) = viewModelScope.launch { repo.restoreEntry(entry) }
+    /**
+     * Spiegelt den aktuellen Stand eines Eintrags nach Health Connect. Dank stabiler
+     * clientRecordId ersetzt HC den vorhandenen Datensatz statt einen zweiten anzulegen –
+     * vorher blieben geaenderte Mengen dort als Altbestand liegen.
+     */
+    private fun syncEntryToHealthConnect(entryId: Long) {
+        viewModelScope.launch {
+            repo.getById(entryId)?.let { saved ->
+                ch.nutrisnap.app.health.HealthConnectNutritionSync.pushEntry(getApplication(), saved)
+            }
+        }
+    }
+
+    fun deleteEntry(entry: DiaryEntry) = viewModelScope.launch {
+        repo.deleteEntry(entry)
+        ch.nutrisnap.app.health.HealthConnectNutritionSync.deleteEntry(getApplication(), entry)
+    }
+
+    fun restoreEntry(entry: DiaryEntry) = viewModelScope.launch {
+        repo.restoreEntry(entry)
+        syncEntryToHealthConnect(entry.id)
+    }
 
     /** Reihenfolge innerhalb einer Mahlzeit nach Drag-Reorder persistieren. */
     fun reorderEntries(orderedIds: List<Long>) = viewModelScope.launch { repo.updateSortOrder(orderedIds) }

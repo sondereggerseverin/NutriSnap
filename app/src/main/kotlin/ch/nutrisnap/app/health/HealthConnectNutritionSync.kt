@@ -27,7 +27,9 @@ object HealthConnectNutritionSync {
         saturatedFatG: Float = 0f,
         sodiumG: Float = 0f,
         date: LocalDate = LocalDate.now(),
-        at: Instant? = null
+        at: Instant? = null,
+        clientRecordId: String? = null,
+        clientRecordVersion: Long = 0L
     ) {
         if (HealthConnectManager.getStatus(context) != HealthConnectStatus.AVAILABLE) return
         val instant = at ?: defaultInstantFor(date, mealType)
@@ -42,10 +44,19 @@ object HealthConnectNutritionSync {
             sugarG = sugarG.toDouble(),
             saturatedFatG = saturatedFatG.toDouble(),
             sodiumG = sodiumG.toDouble(),
-            at = instant
+            at = instant,
+            clientRecordId = clientRecordId,
+            clientRecordVersion = clientRecordVersion
         )
     }
 
+    /** Stabile HC-ID pro Tagebuch-Eintrag, damit Aenderungen ersetzen statt doppeln. */
+    private fun clientRecordIdFor(entry: DiaryEntry) = "nutrisnap_diary_${entry.id}"
+
+    /**
+     * Schreibt den Eintrag nach HC. Wird derselbe Eintrag spaeter geaendert, ersetzt HC
+     * den Datensatz anhand der clientRecordId statt einen zweiten anzulegen.
+     */
     suspend fun pushEntry(context: Context, entry: DiaryEntry) {
         val date = runCatching { LocalDate.parse(entry.dateStr) }.getOrDefault(LocalDate.now())
         pushMeal(
@@ -60,8 +71,18 @@ object HealthConnectNutritionSync {
             sugarG = entry.sugar,
             saturatedFatG = entry.saturatedFat,
             sodiumG = entry.sodium,
-            date = date
+            date = date,
+            clientRecordId = clientRecordIdFor(entry),
+            // Jede Aenderung gewinnt gegen den vorher geschriebenen Stand.
+            clientRecordVersion = System.currentTimeMillis()
         )
+    }
+
+    /** Entfernt den Eintrag wieder aus HC (Loeschen im Tagebuch). */
+    suspend fun deleteEntry(context: Context, entry: DiaryEntry) {
+        if (HealthConnectManager.getStatus(context) != HealthConnectStatus.AVAILABLE) return
+        HealthConnectManager(context.applicationContext)
+            .deleteNutritionEntry(clientRecordIdFor(entry))
     }
 
     /** Grobe Tageszeit pro Mahlzeit, damit HC-Einträge nicht alle auf "jetzt" fallen. */

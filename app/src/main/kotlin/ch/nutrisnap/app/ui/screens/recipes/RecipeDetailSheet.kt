@@ -370,6 +370,11 @@ fun RecipeDetailSheet(
                         Spacer(Modifier.width(6.dp))
                         Text("Komponenten trennen", fontSize = NutriFont.Body)
                     }
+                    Text(
+                        "Getrennt abwiegen oder Meal-Prep gleichmässig aufteilen.",
+                        fontSize = NutriFont.Caption,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
                 Spacer(Modifier.height(10.dp))
             }
@@ -850,19 +855,6 @@ fun RecipeDetailSheet(
                                     color = MaterialTheme.colorScheme.primary
                                 )
                             }
-                            OutlinedButton(
-                                onClick = onSplitComponents,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Icon(Icons.Default.Restaurant, null, Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("Komponenten trennen", fontSize = NutriFont.Body)
-                            }
-                            Text(
-                                "Getrennt abwiegen oder Meal-Prep gleichmässig aufteilen.",
-                                fontSize = NutriFont.Caption,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
                             HorizontalDivider()
                             OutlinedButton(
                                 onClick = onTranslateGermanMetric,

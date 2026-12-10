@@ -2,7 +2,6 @@ package ch.nutrisnap.app.ui.screens.diary
 
 import ch.nutrisnap.app.ui.theme.NutriFont
 import ch.nutrisnap.app.ui.components.FoodThumbFallback
-import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -42,7 +41,6 @@ import ch.nutrisnap.app.ui.components.SectionHeader
 import ch.nutrisnap.app.ui.components.VoiceInputButton
 import ch.nutrisnap.app.ui.components.rememberNutriButtonStyle
 import ch.nutrisnap.app.ui.screens.barcode.BarcodeScannerScreen
-import ch.nutrisnap.app.ui.screens.scan.PhotoCaptureScreen
 import ch.nutrisnap.app.ui.theme.NutriColors
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
@@ -82,6 +80,10 @@ fun AddFoodSheet(
     initialMeal: MealType? = null,
     autoOpenScanner: Boolean = false,
     onNavigateToPhotoScan: () -> Unit = {},
+    /** Unbekannter Barcode: Etikett scannen, Werte prüfen, dann speichern. */
+    onNavigateToLabelScan: (String) -> Unit = {},
+    /** Unbekannter Barcode, Etikett unlesbar: Produkt von Hand anlegen. */
+    onNavigateToManualProduct: (String) -> Unit = {},
     onDismiss: () -> Unit
 ) {
     var activeTab    by remember { mutableStateOf(AddFoodTab.SEARCH) }
@@ -89,9 +91,6 @@ fun AddFoodSheet(
     var barcodeStatus by remember { mutableStateOf("") }
 
     var pendingUnknownBarcode by remember { mutableStateOf<String?>(null) }
-    var labelCaptureStep by remember { mutableStateOf(0) } // 0=none, 1=first photo, 2=optional second
-    var firstLabelBitmap by remember { mutableStateOf<Bitmap?>(null) }
-    var isSavingProduct by remember { mutableStateOf(false) }
 
     if (showScanner) {
         BarcodeScannerScreen(
@@ -111,40 +110,6 @@ fun AddFoodSheet(
                 }
             },
             onNavigateBack = { showScanner = false }
-        )
-        return
-    }
-
-    // Unbekanntes Produkt: Nährwerttabelle fotografieren (1 Foto reicht, sofort speichern)
-    if (labelCaptureStep > 0 && pendingUnknownBarcode != null) {
-        PhotoCaptureScreen(
-            title = "Nährwerttabelle fotografieren",
-            instructions = "Barcode $pendingUnknownBarcode – Tabelle (pro 100 g) scharf fotografieren. Danach wird das Produkt gespeichert und ist per Barcode wiederfindbar.",
-            onPhotoCaptured = { bitmap ->
-                isSavingProduct = true
-                labelCaptureStep = 0
-                val meal = initialMeal ?: defaultMealForNow()
-                val bc = pendingUnknownBarcode!!
-                vm.captureUnknownProduct(
-                    barcode = bc,
-                    labelBitmap = bitmap,
-                    secondBitmap = null,
-                    meal = meal,
-                    amountGrams = 100f
-                ) { food ->
-                    isSavingProduct = false
-                    firstLabelBitmap = null
-                    pendingUnknownBarcode = null
-                    barcodeStatus = if (food != null)
-                        "„${food.name}“ gespeichert – nächstes Mal per Barcode findbar"
-                    else
-                        "Etikett konnte nicht gelesen werden – bitte nochmals versuchen"
-                }
-            },
-            onNavigateBack = {
-                labelCaptureStep = 0
-                firstLabelBitmap = null
-            }
         )
         return
     }
@@ -309,7 +274,7 @@ fun AddFoodSheet(
                 }
             }
 
-            if (pendingUnknownBarcode != null && labelCaptureStep == 0) {
+            if (pendingUnknownBarcode != null) {
                 Card(
                     Modifier.fillMaxWidth().padding(bottom = NutriSpacing.sm),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f))
@@ -321,30 +286,42 @@ fun AddFoodSheet(
                             fontSize = NutriFont.Body
                         )
                         Text(
-                            "Nährwerttabelle fotografieren – Produkt wird gespeichert und ist nächstes Mal per Barcode findbar.",
+                            "Nährwerttabelle fotografieren – die erkannten Werte lassen sich vor dem Speichern prüfen.",
                             fontSize = NutriFont.Small,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(Modifier.height(8.dp))
+                        val bc = pendingUnknownBarcode!!
                         Button(
-                            onClick = { labelCaptureStep = 1 },
+                            onClick = {
+                                pendingUnknownBarcode = null
+                                barcodeStatus = ""
+                                requestDismiss()
+                                onNavigateToLabelScan(bc)
+                            },
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Icon(Icons.Default.PhotoCamera, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Etikett fotografieren")
+                            Text("Etikett scannen")
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                pendingUnknownBarcode = null
+                                barcodeStatus = ""
+                                requestDismiss()
+                                onNavigateToManualProduct(bc)
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Default.Edit, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Werte selbst eingeben")
                         }
                         TextButton(onClick = { pendingUnknownBarcode = null; barcodeStatus = "" }) {
                             Text("Abbrechen")
                         }
                     }
-                }
-            }
-            if (isSavingProduct) {
-                Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Produkt wird gespeichert…", fontSize = NutriFont.Body)
                 }
             }
 
@@ -524,6 +501,7 @@ private fun SearchTab(
     val searching by vm.isSearching.collectAsStateWithLifecycle()
     val favorites by vm.favorites.collectAsStateWithLifecycle()
     val barcodeResult by vm.barcodeResult.collectAsStateWithLifecycle()
+    val searchError by vm.searchError.collectAsStateWithLifecycle()
     val favoriteKeys = remember(favorites) { favorites.map { it.favoriteKey() }.toSet() }
 
     LaunchedEffect(barcodeResult) {
@@ -622,6 +600,15 @@ private fun SearchTab(
             }
         }
 
+        searchError?.let { err ->
+            Text(
+                err,
+                fontSize = NutriFont.Small,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(top = NutriSpacing.xs)
+            )
+        }
+
         if (results.isEmpty() && query.length > 1 && !searching) {
             Column(
                 Modifier
@@ -630,7 +617,8 @@ private fun SearchTab(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    "Keine Treffer in der Datenbank",
+                    if (searchError != null) "Keine lokalen Treffer"
+                    else "Keine Treffer in der Datenbank",
                     fontSize = NutriFont.Body,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

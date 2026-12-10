@@ -196,8 +196,10 @@ fun HomeScreen(
         WeightEntryDialog(
             currentWeight = state.lastWeightKg,
             dailyPrompt = weightDialogIsDaily,
+            // Der Tages-Prompt gilt immer für heute; über die Karte zählt der angezeigte Tag.
+            forDate = if (weightDialogIsDaily) java.time.LocalDate.now() else state.selectedDate,
             onConfirm = { kg ->
-                vm.logWeight(kg)
+                vm.logWeight(kg, if (weightDialogIsDaily) java.time.LocalDate.now() else state.selectedDate)
                 showWeightDialog = false
                 weightDialogIsDaily = false
             },

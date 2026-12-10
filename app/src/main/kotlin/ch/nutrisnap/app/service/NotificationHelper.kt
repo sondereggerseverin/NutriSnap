@@ -20,27 +20,30 @@ object NotificationHelper {
             listOf(
                 NotificationChannel(CHANNEL_REMINDERS, "Erinnerungen", NotificationManager.IMPORTANCE_DEFAULT)
                     .apply { description = "Mahlzeiten-Erinnerungen" },
-                NotificationChannel(CHANNEL_DAILY, "Tagesrueckblick", NotificationManager.IMPORTANCE_DEFAULT)
+                NotificationChannel(CHANNEL_DAILY, "Tagesrückblick", NotificationManager.IMPORTANCE_DEFAULT)
                     .apply { description = "Abendliche Zusammenfassung" }
             ).forEach { manager.createNotificationChannel(it) }
         }
     }
 
+    private fun openAppIntent(context: Context): PendingIntent = PendingIntent.getActivity(
+        context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
+    )
+
     fun showMealReminder(context: Context, mealName: String, id: Int = 100) {
-        val intent = PendingIntent.getActivity(
-            context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
-        )
+        val intent = openAppIntent(context)
         notify(context, id, CHANNEL_REMINDERS,
-            "Zeit fuer $mealName!",
-            "Vergiss nicht, deine Mahlzeit einzutragen.",
+            "Zeit für $mealName!",
+            "Noch nichts erfasst – kurz eintragen?",
             intent)
     }
 
     fun showDailyRecap(context: Context, calories: Int, goal: Int, protein: Float) {
         val ok = calories <= goal
         notify(context, 200, CHANNEL_DAILY,
-            if (ok) "Super gemacht heute!" else "Dein Tagesrueckblick",
-            "Kalorien: $calories / $goal kcal | Protein: ${protein.toInt()}g")
+            if (ok) "Super gemacht heute!" else "Dein Tagesrückblick",
+            "Kalorien: $calories / $goal kcal | Protein: ${protein.toInt()}g",
+            openAppIntent(context))
     }
 
     private fun notify(

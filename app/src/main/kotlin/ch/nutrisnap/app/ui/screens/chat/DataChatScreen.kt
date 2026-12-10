@@ -55,6 +55,7 @@ fun DataChatScreen(
 ) {
     val messages by vm.messages.collectAsStateWithLifecycle()
     val isLoading by vm.isLoading.collectAsStateWithLifecycle()
+    val photoEstimate by vm.photoEstimate.collectAsStateWithLifecycle()
     var question by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
 
@@ -125,6 +126,48 @@ fun DataChatScreen(
                     .navigationBarsPadding()
                     .padding(bottom = NutriSpacing.sm)
             ) {
+                // Foto-Schätzung: direkt buchbar statt nur kommentiert
+                photoEstimate?.let { est ->
+                    Card(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = NutriSpacing.md, vertical = NutriSpacing.xs),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer
+                        )
+                    ) {
+                        Row(
+                            Modifier.padding(horizontal = NutriSpacing.md, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    est.dishName.ifBlank { "Foto-Schätzung" },
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = NutriFont.Body,
+                                    maxLines = 1
+                                )
+                                Text(
+                                    "~${est.calories.toInt()} kcal · P ${est.protein.toInt()} · " +
+                                        "K ${est.carbs.toInt()} · F ${est.fat.toInt()}",
+                                    fontSize = NutriFont.Small,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            TextButton(onClick = { vm.dismissPhotoEstimate() }) {
+                                Text("Verwerfen", fontSize = NutriFont.Small)
+                            }
+                            Button(onClick = {
+                                vm.logPhotoEstimate(
+                                    ch.nutrisnap.app.ui.screens.diary.defaultMealForNow()
+                                )
+                            }) {
+                                Text("Ins Tagebuch", fontSize = NutriFont.Small)
+                            }
+                        }
+                    }
+                }
+
                 // Vorschlags-Chips (wie Fud)
                 Row(
                     Modifier

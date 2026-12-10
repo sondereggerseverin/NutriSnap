@@ -429,9 +429,9 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    fun logWeight(kg: Float) {
+    fun logWeight(kg: Float, date: LocalDate = _selectedDate.value) {
         viewModelScope.launch {
-            weightRepo.logWeight(LocalDate.now(), kg)
+            weightRepo.logWeight(date, kg)
             refreshStreak()
         }
     }

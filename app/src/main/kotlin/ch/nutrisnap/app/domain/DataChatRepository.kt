@@ -205,8 +205,9 @@ GEWICHT: ${lastWeight?.let { "$it kg" } ?: "nicht erfasst"} | Ziel: ${profile.ta
 
 class DataChatViewModel(app: Application) : AndroidViewModel(app) {
     private val db = NutriDatabase.getInstance(app)
+    private val diaryRepo = DiaryRepository(db)
     private val chatRepository = DataChatRepository(
-        DiaryRepository(db),
+        diaryRepo,
         WeightRepository(db),
         UserProfileRepository(db),
         recipeDao = db.recipeDao(),
@@ -219,6 +220,37 @@ class DataChatViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+
+    /**
+     * Letzte Foto-Schätzung, solange sie noch nicht gebucht wurde. Vorher war ein
+     * Foto im Coach reine Kommentierung – es liess sich nicht ins Tagebuch übernehmen.
+     */
+    private val _photoEstimate = MutableStateFlow<ch.nutrisnap.app.domain.MealSummaryResult?>(null)
+    val photoEstimate: StateFlow<ch.nutrisnap.app.domain.MealSummaryResult?> = _photoEstimate.asStateFlow()
+
+    fun dismissPhotoEstimate() { _photoEstimate.value = null }
+
+    /** Übernimmt die Foto-Schätzung als Tagebuch-Eintrag für heute. */
+    fun logPhotoEstimate(meal: ch.nutrisnap.app.data.model.MealType) {
+        val est = _photoEstimate.value ?: return
+        _photoEstimate.value = null
+        viewModelScope.launch {
+            diaryRepo.insertAndSync(
+                ch.nutrisnap.app.data.model.DiaryEntry(
+                    foodItemId  = ch.nutrisnap.app.data.model.MANUAL_FOOD_ITEM_ID,
+                    foodName    = est.dishName.ifBlank { "Foto-Schätzung" },
+                    amountGrams = 0f,
+                    mealType    = meal,
+                    dateStr     = LocalDate.now().toString(),
+                    calories    = est.calories,
+                    protein     = est.protein,
+                    carbs       = est.carbs,
+                    fat         = est.fat,
+                    fiber       = est.fiber
+                )
+            )
+        }
+    }
 
     fun sendMessage(question: String) {
         viewModelScope.launch {
@@ -238,6 +270,7 @@ class DataChatViewModel(app: Application) : AndroidViewModel(app) {
             val vision = GroqVisionService()
             val b64 = vision.bitmapToBase64Jpeg(bitmap, quality = 70)
             val summary = vision.analyzeMealSummary(b64, userNote).getOrNull()
+            _photoEstimate.value = summary
             val question = if (summary != null) {
                 buildString {
                     append("Ich habe ein Foto geschickt: ${summary.dishName}")

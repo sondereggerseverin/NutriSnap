@@ -199,7 +199,9 @@ fun DiaryScreen(
     initialMeal: MealType? = null,
     autoOpenAdd: Boolean = false,
     autoOpenScanner: Boolean = false,
-    onNavigateToPhotoScan: (MealType?) -> Unit = {}
+    onNavigateToPhotoScan: (MealType?) -> Unit = {},
+    onNavigateToLabelScan: (String) -> Unit = {},
+    onNavigateToManualProduct: (String) -> Unit = {}
 ) {
     val state by vm.uiState.collectAsStateWithLifecycle()
     var showAddSheet by remember { mutableStateOf(autoOpenAdd || autoOpenScanner) }
@@ -531,6 +533,14 @@ fun DiaryScreen(
         onNavigateToPhotoScan = {
             showAddSheet = false
             onNavigateToPhotoScan(initialMeal ?: defaultMealForNow())
+        },
+        onNavigateToLabelScan = { barcode ->
+            showAddSheet = false
+            onNavigateToLabelScan(barcode)
+        },
+        onNavigateToManualProduct = { barcode ->
+            showAddSheet = false
+            onNavigateToManualProduct(barcode)
         },
         onDismiss = { showAddSheet = false }
     )

@@ -136,7 +136,8 @@ fun SettingsScreen(
     onNavigateToMealOrder: () -> Unit = {},
     onNavigateToShoppingList: () -> Unit = {},
     onNavigateToSupplements: () -> Unit = {},
-    onNavigateToCrashLog: () -> Unit = {}
+    onNavigateToCrashLog: () -> Unit = {},
+    onNavigateToWeightLog: () -> Unit = {}
 ) {
     val state   by vm.uiState.collectAsStateWithLifecycle()
     val reanalyze by vm.reanalyze.collectAsStateWithLifecycle()
@@ -680,6 +681,11 @@ fun SettingsScreen(
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Gewicht eintragen") }
+                    Spacer(Modifier.height(NutriSpacing.xs))
+                    androidx.compose.material3.OutlinedButton(
+                        onClick = onNavigateToWeightLog,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Gewichtsverlauf (korrigieren / löschen)") }
                     Spacer(Modifier.height(NutriSpacing.xs))
                     if (showWeightDialog) {
                         ch.nutrisnap.app.ui.screens.home.WeightEntryDialog(

@@ -130,7 +130,10 @@ class HealthConnectManager(context: Context) {
         sugarG: Double = 0.0,
         saturatedFatG: Double = 0.0,
         sodiumG: Double = 0.0,
-        at: Instant = Instant.now()
+        at: Instant = Instant.now(),
+        /** Stabile ID (z.B. Tagebuch-Eintrag): erlaubt spaeteres Ersetzen und Loeschen in HC. */
+        clientRecordId: String? = null,
+        clientRecordVersion: Long = 0L
     ): Result<Unit> = runCatching {
         if (!hasWriteNutritionPermission()) {
             error("Keine WRITE_NUTRITION-Berechtigung")
@@ -148,7 +151,11 @@ class HealthConnectManager(context: Context) {
             startZoneOffset = offset,
             endTime = end,
             endZoneOffset = endOffset,
-            metadata = Metadata.manualEntry(),
+            metadata = if (clientRecordId == null) Metadata.manualEntry()
+            else Metadata.manualEntry(
+                clientRecordId = clientRecordId,
+                clientRecordVersion = clientRecordVersion
+            ),
             name = name.take(100).ifBlank { null },
             energy = if (energyKcal.isFinite() && energyKcal > 0.0) Energy.kilocalories(energyKcal) else null,
             protein = massOrNull(proteinG),
@@ -169,6 +176,24 @@ class HealthConnectManager(context: Context) {
         Unit
     }.onFailure {
         Log.w(TAG, "writeNutritionEntry failed for \"$name\": ${it.message}")
+    }
+
+    /**
+     * Entfernt einen zuvor mit [clientRecordId] geschriebenen Eintrag wieder aus HC.
+     * Ohne Schreibrecht oder bei fehlendem Record ein stiller No-op.
+     */
+    suspend fun deleteNutritionEntry(clientRecordId: String): Result<Unit> = runCatching {
+        if (!hasWriteNutritionPermission()) {
+            error("Keine WRITE_NUTRITION-Berechtigung")
+        }
+        client.deleteRecords(
+            recordType = NutritionRecord::class,
+            recordIdsList = emptyList(),
+            clientRecordIdsList = listOf(clientRecordId)
+        )
+        Unit
+    }.onFailure {
+        Log.w(TAG, "deleteNutritionEntry failed for \"$clientRecordId\": ${it.message}")
     }
 
     /** Garmin-Schritte eines Kalendertags. */

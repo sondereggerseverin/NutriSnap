@@ -3,10 +3,12 @@ package ch.nutrisnap.app
 
 import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import dagger.hilt.android.AndroidEntryPoint
 import androidx.activity.ComponentActivity
+import androidx.core.content.ContextCompat
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -105,7 +107,7 @@ class MainActivity : ComponentActivity() {
 
     private val notifPermLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { granted -> if (granted) NotificationScheduler.scheduleAll(this) }
+    ) { granted -> if (granted) NotificationScheduler.applyFromPrefs(this) }
 
     private val healthConnectPermLauncher = registerForActivityResult(
         PermissionController.createRequestPermissionResultContract()
@@ -127,11 +129,13 @@ class MainActivity : ComponentActivity() {
             if (extractedUrls.size > 1) sharedBatchUrls = extractedUrls else sharedUrl = extractedUrls.firstOrNull()
         }
         NotificationHelper.createChannels(this)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        } else {
-            NotificationScheduler.scheduleAll(this)
-        }
+        // Nur fragen, wenn die Erlaubnis wirklich noch fehlt – vorher lief der Dialog
+        // bei jedem Kaltstart los.
+        val notifGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        if (notifGranted) NotificationScheduler.applyFromPrefs(this)
+        else notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
 
         setContent {
             NutriSnapTheme {
@@ -403,6 +407,12 @@ fun MainScaffold(
                     initialMeal = mealArg,
                     autoOpenAdd = openArg,
                     autoOpenScanner = scanArg,
+                    onNavigateToLabelScan = { barcode ->
+                        navController.navigate("nutrition_label_scan?barcode=$barcode")
+                    },
+                    onNavigateToManualProduct = { barcode ->
+                        navController.navigate("custom_food_create?barcode=$barcode")
+                    },
                     onNavigateToPhotoScan = { meal ->
                         val route = if (meal != null) "food_scan?meal=${meal.name}" else "food_scan"
                         navController.navigate(route)
@@ -480,7 +490,8 @@ fun MainScaffold(
                     onNavigateToMealOrder     = { navController.navigate("meal_order") },
                     onNavigateToShoppingList  = { navController.navigate("shopping_list") },
                     onNavigateToSupplements   = { navController.navigate("supplements") },
-                    onNavigateToCrashLog      = { navController.navigate("crash_log") }
+                    onNavigateToCrashLog      = { navController.navigate("crash_log") },
+                    onNavigateToWeightLog     = { navController.navigate("weight_log") }
                 )
             }
             composable(
@@ -590,11 +601,17 @@ fun MainScaffold(
             }
 
             composable(
-                "custom_food_create",
+                route = "custom_food_create?barcode={barcode}",
+                arguments = listOf(
+                    navArgument("barcode") { type = NavType.StringType; nullable = true; defaultValue = null }
+                ),
                 enterTransition = { pushEnter }, exitTransition = { pushExit },
                 popEnterTransition = { popEnter }, popExitTransition = { popExit }
-            ) {
-                CreateCustomFoodScreen(onBack = { navController.popBackStack() })
+            ) { entry ->
+                CreateCustomFoodScreen(
+                    onBack = { navController.popBackStack() },
+                    prefillBarcode = entry.arguments?.getString("barcode")
+                )
             }
             composable(
                 route = "custom_food_edit/{id}",
@@ -689,6 +706,13 @@ fun MainScaffold(
                 ch.nutrisnap.app.ui.screens.supplements.SupplementsScreen(
                     onNavigateBack = { navController.popBackStack() }
                 )
+            }
+            composable(
+                "weight_log",
+                enterTransition = { pushEnter }, exitTransition = { pushExit },
+                popEnterTransition = { popEnter }, popExitTransition = { popExit }
+            ) {
+                ch.nutrisnap.app.ui.screens.weight.WeightLogScreen(onBack = { navController.popBackStack() })
             }
             composable(
                 "crash_log",
