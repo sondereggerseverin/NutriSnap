@@ -30,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,12 +74,14 @@ fun RecipesHubScreen(
         }
     }
 
-    var tab by remember { mutableStateOf(RecipeTab.SAVED) }
+    // rememberSaveable: Tab-Auswahl ueberlebt Rotation und Tab-Wechsel im Bottom-Nav.
+    var tabName by rememberSaveable { mutableStateOf(RecipeTab.SAVED.name) }
+    val tab = runCatching { RecipeTab.valueOf(tabName) }.getOrDefault(RecipeTab.SAVED)
 
     // Wenn Inventar ausgeschaltet wird und gerade aktiv war → zurück zu Rezepte
     LaunchedEffect(inventoryEnabled, tab) {
         if (!inventoryEnabled && tab == RecipeTab.INVENTORY) {
-            tab = RecipeTab.SAVED
+            tabName = RecipeTab.SAVED.name
         }
     }
 
@@ -86,7 +89,7 @@ fun RecipesHubScreen(
         RecipeHubSegmentedControl(
             tabs = visibleTabs,
             selected = tab,
-            onSelect = { tab = it },
+            onSelect = { tabName = it.name },
             modifier = Modifier
                 .fillMaxWidth()
                 // Leicht mehr Top-Luft (~3mm); Bottom 0 – Abstand zur Suche kommt

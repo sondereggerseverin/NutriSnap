@@ -38,6 +38,7 @@ import androidx.compose.material3.*
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -128,8 +129,8 @@ fun RecipesScreen(
     val state by vm.uiState.collectAsStateWithLifecycle()
     val allRecipes by vm.allRecipes.collectAsStateWithLifecycle()
     val collections by collectionsVm.collections.collectAsStateWithLifecycle()
-    var showImportSheet   by remember { mutableStateOf(false) }
-    var showCreateSheet   by remember { mutableStateOf(false) }
+    var showImportSheet   by rememberSaveable { mutableStateOf(false) }
+    var showCreateSheet   by rememberSaveable { mutableStateOf(false) }
     var selectedRecipe    by remember { mutableStateOf<Recipe?>(null) }
     var showVerifySheet    by remember { mutableStateOf(false) }
     var verifyReadOnly     by remember { mutableStateOf(false) }
@@ -141,10 +142,10 @@ fun RecipesScreen(
     var rateAfterDiary   by remember { mutableStateOf<Recipe?>(null) }
     var deductAfterCook  by remember { mutableStateOf<Recipe?>(null) }
     var editRecipe        by remember { mutableStateOf<Recipe?>(null) }
-    var hideIncomplete    by remember { mutableStateOf(false) }
-    var favoritesOnly     by remember { mutableStateOf(false) }
+    var hideIncomplete    by rememberSaveable { mutableStateOf(false) }
+    var favoritesOnly     by rememberSaveable { mutableStateOf(false) }
     var collectionFilterId by remember { mutableStateOf<Long?>(null) }
-    var showBatchSheet    by remember { mutableStateOf(false) }
+    var showBatchSheet    by rememberSaveable { mutableStateOf(false) }
     var showCookSheet     by remember { mutableStateOf(false) }
     LaunchedEffect(openCookSheet) {
         if (openCookSheet) showCookSheet = true
@@ -927,9 +928,15 @@ fun RecipesScreen(
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = { selectedRecipe = recipe; vm.clearLastImport() }) {
-                        Text("Ansehen")
-                    }
+                    // Direkter Weg zu verifizierten Nährwerten: vorher musste man erst
+                    // "Ansehen", dann im Sheet "Verify" suchen.
+                    TextButton(onClick = {
+                        selectedRecipe = recipe
+                        verifyReadOnly = false
+                        pendingVerify = true
+                        vm.analyzeNutrition(recipe, persist = false)
+                        vm.clearLastImport()
+                    }) { Text("Zutaten prüfen") }
                 },
                 dismissButton = {
                     Row {
@@ -942,7 +949,9 @@ fun RecipesScreen(
                                 }
                             ) { Text("Gründlicher") }
                         }
-                        TextButton(onClick = vm::clearLastImport) { Text("OK") }
+                        TextButton(onClick = { selectedRecipe = recipe; vm.clearLastImport() }) {
+                            Text("Ansehen")
+                        }
                     }
                 }
             )

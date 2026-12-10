@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 import ch.nutrisnap.app.domain.ShoppingAisle
 import ch.nutrisnap.app.data.model.ShoppingListItem
 
@@ -32,6 +33,7 @@ fun ShoppingListScreen(onBack: () -> Unit, vm: ShoppingListViewModel = viewModel
     var aggregatedMode by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     // «Rückgängig» nach Entfernen (einzeln, Erledigte, ganze Liste) – nichts geht still verloren
     LaunchedEffect(Unit) {
@@ -75,6 +77,20 @@ fun ShoppingListScreen(onBack: () -> Unit, vm: ShoppingListViewModel = viewModel
                                         }
                                     },
                                     enabled = aggregated.isNotEmpty()
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Erledigte ins Inventar") },
+                                    onClick = {
+                                        menuExpanded = false
+                                        vm.moveCheckedToInventory { count ->
+                                            if (count > 0) scope.launch {
+                                                snackbarHostState.showSnackbar(
+                                                    "$count Posten in den Vorrat übernommen"
+                                                )
+                                            }
+                                        }
+                                    },
+                                    enabled = done.isNotEmpty()
                                 )
                                 DropdownMenuItem(
                                     text = { Text("Erledigte entfernen") },

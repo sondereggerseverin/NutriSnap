@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Kitchen
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -34,6 +35,26 @@ fun InventoryScreen(vm: InventoryViewModel = viewModel()) {
     val items by vm.items.collectAsStateWithLifecycle()
     var editTarget by remember { mutableStateOf<InventoryItem?>(null) }
     var showAdd by remember { mutableStateOf(false) }
+    var showScanner by remember { mutableStateOf(false) }
+    var scannedBarcode by remember { mutableStateOf<String?>(null) }
+    var scannedName by remember { mutableStateOf("") }
+
+    // Barcode-Erfassung: Produktname kommt aus der Datenbank, Rest wie beim manuellen Anlegen.
+    if (showScanner) {
+        ch.nutrisnap.app.ui.screens.barcode.BarcodeScannerScreen(
+            onBarcodeDetected = { raw ->
+                showScanner = false
+                val bc = ch.nutrisnap.app.utils.BarcodeUtils.normalize(raw).ifBlank { raw.trim() }
+                scannedBarcode = bc
+                vm.lookupBarcode(bc) { name ->
+                    scannedName = name ?: ""
+                    showAdd = true
+                }
+            },
+            onNavigateBack = { showScanner = false }
+        )
+        return
+    }
 
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -61,7 +82,15 @@ fun InventoryScreen(vm: InventoryViewModel = viewModel()) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            FilledTonalButton(onClick = { showAdd = true }) {
+            IconButton(onClick = { showScanner = true }) {
+                Icon(Icons.Default.QrCodeScanner, "Barcode scannen",
+                    tint = MaterialTheme.colorScheme.primary)
+            }
+            FilledTonalButton(onClick = {
+                scannedBarcode = null
+                scannedName = ""
+                showAdd = true
+            }) {
                 Icon(Icons.Default.Add, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(4.dp))
                 Text("Hinzufügen")
@@ -141,15 +170,17 @@ fun InventoryScreen(vm: InventoryViewModel = viewModel()) {
 
     if (showAdd) {
         InventoryEditDialog(
-            title = "Eintrag hinzufügen",
+            title = if (scannedBarcode != null) "Gescanntes Produkt" else "Eintrag hinzufügen",
             initial = null,
-            onDismiss = { showAdd = false },
+            prefillName = scannedName,
+            onDismiss = { showAdd = false; scannedBarcode = null },
             onSave = { name, qty, unit, notes, location, expiresAt ->
                 vm.upsert(
                     name = name, quantity = qty, unit = unit, notes = notes,
-                    location = location, expiresAt = expiresAt
+                    location = location, barcode = scannedBarcode, expiresAt = expiresAt
                 )
                 showAdd = false
+                scannedBarcode = null
             }
         )
     }
@@ -242,10 +273,12 @@ private fun InventoryRow(
 private fun InventoryEditDialog(
     title: String,
     initial: InventoryItem?,
+    /** Vorbelegter Name, z.B. aus dem Barcode-Lookup. */
+    prefillName: String = "",
     onDismiss: () -> Unit,
     onSave: (name: String, qty: Float, unit: String, notes: String, location: String, expiresAt: Long?) -> Unit
 ) {
-    var name by remember { mutableStateOf(initial?.name ?: "") }
+    var name by remember { mutableStateOf(initial?.name ?: prefillName) }
     var qtyText by remember {
         mutableStateOf(
             initial?.quantity?.let {

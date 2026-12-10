@@ -12,7 +12,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class InventoryViewModel(app: Application) : AndroidViewModel(app) {
-    private val repo = InventoryRepository(NutriDatabase.getInstance(app))
+    private val db = NutriDatabase.getInstance(app)
+    private val repo = InventoryRepository(db)
+    private val foodRepo = ch.nutrisnap.app.data.repository.FoodItemRepository(db)
 
     val items: StateFlow<List<InventoryItem>> = repo.getAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -45,6 +47,17 @@ class InventoryViewModel(app: Application) : AndroidViewModel(app) {
                 expiresAt = expiresAt
             )
             repo.upsert(item)
+        }
+    }
+
+    /**
+     * Barcode-Lookup fuer die Erfassung: liefert den Produktnamen, damit der Dialog
+     * nicht von Hand getippt werden muss. Unbekannter Code -> null.
+     */
+    fun lookupBarcode(barcode: String, onResult: (name: String?) -> Unit) {
+        viewModelScope.launch {
+            val food = runCatching { foodRepo.searchBarcode(barcode) }.getOrNull()
+            onResult(food?.let { it.name + (it.brand?.let { b -> " ($b)" } ?: "") })
         }
     }
 

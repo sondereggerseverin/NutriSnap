@@ -53,6 +53,7 @@ import kotlinx.coroutines.launch
 
 /** Pattern-Parsing ist teuer – Formatter einmal pro Datei, nicht pro Rekomposition. */
 private val ACTIVE_DATE_FMT = java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy")
+private val CHIP_DATE_FMT = java.time.format.DateTimeFormatter.ofPattern("dd.MM.")
 
 internal fun defaultMealForNow(): MealType = when (LocalTime.now().hour) {
     in 5..10  -> MealType.BREAKFAST
@@ -91,6 +92,7 @@ fun AddFoodSheet(
     var barcodeStatus by remember { mutableStateOf("") }
 
     var pendingUnknownBarcode by remember { mutableStateOf<String?>(null) }
+    var showDatePicker by remember { mutableStateOf(false) }
 
     if (showScanner) {
         BarcodeScannerScreen(
@@ -133,6 +135,31 @@ fun AddFoodSheet(
         allowSheetDismiss = true
         onDismiss()
     }
+    if (showDatePicker) {
+        val diaryState by vm.uiState.collectAsStateWithLifecycle()
+        val pickerState = rememberDatePickerState(
+            initialSelectedDateMillis = diaryState.selectedDate
+                .atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+        )
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    pickerState.selectedDateMillis?.let { millis ->
+                        vm.setDate(
+                            java.time.Instant.ofEpochMilli(millis)
+                                .atZone(java.time.ZoneOffset.UTC).toLocalDate()
+                        )
+                    }
+                    showDatePicker = false
+                }) { Text("Übernehmen") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) { Text("Abbrechen") }
+            }
+        ) { DatePicker(state = pickerState) }
+    }
+
     ModalBottomSheet(
         onDismissRequest = { requestDismiss() },
         sheetState = addSheetState,
@@ -183,18 +210,31 @@ fun AddFoodSheet(
                 )
 
                 val today = java.time.LocalDate.now()
-                listOf(
+                val quickDays = listOf(
                     today to "Heute",
                     today.plusDays(1) to "Morgen",
                     today.plusDays(2) to "+2 Tage",
                     today.minusDays(1) to "Gestern"
-                ).forEach { (d, label) ->
+                )
+                quickDays.forEach { (d, label) ->
                     FilterChip(
                         selected = activeDate == d,
                         onClick = { vm.setDate(d) },
                         label = { Text(label, fontSize = NutriFont.Small) }
                     )
                 }
+                // Freie Tageswahl: vorher liess sich nur +/- 2 Tage nachtragen.
+                val isOtherDay = quickDays.none { it.first == activeDate }
+                FilterChip(
+                    selected = isOtherDay,
+                    onClick = { showDatePicker = true },
+                    label = {
+                        Text(
+                            if (isOtherDay) activeDate.format(CHIP_DATE_FMT) else "Anderer Tag…",
+                            fontSize = NutriFont.Small
+                        )
+                    }
+                )
             }
             if (activeDate != java.time.LocalDate.now()) {
                 Text(

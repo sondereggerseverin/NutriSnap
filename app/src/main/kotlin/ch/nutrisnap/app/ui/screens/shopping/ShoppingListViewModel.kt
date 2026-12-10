@@ -227,6 +227,40 @@ class ShoppingListViewModel(app: Application) : AndroidViewModel(app) {
         _undoEvents.tryEmit(ShoppingUndoEvent("«${item.name}» entfernt", listOf(item)))
     }
 
+    /**
+     * Erledigte Posten wandern in den Vorrat (gleicher Name -> Menge addieren) und
+     * verschwinden aus der Liste. Vorher war Einkauf und Inventar nicht verbunden.
+     */
+    fun moveCheckedToInventory(onDone: (Int) -> Unit = {}) = viewModelScope.launch {
+        val done = items.value.filter { it.checked }
+        if (done.isEmpty()) { onDone(0); return@launch }
+        val existing = inventoryRepo.getAllOnce()
+        done.forEach { item ->
+            val match = existing.firstOrNull { it.name.equals(item.name.trim(), ignoreCase = true) }
+            val amount = item.amount ?: 1f
+            val unit = item.unit?.ifBlank { null } ?: match?.unit ?: "Stk"
+            inventoryRepo.upsert(
+                ch.nutrisnap.app.data.model.InventoryItem(
+                    id = match?.id ?: 0L,
+                    name = match?.name ?: item.name.trim(),
+                    // Nur addieren, wenn die Einheit passt – sonst bleibt die bekannte Menge stehen.
+                    quantity = if (match != null && match.unit.equals(unit, ignoreCase = true))
+                        match.quantity + amount else amount,
+                    unit = unit,
+                    notes = match?.notes ?: "",
+                    barcode = match?.barcode,
+                    foodItemId = match?.foodItemId,
+                    location = match?.location ?: "",
+                    createdAt = match?.createdAt ?: System.currentTimeMillis(),
+                    updatedAt = System.currentTimeMillis(),
+                    expiresAt = match?.expiresAt
+                )
+            )
+        }
+        repo.clearChecked()
+        onDone(done.size)
+    }
+
     fun clearChecked() = viewModelScope.launch {
         val gone = items.value.filter { it.checked }
         if (gone.isEmpty()) return@launch
