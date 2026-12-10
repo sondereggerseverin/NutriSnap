@@ -170,14 +170,6 @@ class FoodSearchRepository(
         }
     }
 
-    private companion object {
-        /** Darunter lohnt der zusätzliche Tippfehler-Durchlauf auf dem Katalog. */
-        const val MIN_LOCAL_HITS = 5
-
-        /** So viele brauchbare Näherungstreffer ersetzen die Reserve-Quellen und die KI. */
-        const val MIN_FUZZY_INSTEAD_OF_REMOTE = 3
-    }
-
     /** Mindestens eine sinnvolle Makro-Angabe (kein komplett leerer OFF-Eintrag). */
     private fun hasUsableNutrition(item: FoodItem): Boolean {
         val kcal = item.calories ?: 0f
@@ -258,6 +250,12 @@ class FoodSearchRepository(
 
 
     companion object {
+        /** Darunter lohnt der zusätzliche Tippfehler-Durchlauf auf dem Katalog. */
+        private const val MIN_LOCAL_HITS = 5
+
+        /** So viele brauchbare Näherungstreffer ersetzen die Reserve-Quellen und die KI. */
+        private const val MIN_FUZZY_INSTEAD_OF_REMOTE = 3
+
         /**
          * Räumt Suchergebnisse auf: Einträge ganz ohne Nährwerte raus, und Einträge, deren
          * kcal den Makros widersprechen, nur dann raus, wenn genug brauchbare Alternativen
