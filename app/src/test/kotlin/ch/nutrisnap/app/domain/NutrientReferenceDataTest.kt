@@ -58,6 +58,43 @@ class NutrientReferenceDataTest {
     }
 
     @Test
+    fun grenzwertNaehrstoffeHabenEinenReferenzwert() {
+        MICRO_LIMITS.forEach { key ->
+            // Ohne Referenz gibt es keinen Prozentwert und damit auch keine Warnung
+            if (key in MICRO_HIGHLIGHT) {
+                assertNotNull("Kein Referenzwert für Grenzwert $key", referenceFor(key))
+            }
+        }
+    }
+
+    @Test
+    fun ueberschreitungZaehltNichtAlsErfuellung() {
+        fun status(key: String, pct: Int) = PriorityNutrientStatus(
+            key = key, label = key, unit = "g",
+            amountDisplay = 0f, goalDisplay = 1f, pctOfGoal = pct,
+            level = PriorityNutrientLevel.OK, isLimit = key in MICRO_LIMITS
+        )
+        // Zielnährstoff: mehr ist besser
+        assertEquals(80, status("fiber", 80).scoreContribution)
+        assertEquals(100, status("fiber", 140).scoreContribution)
+        // Höchstmenge: Überschreitung kostet Punkte
+        assertEquals(100, status("salt", 100).scoreContribution)
+        assertEquals(50, status("salt", 150).scoreContribution)
+        assertEquals(0, status("salt", 220).scoreContribution)
+    }
+
+    @Test
+    fun bewertungFuerGrenzwerteIstUmgekehrt() {
+        val salzWenig = buildPriorityStatuses(listOf("salt"), mapOf("salt" to 3f)).first()
+        val salzViel = buildPriorityStatuses(listOf("salt"), mapOf("salt" to 12f)).first()
+        assertEquals(PriorityNutrientLevel.OK, salzWenig.level)
+        assertEquals(PriorityNutrientLevel.CRITICAL, salzViel.level)
+
+        val eisenWenig = buildPriorityStatuses(listOf("iron"), mapOf("iron" to 0.001f)).first()
+        assertEquals(PriorityNutrientLevel.CRITICAL, eisenWenig.level)
+    }
+
+    @Test
     fun keinErfundenerNrvFuerSpurenelemente() {
         listOf("vanadium", "tin", "arsenic", "rubidium").forEach { key ->
             assertFalse("$key hat keinen offiziellen EU-NRV", NRV_REFERENCE.containsKey(key))

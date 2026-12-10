@@ -393,7 +393,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                     fatGoal = state.fatGoal,
                     fiberEaten = state.totalFiber,
                     fiberGoal = state.fiberGoal,
-                    priorityNutrientPcts = micros.mapNotNull { it.pctOfGoal }
+                    priorityNutrientPcts = micros.mapNotNull { it.scoreContribution }
                 )
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)

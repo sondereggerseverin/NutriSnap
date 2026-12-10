@@ -98,6 +98,15 @@ val ORIENTATION_REFERENCE: Map<String, Float> = mapOf(
  */
 val MICRO_HIGHLIGHT = listOf("fiber", "salt", "sugar", "saturatedFat")
 
+/**
+ * Nährstoffe, bei denen der Referenzwert eine **Höchstmenge** ist, nicht ein Ziel.
+ * Für sie gilt die Bewertung umgekehrt: 150 % sind schlecht, nicht gut.
+ */
+val MICRO_LIMITS = setOf("salt", "sugar", "saturatedFat", "transFat", "cholesterol", "alcohol")
+
+/** Referenzwert eines Nährstoffs in Gramm, egal ob EU-NRV oder Richtwert. */
+fun referenceFor(key: String): Float? = NRV_REFERENCE[key] ?: ORIENTATION_REFERENCE[key]
+
 val MICRO_OTHER = listOf("fiber","sugar","saturatedFat","monoFat","polyFat","transFat","alcohol","cholesterol","salt","sodium","water")
 val MICRO_VITAMINS = listOf("vitaminA","vitaminB1","vitaminB2","vitaminB3","vitaminB5","vitaminB6","vitaminB7","vitaminB11","vitaminB12","vitaminC","vitaminD","vitaminE","vitaminK")
 val MICRO_MINERALS = listOf("potassium","calcium","iron","magnesium","zinc","phosphorus","copper","manganese","fluoride","iodine","selenium","chromium","molybdenum","chloride","choline","arsenic","boron","cobalt","rubidium","silicon","sulfur","tin","vanadium")

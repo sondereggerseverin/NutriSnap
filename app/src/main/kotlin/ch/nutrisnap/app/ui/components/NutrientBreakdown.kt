@@ -32,8 +32,8 @@ import ch.nutrisnap.app.domain.MICRO_META
 import ch.nutrisnap.app.domain.MICRO_MINERALS
 import ch.nutrisnap.app.domain.MICRO_OTHER
 import ch.nutrisnap.app.domain.MICRO_VITAMINS
-import ch.nutrisnap.app.domain.NRV_REFERENCE
-import ch.nutrisnap.app.domain.ORIENTATION_REFERENCE
+import ch.nutrisnap.app.domain.MICRO_LIMITS
+import ch.nutrisnap.app.domain.referenceFor
 import ch.nutrisnap.app.ui.theme.NutriColors
 import ch.nutrisnap.app.ui.theme.NutriFont
 import ch.nutrisnap.app.ui.theme.NutriRadius
@@ -147,7 +147,7 @@ private fun NutrientRow(
         display > 0f -> "%.2f".format(display)
         else -> "0"
     }
-    val reference = NRV_REFERENCE[key] ?: ORIENTATION_REFERENCE[key]
+    val reference = referenceFor(key)
     val pct = reference?.let { (grams / it * 100f) }
 
     Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
@@ -166,9 +166,8 @@ private fun NutrientRow(
             )
         }
         if (pct != null) {
-            // Salz und gesättigte Fettsäuren sind Höchstmengen – Überschreitung ist
-            // eine Warnung, bei allen anderen ist viel gut.
-            val isLimit = key == "salt" || key == "saturatedFat" || key == "sugar"
+            // Höchstmengen: Überschreitung ist eine Warnung, bei allen anderen ist viel gut.
+            val isLimit = key in MICRO_LIMITS
             val over = pct > 100f
             val barColor = when {
                 isLimit && over -> MaterialTheme.colorScheme.error

@@ -37,11 +37,11 @@ val DEFAULT_PRIORITY_NUTRIENT_KEYS: List<String> = listOf(
 const val FIBER_GOAL_G_DOMAIN = 30f
 
 enum class PriorityNutrientLevel {
-    /** ≥ 80 % des Tagesziels */
+    /** Zielnährstoff ≥ 80 % erreicht, bzw. Höchstmenge nicht überschritten */
     OK,
-    /** 40–79 % */
+    /** Zielnährstoff 40–79 %, bzw. Höchstmenge bis 130 % */
     LOW,
-    /** < 40 % */
+    /** Zielnährstoff < 40 %, bzw. Höchstmenge über 130 % */
     CRITICAL,
     /** Kein Referenzwert / keine Daten */
     UNKNOWN
@@ -59,12 +59,28 @@ data class PriorityNutrientStatus(
     val pctOfGoal: Int?,
     val level: PriorityNutrientLevel,
     /**
+     * true = der Referenzwert ist eine Höchstmenge (Salz, Zucker, gesättigte
+     * Fettsäuren). Überschreitung ist dann ein Problem, keine Leistung.
+     */
+    val isLimit: Boolean = false,
+    /**
      * false = für diesen Nährstoff liegt an diesem Tag kein einziger Messwert vor
      * (manuelle Einträge, Lebensmittel/Rezepte ohne Mikro-Daten). Das ist NICHT dasselbe
      * wie "0 mg gegessen" und darf weder rot noch als 0 % angezeigt werden.
      */
     val hasData: Boolean = true
-)
+) {
+    /**
+     * Beitrag zum Tages-Score, 0–100. Bei Zielnährstoffen der Erfüllungsgrad, bei
+     * Höchstmengen der Abstand zur Überschreitung: 100 % Salz = 100 Punkte,
+     * 150 % = 50, ab 200 % = 0. Vorher floss `pctOfGoal` direkt ein, womit
+     * doppelte Salzmenge den Mikro-Score auf 100 gezogen hätte.
+     */
+    val scoreContribution: Int?
+        get() = pctOfGoal?.let { pct ->
+            if (isLimit) (200 - pct).coerceIn(0, 100) else pct.coerceIn(0, 100)
+        }
+}
 
 /**
  * Parst die DataStore-Zeichenkette (kommagetrennt) in gültige Keys.
@@ -102,10 +118,8 @@ fun buildPriorityStatuses(
         val grams = totalsGrams[key] ?: 0f
         val amountDisplay = grams * factor
 
-        val goalGrams: Float? = when (key) {
-            "fiber" -> FIBER_GOAL_G_DOMAIN
-            else -> NRV_REFERENCE[key]
-        }
+        val goalGrams: Float? = referenceFor(key)
+        val isLimit = key in MICRO_LIMITS
         val goalDisplay = goalGrams?.let { it * factor }
         // Ohne Messwerte kein Prozentwert: sonst würde "keine Daten" als 0 % gewertet
         // (rote Kachel + Abzug im Tages-Score).
@@ -114,6 +128,10 @@ fun buildPriorityStatuses(
         }
         val level = when {
             pct == null -> PriorityNutrientLevel.UNKNOWN
+            // Höchstmengen: wenig ist gut, Überschreitung ist das Problem
+            isLimit && pct <= 100 -> PriorityNutrientLevel.OK
+            isLimit && pct <= 130 -> PriorityNutrientLevel.LOW
+            isLimit -> PriorityNutrientLevel.CRITICAL
             pct >= 80 -> PriorityNutrientLevel.OK
             pct >= 40 -> PriorityNutrientLevel.LOW
             else -> PriorityNutrientLevel.CRITICAL
@@ -126,6 +144,7 @@ fun buildPriorityStatuses(
             goalDisplay = goalDisplay,
             pctOfGoal = pct,
             level = level,
+            isLimit = isLimit,
             hasData = hasData
         )
     }
