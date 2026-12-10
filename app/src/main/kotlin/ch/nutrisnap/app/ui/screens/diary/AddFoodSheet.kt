@@ -516,7 +516,7 @@ private fun SearchTab(
     var query        by remember { mutableStateOf("") }
     var selectedFood by remember { mutableStateOf<FoodItem?>(null) }
     var amountText   by remember { mutableStateOf("100") }
-    var selectedMeal by remember { mutableStateOf(initialMeal ?: MealType.LUNCH) }
+    var selectedMeal by remember { mutableStateOf(initialMeal ?: defaultMealForNow()) }
     var portionWarning by remember { mutableStateOf<String?>(null) }
     var inventorySnack by remember { mutableStateOf<String?>(null) }
 
@@ -936,7 +936,7 @@ private fun AiEstimateTab(
     var sourceLabel by remember { mutableStateOf("") }
     var errorMsg by remember { mutableStateOf<String?>(null) }
     var amountText by remember { mutableStateOf("100") }
-    var selectedMeal by remember { mutableStateOf(initialMeal ?: MealType.LUNCH) }
+    var selectedMeal by remember { mutableStateOf(initialMeal ?: defaultMealForNow()) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val prefs = ch.nutrisnap.app.ui.theme.LocalUiPrefs.current
@@ -1230,7 +1230,7 @@ private fun ManualEntryTab(
     var proteinText  by remember { mutableStateOf("") }
     var carbsText    by remember { mutableStateOf("") }
     var fatText      by remember { mutableStateOf("") }
-    var selectedMeal by remember { mutableStateOf(initialMeal ?: MealType.LUNCH) }
+    var selectedMeal by remember { mutableStateOf(initialMeal ?: defaultMealForNow()) }
     var manualWarning by remember { mutableStateOf<String?>(null) }
 
     val kcal    = kcalText.toFloatOrNull() ?: 0f

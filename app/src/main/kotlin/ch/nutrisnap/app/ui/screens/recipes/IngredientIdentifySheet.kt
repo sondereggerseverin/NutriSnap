@@ -20,6 +20,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
@@ -55,17 +57,21 @@ fun IngredientIdentifySheet(
     val scope = rememberCoroutineScope()
     var mode by remember { mutableStateOf<IdentifyMode>(IdentifyMode.Choose) }
 
-    // Label-Foto ausserhalb des BottomSheets (Vollbild wie im Tagebuch)
+    // Label-Foto im eigenen Vollbild-Dialog: RecipeDetailSheet ruft dieses Sheet aus
+    // einem ModalBottomSheet heraus auf – dort wurde die Kamera (fillMaxSize) in den
+    // Sheet-Inhalt gequetscht und der Etikett-Scan brach sofort wieder ab.
     if (mode is IdentifyMode.LabelCapture) {
         val bc = (mode as IdentifyMode.LabelCapture).barcode
-        PhotoCaptureScreen(
-            title = "Nährwerttabelle fotografieren",
-            instructions = "Barcode $bc – Tabelle (pro 100 g) scharf fotografieren. Danach wird das Produkt gespeichert und ist per Barcode wiederfindbar.",
-            onPhotoCaptured = { bitmap ->
-                mode = IdentifyMode.LabelSaving(bc, bitmap)
-            },
-            onNavigateBack = { mode = IdentifyMode.UnknownBarcode(bc) }
-        )
+        FullScreenOverlay(onDismiss = { mode = IdentifyMode.UnknownBarcode(bc) }) {
+            PhotoCaptureScreen(
+                title = "Nährwerttabelle fotografieren",
+                instructions = "Barcode $bc – Tabelle (pro 100 g) scharf fotografieren. Danach wird das Produkt gespeichert und ist per Barcode wiederfindbar.",
+                onPhotoCaptured = { bitmap ->
+                    mode = IdentifyMode.LabelSaving(bc, bitmap)
+                },
+                onNavigateBack = { mode = IdentifyMode.UnknownBarcode(bc) }
+            )
+        }
         return
     }
     if (mode is IdentifyMode.LabelSaving) {
@@ -77,11 +83,16 @@ fun IngredientIdentifySheet(
             if (food != null) onFoodSelected(food)
             else mode = IdentifyMode.UnknownBarcode(m.barcode, error = "Etikett konnte nicht gelesen werden – bitte nochmals versuchen")
         }
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                CircularProgressIndicator()
-                Spacer(Modifier.height(12.dp))
-                Text("Nährwerte werden gelesen…", fontSize = NutriFont.BodyLarge)
+        FullScreenOverlay(onDismiss = { }) {
+            Box(
+                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    CircularProgressIndicator()
+                    Spacer(Modifier.height(12.dp))
+                    Text("Nährwerte werden gelesen…", fontSize = NutriFont.BodyLarge)
+                }
             }
         }
         return
@@ -826,5 +837,19 @@ private fun AiEstimateScreen(
                 }
             }
         }
+    }
+}
+
+/** Vollbild-Overlay, damit Kamera-Screens auch aus einem BottomSheet heraus funktionieren. */
+@Composable
+private fun FullScreenOverlay(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnClickOutside = false
+        )
+    ) {
+        Box(Modifier.fillMaxSize()) { content() }
     }
 }

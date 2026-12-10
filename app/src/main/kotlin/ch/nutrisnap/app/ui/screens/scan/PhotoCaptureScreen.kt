@@ -142,10 +142,19 @@ fun PhotoCaptureScreen(
         }
     }
 
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted -> hasPermission = granted }
+
+    // Berechtigung nicht nur pruefen, sondern auch anfragen: wer die Kamera noch nie
+    // erlaubt hat, landete sonst direkt auf dem "Zugriff wird benoetigt"-Hinweis
+    // ohne jede Moeglichkeit, sie zu erteilen.
     LaunchedEffect(Unit) {
-        hasPermission = ContextCompat.checkSelfPermission(
+        val granted = ContextCompat.checkSelfPermission(
             context, Manifest.permission.CAMERA
         ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        hasPermission = granted
+        if (!granted) cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
     }
 
     if (!hasPermission) {

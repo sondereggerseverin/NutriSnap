@@ -35,6 +35,8 @@ import androidx.compose.ui.window.DialogProperties
 import ch.nutrisnap.app.data.model.Recipe
 import ch.nutrisnap.app.data.model.RecipeCategory
 import ch.nutrisnap.app.ui.components.ComposeCropScreen
+import ch.nutrisnap.app.ui.components.VoiceInputButton
+import ch.nutrisnap.app.domain.RecipeNutritionAnalyzer
 import coil.compose.AsyncImage
 import ch.nutrisnap.app.ui.theme.NutriRadius
 
@@ -497,9 +499,32 @@ fun ManualRecipeCreateSheet(
                     }
                 }
 
-                Text("Zutaten", fontWeight = FontWeight.SemiBold, fontSize = NutriFont.BodyLarge)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Zutaten",
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = NutriFont.BodyLarge,
+                        modifier = Modifier.weight(1f)
+                    )
+                    VoiceInputButton(
+                        prompt = "Zutaten nennen – z.B. 200 Gramm Haferflocken, 300 ml Milch, 1 Banane",
+                        onResult = { spoken ->
+                            val parsed = parseSpokenIngredients(spoken)
+                            if (parsed.isNotEmpty()) {
+                                // Leere Startzeile nicht stehen lassen
+                                val existing = lines.filter { it.name.isNotBlank() || it.amountG.isNotBlank() }
+                                var id = nextId
+                                val added = parsed.map { (amount, name) ->
+                                    ManualIngredientLine(id = id++, amountG = amount, name = name)
+                                }
+                                nextId = id
+                                lines = existing + added
+                            }
+                        }
+                    )
+                }
                 Text(
-                    "Menge in g und Name – pro Zeile eine Zutat",
+                    "Menge in g und Name – pro Zeile eine Zutat. Mit dem Mikrofon kannst du sie auch diktieren.",
                     fontSize = NutriFont.Caption,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -597,4 +622,46 @@ fun ManualRecipeCreateSheet(
             }
         }
     }
+}
+
+/**
+ * Zerlegt eine diktierte Zutatenliste ("200 Gramm Haferflocken, 300 Milliliter Milch
+ * und eine Banane") in einzelne (Menge in g, Name)-Paare. Gesprochene Einheiten und
+ * Zahlwoerter werden auf die Kurzformen gebracht, damit
+ * [RecipeNutritionAnalyzer.parseIngredientLine] die Menge erkennt.
+ */
+internal fun parseSpokenIngredients(spoken: String): List<Pair<String, String>> {
+    val spokenUnits = listOf(
+        "kilogramm" to "kg", "kilo" to "kg", "gramm" to "g",
+        "milliliter" to "ml", "deziliter" to "dl", "liter" to "l",
+        "esslöffel" to "EL", "essloeffel" to "EL", "teelöffel" to "TL", "teeloeffel" to "TL"
+    )
+    val spokenNumbers = listOf(
+        "eineinhalb" to "1.5", "einundhalb" to "1.5", "anderthalb" to "1.5",
+        "einen" to "1", "eine" to "1", "ein" to "1", "zwei" to "2", "drei" to "3",
+        "vier" to "4", "fünf" to "5", "fuenf" to "5", "sechs" to "6", "sieben" to "7",
+        "acht" to "8", "neun" to "9", "zehn" to "10", "ein halber" to "0.5", "halbe" to "0.5"
+    )
+    fun normalize(raw: String): String {
+        var t = raw.trim()
+        spokenUnits.forEach { (long, short) ->
+            t = t.replace(Regex("""\b$long\b""", RegexOption.IGNORE_CASE), short)
+        }
+        spokenNumbers.forEach { (word, digit) ->
+            t = t.replace(Regex("""^$word\b""", RegexOption.IGNORE_CASE), digit)
+        }
+        return t.trim()
+    }
+
+    return spoken
+        .split(Regex("""[\n;,]|\bund\b|\bsowie\b""", RegexOption.IGNORE_CASE))
+        .map { normalize(it) }
+        .filter { it.length >= 2 }
+        .map { chunk ->
+            val parsed = RecipeNutritionAnalyzer.parseIngredientLine(chunk)
+            val name = parsed?.name?.trim().orEmpty().ifBlank { chunk }
+            val amount = parsed?.amountG?.takeIf { it > 0f }?.toInt()?.toString().orEmpty()
+            amount to name
+        }
+        .filter { it.second.isNotBlank() }
 }
