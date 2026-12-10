@@ -14,6 +14,7 @@ import ch.nutrisnap.app.ui.screens.settings.notifDataStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -30,6 +31,7 @@ class MealTemplateViewModel(app: Application) : AndroidViewModel(app) {
     /** Template-IDs, die im Wochen-Autopilot (Mo–Fr) vorgeschlagen werden. */
     val autopilotIds: StateFlow<Set<Int>> = getApplication<Application>().notifDataStore.data
         .map { prefs -> prefs[KEY_AUTOPILOT_TEMPLATE_IDS].orEmpty().mapNotNull { it.toIntOrNull() }.toSet() }
+        .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
 
     fun toggleAutopilot(templateId: Int) {

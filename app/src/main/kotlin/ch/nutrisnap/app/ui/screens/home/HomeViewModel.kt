@@ -178,6 +178,37 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     // enough to reflect a recent change in routine (e.g. ramping up ride volume).
     private val trendWindowDays = 21
 
+    /**
+     * Nur die Preferences, die dieser Screen auswertet.
+     *
+     * Vorher hing [uiState] am gesamten `notifDataStore`. Jeder Preference-Write –
+     * Theme, Rezept-Grid, Wasser-Tracker, Import-Einstellung – liess damit den
+     * combine-Block komplett neu laufen: Trend-TDEE-Regression plus rund 200
+     * `LocalDate.parse` über Gewichts-, Tages- und Aktivitätsdaten.
+     */
+    private data class HomePrefs(
+        val mealOrderRaw: String?,
+        val manualActivityEnabled: Boolean,
+        val aggressiveSportDay: Boolean,
+        val waterGoalMl: Int?
+    )
+
+    private val homePrefs: Flow<HomePrefs> = app.notifDataStore.data
+        .map { p ->
+            HomePrefs(
+                mealOrderRaw = p[KEY_MEAL_ORDER],
+                manualActivityEnabled = p[KEY_MANUAL_ACTIVITY_ENABLED] ?: false,
+                aggressiveSportDay = p[KEY_AGGRESSIVE_SPORT_DAY] ?: false,
+                waterGoalMl = p[KEY_WATER_GOAL_ML]
+            )
+        }
+        .distinctUntilChanged()
+
+    /** Dito für die Priority-Mikros: deren Aggregation liest die Mikro-JSON jedes Eintrags. */
+    private val priorityNutrientKeys: Flow<List<String>> = app.notifDataStore.data
+        .map { parsePriorityNutrientKeys(it[KEY_PRIORITY_NUTRIENTS]) }
+        .distinctUntilChanged()
+
     @OptIn(ExperimentalCoroutinesApi::class)
     val uiState: StateFlow<HomeUiState> = _selectedDate.flatMapLatest { selected ->
         combine(
@@ -188,7 +219,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             weightRepo.getRecent(trendWindowDays),
             diaryRepo.getWeeklySummary(selected.minusDays(trendWindowDays.toLong())),
             hcDao.getLast30Days(),
-            app.notifDataStore.data,
+            homePrefs,
             manualActivityDao.getSince(selected.minusDays(29).toString()),
             waterDao.getForDate(selected.toString())
         ) { args ->
@@ -200,12 +231,12 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         val trendWeights   = args[4] as List<ch.nutrisnap.app.data.model.WeightEntry>
         val dailySummaries = args[5] as List<ch.nutrisnap.app.data.db.DailySummary>
         val activityDays   = args[6] as List<ch.nutrisnap.app.data.model.HealthConnectCache>
-        val prefs          = args[7] as androidx.datastore.preferences.core.Preferences
+        val prefs          = args[7] as HomePrefs
         @Suppress("UNCHECKED_CAST")
         val manualActivities = args[8] as List<ManualActivityEntry>
         val waterEntry     = args[9] as WaterEntry?
 
-        val mealOrder = ch.nutrisnap.app.data.model.parseMealOrder(prefs[KEY_MEAL_ORDER])
+        val mealOrder = ch.nutrisnap.app.data.model.parseMealOrder(prefs.mealOrderRaw)
         val orderedMealMeta = mealOrder.map { type -> MEAL_META.first { it.first == type } }
 
         val byMeal = entries.groupBy { it.mealType }
@@ -223,7 +254,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         val intakeByDate = dailySummaries.associate { LocalDate.parse(it.dateStr) to it.calories }
         val trend = AdaptiveTdeeCalculator.computeTrendTdee(weightByDate, intakeByDate)
 
-        val manualEnabled = prefs[KEY_MANUAL_ACTIVITY_ENABLED] ?: false
+        val manualEnabled = prefs.manualActivityEnabled
         // Einträge immer anwenden (auch ohne Toggle) — Toggle steuert nur die permanente Karte.
         // So kann man z. B. für Gestern einmalig fehlende Samsung-kcal nachtragen.
         val manualByDate = manualActivities.associate {
@@ -253,7 +284,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         val deficitKcal = weeklyLoss?.let { it * AdaptiveTdeeCalculator.KCAL_PER_KG / 7.0 }
             ?: AdaptiveTdeeCalculator.DEFAULT_DEFICIT_KCAL
 
-        val aggressiveSport = prefs[KEY_AGGRESSIVE_SPORT_DAY] ?: false
+        val aggressiveSport = prefs.aggressiveSportDay
         val activityFactor = if (aggressiveSport) 1.0 else AdaptiveTdeeCalculator.ACTIVITY_ADJUSTMENT_FACTOR
 
         val adaptiveTarget = AdaptiveTdeeCalculator.computeDailyTarget(
@@ -320,7 +351,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             selectedDate = selected,
             isViewingToday = viewingToday,
             waterMl = waterEntry?.amountMl ?: 0,
-            waterGoalMl = (prefs[KEY_WATER_GOAL_ML] ?: DEFAULT_WATER_GOAL_ML).coerceIn(500, 6000),
+            waterGoalMl = (prefs.waterGoalMl ?: DEFAULT_WATER_GOAL_ML).coerceIn(500, 6000),
             meals         = orderedMealMeta.map { (type, label, icon) ->
                 val mealEntries = byMeal[type] ?: emptyList()
                 val mealKcal = mealEntries.sumOf { it.calories.toDouble() }.toFloat()
@@ -368,9 +399,9 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         _selectedDate.flatMapLatest { selected ->
             combine(
                 diaryRepo.getEntriesForDate(selected),
-                app.notifDataStore.data
-            ) { entries, prefs ->
-                entries to parsePriorityNutrientKeys(prefs[KEY_PRIORITY_NUTRIENTS])
+                priorityNutrientKeys
+            ) { entries, keys ->
+                entries to keys
             }.mapLatest { (entries, keys) ->
                 runCatching { microAggregator.priorityStatuses(entries, keys) }
                     .getOrDefault(emptyList())

@@ -85,6 +85,27 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
      * sonst Profilziel + heutige Aktivität.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
+    /**
+     * Nur die Preferences, die dieser Screen auswertet – analog zu HomeViewModel.
+     * Vorher hing der combine-Block am gesamten `notifDataStore` und lief bei jedem
+     * Preference-Write erneut, inklusive Trend-TDEE und Datums-Parsing.
+     */
+    private data class DiaryPrefs(
+        val manualActivityEnabled: Boolean,
+        val aggressiveSportDay: Boolean,
+        val waterGoalMl: Int?
+    )
+
+    private val diaryPrefs: Flow<DiaryPrefs> = app.notifDataStore.data
+        .map { p ->
+            DiaryPrefs(
+                manualActivityEnabled = p[KEY_MANUAL_ACTIVITY_ENABLED] ?: false,
+                aggressiveSportDay = p[KEY_AGGRESSIVE_SPORT_DAY] ?: false,
+                waterGoalMl = p[KEY_WATER_GOAL_ML]
+            )
+        }
+        .distinctUntilChanged()
+
     val uiState: StateFlow<DiaryUiState> = _date.flatMapLatest { selected ->
         combine(
             repo.getEntriesForDate(selected),
@@ -93,7 +114,7 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
             weightRepo.getRecent(trendWindowDays),
             repo.getWeeklySummary(selected.minusDays(trendWindowDays.toLong())),
             hcDao.getLast30Days(),
-            app.notifDataStore.data,
+            diaryPrefs,
             manualActivityDao.getSince(selected.minusDays(29).toString()),
             waterDao.getForDate(selected.toString())
         ) { args ->
@@ -106,7 +127,7 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
             val dailySummaries = args[4] as List<ch.nutrisnap.app.data.db.DailySummary>
             @Suppress("UNCHECKED_CAST")
             val activityDays = args[5] as List<HealthConnectCache>
-            val prefs = args[6] as androidx.datastore.preferences.core.Preferences
+            val prefs = args[6] as DiaryPrefs
             @Suppress("UNCHECKED_CAST")
             val manualActivities = args[7] as List<ManualActivityEntry>
             val waterEntry = args[8] as WaterEntry?
@@ -119,7 +140,7 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
             val intakeByDate = dailySummaries.associate { LocalDate.parse(it.dateStr) to it.calories }
             val trend = AdaptiveTdeeCalculator.computeTrendTdee(weightByDate, intakeByDate)
 
-            val manualEnabled = prefs[KEY_MANUAL_ACTIVITY_ENABLED] ?: false
+            val manualEnabled = prefs.manualActivityEnabled
             // Immer anwenden — Toggle steuert nur die permanente UI, nicht die Rechnung
             val manualByDate = manualActivities.associate {
                 LocalDate.parse(it.dateStr) to it.activeCaloriesKcal.toDouble()
@@ -145,7 +166,7 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
             val weeklyLoss = profile.weeklyTargetLossKg?.takeIf { it > 0f }
             val deficitKcal = weeklyLoss?.let { it * AdaptiveTdeeCalculator.KCAL_PER_KG / 7.0 }
                 ?: AdaptiveTdeeCalculator.DEFAULT_DEFICIT_KCAL
-            val aggressiveSport = prefs[KEY_AGGRESSIVE_SPORT_DAY] ?: false
+            val aggressiveSport = prefs.aggressiveSportDay
             val activityFactor = if (aggressiveSport) 1.0 else AdaptiveTdeeCalculator.ACTIVITY_ADJUSTMENT_FACTOR
 
             val adaptiveTarget = AdaptiveTdeeCalculator.computeDailyTarget(
@@ -178,7 +199,7 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
                 carbsGoal     = profile.carbsGoalG,
                 fatGoal       = profile.fatGoalG,
                 waterMl       = waterEntry?.amountMl ?: 0,
-                waterGoalMl   = (prefs[KEY_WATER_GOAL_ML] ?: DEFAULT_WATER_GOAL_ML).coerceIn(500, 6000)
+                waterGoalMl   = (prefs.waterGoalMl ?: DEFAULT_WATER_GOAL_ML).coerceIn(500, 6000)
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DiaryUiState())
@@ -764,11 +785,14 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
     val autopilotTemplates: StateFlow<List<MealTemplate>> = combine(
         templateRepo.getAll(),
         getApplication<Application>().notifDataStore.data
-    ) { templates, prefs ->
-        val ids = prefs[ch.nutrisnap.app.ui.screens.mealtemplate.KEY_AUTOPILOT_TEMPLATE_IDS]
-            .orEmpty()
-            .mapNotNull { it.toIntOrNull() }
-            .toSet()
+            .map { prefs ->
+                prefs[ch.nutrisnap.app.ui.screens.mealtemplate.KEY_AUTOPILOT_TEMPLATE_IDS]
+                    .orEmpty()
+                    .mapNotNull { it.toIntOrNull() }
+                    .toSet()
+            }
+            .distinctUntilChanged()
+    ) { templates, ids ->
         templates.filter { it.id in ids }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 

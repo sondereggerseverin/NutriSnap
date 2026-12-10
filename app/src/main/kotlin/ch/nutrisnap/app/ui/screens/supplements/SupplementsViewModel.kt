@@ -17,6 +17,7 @@ import ch.nutrisnap.app.domain.SupplementRecommendationEngine
 import ch.nutrisnap.app.ui.screens.settings.notifDataStore
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -43,6 +44,7 @@ class SupplementsViewModel(app: Application) : AndroidViewModel(app) {
             val key = stringSetPreferencesKey("supplement_taken_${LocalDate.now()}")
             prefs[key].orEmpty().mapNotNull { it.toIntOrNull() }.toSet()
         }
+        .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
 
     fun toggleTakenToday(supplementId: Int) {
