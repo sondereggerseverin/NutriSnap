@@ -98,7 +98,6 @@ fun HomeScreen(
             item {
                 MealOverviewGrid(
                     state.meals,
-                    isViewingToday = state.isViewingToday,
                     onClick = { meal -> onNavigateToDiary(meal.type, meal.count == 0) },
                     onQuickAdd = { meal -> onNavigateToDiary(meal.type, true) }
                 )

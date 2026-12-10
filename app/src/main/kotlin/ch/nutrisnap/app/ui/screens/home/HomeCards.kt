@@ -480,10 +480,11 @@ internal fun StreakBadge(streak: Int) {
     }
 }
 
+private val MEAL_ROW_TEXT_INSET = 69.dp
+
 @Composable
 internal fun MealOverviewGrid(
     meals: List<MealOverview>,
-    isViewingToday: Boolean = true,
     onClick: (MealOverview) -> Unit,
     onQuickAdd: (MealOverview) -> Unit
 ) {
@@ -501,7 +502,9 @@ internal fun MealOverviewGrid(
                 )
                 if (index < meals.lastIndex) {
                     HorizontalDivider(
-                        modifier = Modifier.padding(start = 70.dp),
+                        // Bündig mit dem Zeilentext: 3dp Akzentstreifen + 10dp Zeilen-
+                        // padding + 46dp Icon + 10dp Abstand = 69dp.
+                        modifier = Modifier.padding(start = MEAL_ROW_TEXT_INSET),
                         thickness = 1.dp,
                         color = MaterialTheme.colorScheme.outlineVariant
                     )

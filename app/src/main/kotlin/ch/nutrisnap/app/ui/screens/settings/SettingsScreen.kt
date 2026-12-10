@@ -299,41 +299,38 @@ fun SettingsScreen(
                     )
                 }
                 SettingsCard(title = "Rezept-Übersicht", icon = Icons.Default.RestaurantMenu) {
-                    run {
-                        val density4 = (prefs?.get(KEY_RECIPE_GRID_DENSITY) ?: 6) == 4
-                        val cols3 = (prefs?.get(KEY_RECIPE_GRID_COLUMNS) ?: 2) >= 3
-                        Spacer(Modifier.height(NutriSpacing.sm))
-                        Text(
-                            "Standard: 2 Spalten, Foto im 4:3-Format mit Titel und kcal pro Portion darunter. Optional 3 Spalten oder größere Kacheln.",
-                            fontSize = NutriFont.Small,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(Modifier.height(NutriSpacing.sm))
-                        SettingsSwitchRow(
-                            title = "3 Spalten",
-                            subtitle = if (cols3) "Schmalere Kacheln, mehr pro Zeile" else "2 Spalten (Standard)",
-                            checked = cols3,
-                            onCheckedChange = { checked ->
-                                scope.launch {
-                                    context.notifDataStore.edit {
-                                        it[KEY_RECIPE_GRID_COLUMNS] = if (checked) 3 else 2
-                                    }
+                    val density4 = (prefs?.get(KEY_RECIPE_GRID_DENSITY) ?: 6) == 4
+                    val cols3 = (prefs?.get(KEY_RECIPE_GRID_COLUMNS) ?: 2) >= 3
+                    Text(
+                        "Standard: 2 Spalten, Foto im 4:3-Format mit Titel und kcal pro Portion darunter. Optional 3 Spalten oder größere Kacheln.",
+                        fontSize = NutriFont.Small,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(NutriSpacing.sm))
+                    SettingsSwitchRow(
+                        title = "3 Spalten",
+                        subtitle = if (cols3) "Schmalere Kacheln, mehr pro Zeile" else "2 Spalten (Standard)",
+                        checked = cols3,
+                        onCheckedChange = { checked ->
+                            scope.launch {
+                                context.notifDataStore.edit {
+                                    it[KEY_RECIPE_GRID_COLUMNS] = if (checked) 3 else 2
                                 }
                             }
-                        )
-                        SettingsSwitchRow(
-                            title = "Größere Kacheln",
-                            subtitle = if (density4) "Größere Schrift, mehr Abstand" else "Kompakt (Standard)",
-                            checked = density4,
-                            onCheckedChange = { checked ->
-                                scope.launch {
-                                    context.notifDataStore.edit {
-                                        it[KEY_RECIPE_GRID_DENSITY] = if (checked) 4 else 6
-                                    }
+                        }
+                    )
+                    SettingsSwitchRow(
+                        title = "Größere Kacheln",
+                        subtitle = if (density4) "Größere Schrift, mehr Abstand" else "Kompakt (Standard)",
+                        checked = density4,
+                        onCheckedChange = { checked ->
+                            scope.launch {
+                                context.notifDataStore.edit {
+                                    it[KEY_RECIPE_GRID_DENSITY] = if (checked) 4 else 6
                                 }
                             }
-                        )
-                    }
+                        }
+                    )
                     Spacer(Modifier.height(NutriSpacing.sm))
                     val inventoryTabEnabled = prefs?.get(KEY_INVENTORY_TAB_ENABLED) ?: true
                     SettingsSwitchRow(
