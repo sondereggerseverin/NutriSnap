@@ -12,6 +12,7 @@ import ch.nutrisnap.app.data.repository.OffCatalogImporter
 import ch.nutrisnap.app.data.api.GroqApiKey
 import ch.nutrisnap.app.ui.screens.settings.notifDataStore
 import ch.nutrisnap.app.ui.theme.UiPrefsBootstrap
+import ch.nutrisnap.app.service.SyncQueueWorker
 import ch.nutrisnap.app.utils.CrashLogger
 import ch.nutrisnap.app.widget.WidgetUpdater
 import dagger.hilt.android.HiltAndroidApp
@@ -47,6 +48,9 @@ class NutriSnapApplication : Application() {
 
         // Homescreen-Widget: Kontext + Mitternachts-Refresh
         WidgetUpdater.init(this)
+
+        // Sync-Outbox: offene Pushes aus der letzten Sitzung einplanen, sobald Netz da ist
+        SyncQueueWorker.init(this)
 
         // Lokaler OFF-Katalog (CH/DE/AT) einmalig im Hintergrund importieren.
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {

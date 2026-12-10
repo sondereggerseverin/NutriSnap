@@ -17,7 +17,9 @@ data class SyncStatus(
     val lastSuccessAt: Instant? = null,
     val lastError: String? = null,
     val activeOps: Int = 0,
-    val syncingSince: Instant? = null
+    val syncingSince: Instant? = null,
+    /** Dauerhaft vorgemerkte, noch nicht gepushte Änderungen (Outbox). */
+    val pending: Int = 0
 )
 
 object SyncStatusHolder {
@@ -58,6 +60,15 @@ object SyncStatusHolder {
                 syncingSince = if (remaining == 0) null else it.syncingSince
             )
         }
+    }
+
+    /**
+     * Anzahl der Einträge in der Sync-Outbox. Anders als [lastError] verschwindet das
+     * nicht nach ein paar Sekunden: solange hier etwas steht, liegen Änderungen nur
+     * lokal vor, und der Chip sagt das auch.
+     */
+    fun setPending(count: Int) {
+        _status.update { if (it.pending == count) it else it.copy(pending = count) }
     }
 
     /** SYNCING/ERROR zurücksetzen. maxSeconds=0 erzwingt sofortiges Clear. */

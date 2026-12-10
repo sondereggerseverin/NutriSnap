@@ -37,11 +37,17 @@ object SyncManager {
                 firstError = ch.nutrisnap.app.data.repository.humanizeSyncError(t.message)
             }
         }
+        // Zuerst die Outbox: dort stehen die Änderungen, die bereits einmal nicht
+        // durchkamen – sie sollen nicht hinter einem Voll-Push verhungern.
+        runCatching { SyncOutbox.drain(db) }
+            .onSuccess { SyncStatusHolder.setPending(it) }
+            .onFailure { noteFailure("sync_queue", it) }
         runCatching { pushDiary(db) }.onFailure { noteFailure("diary_entries", it) }
         runCatching { pushRecipes(db) }.onFailure { noteFailure("recipes", it) }
         runCatching { pushCustomFoods(db) }.onFailure { noteFailure("custom_foods", it) }
         runCatching { pushWeight(db) }.onFailure { noteFailure("weight_entries", it) }
         runCatching { pushUserProfile(db) }.onFailure { noteFailure("user_profiles", it) }
+        runCatching { SyncStatusHolder.setPending(db.syncQueueDao().pendingCountOnce()) }
         if (firstError != null) SyncStatusHolder.opFailed(firstError)
         else SyncStatusHolder.opSucceeded()
     }

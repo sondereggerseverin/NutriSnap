@@ -10,8 +10,11 @@ import ch.nutrisnap.app.data.api.OpenFoodFactsApi
 import ch.nutrisnap.app.data.api.UsdaFoodApi
 import ch.nutrisnap.app.data.db.NutriDatabase
 import ch.nutrisnap.app.data.model.*
+import ch.nutrisnap.app.data.db.entity.SyncEntity
+import ch.nutrisnap.app.data.db.entity.SyncOperation
 import ch.nutrisnap.app.data.supabase.SupabaseSync
 import ch.nutrisnap.app.data.supabase.SyncStatusHolder
+import ch.nutrisnap.app.service.SyncQueueWorker
 import ch.nutrisnap.app.data.db.FoodSearchIndex
 import ch.nutrisnap.app.domain.FoodRanker
 import ch.nutrisnap.app.domain.FoodSearchText
@@ -73,8 +76,19 @@ internal fun humanizeSyncError(raw: String?): String {
  * Einzel-Push mit bis zu 4 Versuchen (Session/Netz kurz flackern oft).
  * Banner nur bei finalem Fehler — kein Dauer-„Synchronisiert…“ pro Tipp.
  * Duplicate-Key / Unique-Konflikt = Daten schon in Cloud → still OK.
+ *
+ * Scheitert der Push endgültig, landet die Operation in der Outbox
+ * ([ch.nutrisnap.app.data.supabase.SyncOutbox]) und wird vom
+ * [SyncQueueWorker] wiederholt, sobald wieder Netz da ist – auch nach einem
+ * App-Neustart. Vorher war die Änderung nach diesen ~2,4 s verloren und wurde
+ * erst beim nächsten Voll-Sync zufällig mitgenommen.
  */
-private fun pushSafely(block: suspend () -> Unit) {
+internal fun pushSafely(
+    entity: SyncEntity,
+    operation: SyncOperation,
+    localId: String,
+    block: suspend () -> Unit
+) {
     syncScope.launch {
         var lastError: Throwable? = null
         repeat(4) { attempt ->
@@ -82,6 +96,7 @@ private fun pushSafely(block: suspend () -> Unit) {
             if (result.isSuccess) {
                 if (attempt > 0) {
                     Log.i("NutriSync", "Push OK nach ${attempt + 1}. Versuch")
+                    SyncQueueWorker.markSynced(entity, operation, localId)
                 }
                 return@launch
             }
@@ -91,6 +106,7 @@ private fun pushSafely(block: suspend () -> Unit) {
                     "NutriSync",
                     "Push: Duplikat/Konflikt – bereits in Cloud, ignoriere (${lastError?.message?.take(80)})"
                 )
+                SyncQueueWorker.markSynced(entity, operation, localId)
                 return@launch
             }
             Log.w(
@@ -104,9 +120,9 @@ private fun pushSafely(block: suspend () -> Unit) {
             return@launch
         }
         Log.e("NutriSync", "Push endgültig fehlgeschlagen: ${lastError?.message}", lastError)
-        SyncStatusHolder.opFailed(
-            humanizeSyncError(lastError?.message)
-        )
+        val message = humanizeSyncError(lastError?.message)
+        SyncStatusHolder.opFailed(message)
+        SyncQueueWorker.enqueue(entity, operation, localId, message)
     }
 }
 
@@ -161,7 +177,7 @@ class DiaryRepository(db: NutriDatabase) {
                 snapshotImageUrl = food.imageUrl
             )
         )
-        dao.getById(id)?.let { entry -> pushSafely { SupabaseSync.upsertDiaryEntry(entry) } }
+        dao.getById(id)?.let { entry -> pushSafely(SyncEntity.DIARY, SyncOperation.UPSERT, entry.id.toString()) { SupabaseSync.upsertDiaryEntry(entry) } }
         notifyWidget()
         return id
     }
@@ -176,7 +192,7 @@ class DiaryRepository(db: NutriDatabase) {
             dateStr = targetDate.toString()
         )
         val id = dao.insert(copy)
-        dao.getById(id)?.let { e -> pushSafely { SupabaseSync.upsertDiaryEntry(e) } }
+        dao.getById(id)?.let { e -> pushSafely(SyncEntity.DIARY, SyncOperation.UPSERT, e.id.toString()) { SupabaseSync.upsertDiaryEntry(e) } }
         return id
     }
 
@@ -252,7 +268,7 @@ class DiaryRepository(db: NutriDatabase) {
                 snapshotImageUrl = recipe.imageUrl?.takeIf { it.isNotBlank() }
             )
         )
-        dao.getById(id)?.let { entry -> pushSafely { SupabaseSync.upsertDiaryEntry(entry) } }
+        dao.getById(id)?.let { entry -> pushSafely(SyncEntity.DIARY, SyncOperation.UPSERT, entry.id.toString()) { SupabaseSync.upsertDiaryEntry(entry) } }
         notifyWidget()
         return id
     }
@@ -294,7 +310,7 @@ class DiaryRepository(db: NutriDatabase) {
                     snapshotImageUrl = recipe.imageUrl?.takeIf { it.isNotBlank() }
                 )
             )
-            dao.getById(id)?.let { entry -> pushSafely { SupabaseSync.upsertDiaryEntry(entry) } }
+            dao.getById(id)?.let { entry -> pushSafely(SyncEntity.DIARY, SyncOperation.UPSERT, entry.id.toString()) { SupabaseSync.upsertDiaryEntry(entry) } }
             ids.add(id)
         }
         notifyWidget()
@@ -345,7 +361,7 @@ class DiaryRepository(db: NutriDatabase) {
                 snapshotImageUrl    = snapshotImageUrl
             )
         )
-        dao.getById(id)?.let { entry -> pushSafely { SupabaseSync.upsertDiaryEntry(entry) } }
+        dao.getById(id)?.let { entry -> pushSafely(SyncEntity.DIARY, SyncOperation.UPSERT, entry.id.toString()) { SupabaseSync.upsertDiaryEntry(entry) } }
         notifyWidget()
         return id
     }
@@ -359,14 +375,14 @@ class DiaryRepository(db: NutriDatabase) {
      */
     suspend fun insertAndSync(entry: DiaryEntry): Long {
         val id = dao.insert(entry)
-        dao.getById(id)?.let { saved -> pushSafely { SupabaseSync.upsertDiaryEntry(saved) } }
+        dao.getById(id)?.let { saved -> pushSafely(SyncEntity.DIARY, SyncOperation.UPSERT, saved.id.toString()) { SupabaseSync.upsertDiaryEntry(saved) } }
         notifyWidget()
         return id
     }
 
     suspend fun updateEntry(entry: DiaryEntry) {
         dao.update(entry)
-        pushSafely { SupabaseSync.upsertDiaryEntry(entry) }
+        pushSafely(SyncEntity.DIARY, SyncOperation.UPSERT, entry.id.toString()) { SupabaseSync.upsertDiaryEntry(entry) }
         notifyWidget()
     }
 
@@ -376,7 +392,7 @@ class DiaryRepository(db: NutriDatabase) {
 
     suspend fun deleteEntry(entry: DiaryEntry) {
         dao.delete(entry)
-        pushSafely { SupabaseSync.deleteDiaryEntry(entry.id) }
+        pushSafely(SyncEntity.DIARY, SyncOperation.DELETE, entry.id.toString()) { SupabaseSync.deleteDiaryEntry(entry.id) }
         notifyWidget()
     }
 
@@ -394,7 +410,7 @@ class DiaryRepository(db: NutriDatabase) {
             val key = contentFingerprint(entry)
             if (key in seen) {
                 dao.delete(entry)
-                pushSafely { SupabaseSync.deleteDiaryEntry(entry.id) }
+                pushSafely(SyncEntity.DIARY, SyncOperation.DELETE, entry.id.toString()) { SupabaseSync.deleteDiaryEntry(entry.id) }
                 removed++
             } else {
                 seen.add(key)
@@ -430,7 +446,7 @@ class DiaryRepository(db: NutriDatabase) {
             val factor = 1f / serv
             val updated = entry.scaledBy(factor).copy(amountGrams = 1f)
             dao.update(updated)
-            pushSafely { SupabaseSync.upsertDiaryEntry(updated) }
+            pushSafely(SyncEntity.DIARY, SyncOperation.UPSERT, updated.id.toString()) { SupabaseSync.upsertDiaryEntry(updated) }
             fixed++
         }
         return fixed
@@ -456,7 +472,7 @@ class DiaryRepository(db: NutriDatabase) {
     /** Für Undo nach Löschen: legt den Eintrag mit neuer ID erneut an. */
     suspend fun restoreEntry(entry: DiaryEntry): Long {
         val id = dao.insert(entry.copy(id = 0))
-        pushSafely { SupabaseSync.upsertDiaryEntry(entry.copy(id = id)) }
+        pushSafely(SyncEntity.DIARY, SyncOperation.UPSERT, id.toString()) { SupabaseSync.upsertDiaryEntry(entry.copy(id = id)) }
         return id
     }
 
@@ -552,7 +568,7 @@ class RecipeRepository(db: NutriDatabase, private val context: Context) {
             return existing.id
         }
         val id = dao.insert(clean)
-        dao.getById(id)?.let { saved -> pushSafely { SupabaseSync.upsertRecipe(saved) } }
+        dao.getById(id)?.let { saved -> pushSafely(SyncEntity.RECIPE, SyncOperation.UPSERT, saved.id.toString()) { SupabaseSync.upsertRecipe(saved) } }
         return id
     }
 
@@ -561,7 +577,7 @@ class RecipeRepository(db: NutriDatabase, private val context: Context) {
             .let { if (it.mealCategory.isBlank()) it.withGuessedCategoryIfEmpty() else it }
             .withNormalizedPerServingMacros()
         dao.update(clean)
-        pushSafely { SupabaseSync.upsertRecipe(clean) }
+        pushSafely(SyncEntity.RECIPE, SyncOperation.UPSERT, clean.id.toString()) { SupabaseSync.upsertRecipe(clean) }
     }
 
     /** Einmalige Korrektur: Batch-Makros → pro Portion (z.B. nach falschem Import). */
@@ -750,7 +766,7 @@ class RecipeRepository(db: NutriDatabase, private val context: Context) {
                 ingredients = if (badIng) "Tippe ✏️ um Zutaten hinzuzufügen." else r.ingredients
             )
             dao.update(cleaned)
-            pushSafely { SupabaseSync.upsertRecipe(cleaned) }
+            pushSafely(SyncEntity.RECIPE, SyncOperation.UPSERT, cleaned.id.toString()) { SupabaseSync.upsertRecipe(cleaned) }
             fixed++
         }
         return fixed
@@ -761,7 +777,7 @@ class RecipeRepository(db: NutriDatabase, private val context: Context) {
         runCatching { componentDao.deleteForRecipe(r.id) }
         runCatching { matchDao.deleteMatchesForRecipe(r.id) }
         dao.delete(r)
-        pushSafely { SupabaseSync.deleteRecipe(r.id) }
+        pushSafely(SyncEntity.RECIPE, SyncOperation.DELETE, r.id.toString()) { SupabaseSync.deleteRecipe(r.id) }
     }
 
     /**
@@ -782,7 +798,7 @@ class RecipeRepository(db: NutriDatabase, private val context: Context) {
         // Fingerprint-Dedup umgehen: Kopie bewusst als neues Rezept
         val newId = dao.insert(copy.withoutNullArtifacts().withGuessedCategoryIfEmpty())
         val saved = copy.copy(id = newId)
-        pushSafely { SupabaseSync.upsertRecipe(saved) }
+        pushSafely(SyncEntity.RECIPE, SyncOperation.UPSERT, saved.id.toString()) { SupabaseSync.upsertRecipe(saved) }
 
         val matches = matchDao.getMatchesForRecipeOnce(recipe.id)
         if (matches.isNotEmpty()) {
@@ -891,7 +907,7 @@ class RecipeRepository(db: NutriDatabase, private val context: Context) {
         }
         for (r in toDelete) {
             dao.delete(r)
-            pushSafely { SupabaseSync.deleteRecipe(r.id) }
+            pushSafely(SyncEntity.RECIPE, SyncOperation.DELETE, r.id.toString()) { SupabaseSync.deleteRecipe(r.id) }
         }
         return toDelete.size
     }
@@ -1174,7 +1190,7 @@ class FoodItemRepository(db: NutriDatabase) {
             dao.insert(food)
         }
         customFoodDao.getById(id)?.let { saved ->
-            pushSafely { SupabaseSync.upsertCustomFood(saved) }
+            pushSafely(SyncEntity.CUSTOM_FOOD, SyncOperation.UPSERT, saved.id.toString()) { SupabaseSync.upsertCustomFood(saved) }
         }
         return id.toLong()
     }

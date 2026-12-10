@@ -81,9 +81,10 @@ interface UserProfileDao {
         Supplement::class,
         RecipeComponent::class,
         FrozenMeal::class,
-        InventoryItem::class
+        InventoryItem::class,
+        ch.nutrisnap.app.data.db.entity.SyncQueueEntry::class
     ],
-    version = 47,
+    version = 48,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -110,6 +111,7 @@ abstract class NutriDatabase : RoomDatabase() {
     abstract fun manualActivityDao(): ManualActivityDao
     abstract fun waterDao(): WaterDao
     abstract fun supplementDao(): SupplementDao
+    abstract fun syncQueueDao(): ch.nutrisnap.app.data.db.entity.SyncQueueDao
 
     companion object {
         @Volatile private var INSTANCE: NutriDatabase? = null
@@ -883,6 +885,26 @@ abstract class NutriDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_47_48 = object : Migration(47, 48) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS sync_queue (" +
+                        "id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, " +
+                        "entity TEXT NOT NULL, " +
+                        "operation TEXT NOT NULL, " +
+                        "localId TEXT NOT NULL, " +
+                        "attempts INTEGER NOT NULL, " +
+                        "lastError TEXT, " +
+                        "createdAt INTEGER NOT NULL, " +
+                        "nextAttemptAt INTEGER NOT NULL)"
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS index_sync_queue_entity_localId_operation " +
+                        "ON sync_queue (entity, localId, operation)"
+                )
+            }
+        }
+
         fun getInstance(context: Context): NutriDatabase =
             INSTANCE ?: synchronized(this) {
                 Room.databaseBuilder(
@@ -901,7 +923,7 @@ abstract class NutriDatabase : RoomDatabase() {
                         MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32,
                         MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36,
                         MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41,
-                        MIGRATION_41_42, MIGRATION_42_43, MIGRATION_43_44, MIGRATION_44_45, MIGRATION_45_46, MIGRATION_46_47
+                        MIGRATION_41_42, MIGRATION_42_43, MIGRATION_43_44, MIGRATION_44_45, MIGRATION_45_46, MIGRATION_46_47, MIGRATION_47_48
                     )
                     .addCallback(object : RoomDatabase.Callback() {
                         // Neuinstallation: keine Migration → Index hier anlegen
