@@ -54,9 +54,21 @@ class FoodSearchRepository(
             else runCatching { foodItemDao.searchFoods(q) }.getOrDefault(emptyList())
         }
         val queryTokens = FoodSearchText.tokens(effectiveQuery)
-        val cachedDistinct = cached
+        val exactLocal = cached
             .distinctBy { normalizeKey(it) }
             .filter { hasUsableNutrition(it) || FoodRanker.isStrong(it, queryTokens) }
+
+        // Tippfehler: lokal näherungsweise suchen, bevor OFF, Swiss, USDA, Nutritionix
+        // und die KI-Schätzung der Reihe nach danebengreifen – die kennen "brokoli"
+        // genauso wenig, kosten aber vier Netz-Runden.
+        val fuzzyLocal = if (exactLocal.size < MIN_LOCAL_HITS) {
+            runCatching { FoodSearchIndex.fuzzyCandidates(foodItemDao, query) }
+                .getOrDefault(emptyList())
+                .filter { hasUsableNutrition(it) }
+                .filterNot { f -> exactLocal.any { normalizeKey(it) == normalizeKey(f) } }
+                .distinctBy { normalizeKey(it) }
+        } else emptyList()
+        val cachedDistinct = exactLocal + fuzzyLocal
         // Bei vielen starken lokalen Treffern (Score ≥ EXACTISH) Remote überspringen.
         if (cachedDistinct.size >= 12 &&
             cachedDistinct.count { FoodRanker.isExactish(it, queryTokens) } >= 3
@@ -99,8 +111,10 @@ class FoodSearchRepository(
                 }
             }
 
-            // USDA + Nutritionix nur als Reserve (keine Parallel-Flut mehr)
-            if (usableCount(combined) < 5) {
+            // USDA + Nutritionix nur als Reserve (keine Parallel-Flut mehr).
+            // Genug lokale Näherungstreffer sind eine brauchbare Antwort – die beiden
+            // englischsprachigen Quellen finden bei einem deutschen Tippfehler nichts.
+            if (usableCount(combined) < 5 && fuzzyLocal.size < MIN_FUZZY_INSTEAD_OF_REMOTE) {
                 val usdaDeferred = async { runCatching { usdaApi.search(effectiveQuery) }.getOrDefault(emptyList()) }
                 val nixDeferred = async {
                     runCatching { nutritionixApi.searchBranded(effectiveQuery) }.getOrDefault(emptyList())
@@ -108,8 +122,12 @@ class FoodSearchRepository(
                 combined = combined + usdaDeferred.await() + nixDeferred.await()
             }
 
-            // Echte Treffer (FoodRanker STRONG) haben Vorrang vor der KI-Schätzung.
-            if (combined.none { hasUsableNutrition(it) && FoodRanker.isStrong(it, queryTokens) }) {
+            // Echte Treffer (FoodRanker STRONG) haben Vorrang vor der KI-Schätzung,
+            // Näherungstreffer aus dem Katalog ebenfalls: die KI würde bei "brokoli"
+            // nur einen erfundenen Eintrag mit falschem Namen liefern.
+            if (fuzzyLocal.size < MIN_FUZZY_INSTEAD_OF_REMOTE &&
+                combined.none { hasUsableNutrition(it) && FoodRanker.isStrong(it, queryTokens) }
+            ) {
                 GroqFoodEstimatorApi.estimate(effectiveQuery)?.let { combined = combined + it }
             }
 
@@ -150,6 +168,14 @@ class FoodSearchRepository(
             foodItemDao.insertAll(result.filter { it.source != FoodSource.MANUAL }.take(40))
             result
         }
+    }
+
+    private companion object {
+        /** Darunter lohnt der zusätzliche Tippfehler-Durchlauf auf dem Katalog. */
+        const val MIN_LOCAL_HITS = 5
+
+        /** So viele brauchbare Näherungstreffer ersetzen die Reserve-Quellen und die KI. */
+        const val MIN_FUZZY_INSTEAD_OF_REMOTE = 3
     }
 
     /** Mindestens eine sinnvolle Makro-Angabe (kein komplett leerer OFF-Eintrag). */
