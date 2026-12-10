@@ -55,6 +55,72 @@ fun NutriCard(
     }
 }
 
+
+/**
+ * Nährwert-Fortschrittsbalken im Yazio-Stil
+ */
+@Composable
+fun NutritionFactsProgress(
+    calories: Float, caloriesGoal: Float,
+    carbs: Float,    carbsGoal: Float,
+    protein: Float,  proteinGoal: Float,
+    fat: Float,      fatGoal: Float,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(NutriRadius.md),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
+    ) {
+        Column(Modifier.padding(NutriSpacing.lg), verticalArrangement = Arrangement.spacedBy(NutriSpacing.md)) {
+            NutritionProgressRow("Kalorien", calories, caloriesGoal, "Cal", NutriColors.calories)
+            NutritionProgressRow("Kohlenh.", carbs, carbsGoal, "g", NutriColors.carbs)
+            NutritionProgressRow("Protein", protein, proteinGoal, "g", NutriColors.protein)
+            NutritionProgressRow("Fett", fat, fatGoal, "g", NutriColors.fat)
+        }
+    }
+}
+
+@Composable
+private fun NutritionProgressRow(
+    label: String,
+    value: Float,
+    goal: Float,
+    unit: String,
+    color: Color
+) {
+    val progress = (value / goal.coerceAtLeast(1f)).coerceIn(0f, 1f)
+    val overGoal = value > goal && goal > 0f
+    // Überschreitung ist eine Aussage, nicht nur ein voller Balken – daher immer
+    // als Fehlerfarbe, nicht nur optional.
+    val barColor = if (overGoal) MaterialTheme.colorScheme.error else color
+    Column {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(label, fontSize = NutriFont.Body, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
+            Text(
+                "${value.toInt()} / ${goal.toInt()} $unit",
+                fontSize = NutriFont.Small,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        LinearProgressIndicator(
+            progress   = { progress },
+            modifier   = Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(RoundedCornerShape(NutriRadius.xs)),
+            color      = barColor,
+            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+            strokeCap  = androidx.compose.ui.graphics.StrokeCap.Round
+        )
+    }
+}
+
 @Composable
 private fun MacroChip(label: String, grams: Float, color: Color) {
     Column(
