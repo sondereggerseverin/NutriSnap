@@ -768,6 +768,7 @@ private fun SearchTab(
             Spacer(Modifier.height(NutriSpacing.sm))
         }
         var showServingGuide by remember { mutableStateOf(false) }
+        var showCorrection by remember(food.name, food.barcode) { mutableStateOf(false) }
         val grams = parseGramsInput(amountText) ?: 0f
         fun confirmAdd(andClose: Boolean) {
             if (grams <= 0f) return
@@ -843,6 +844,21 @@ private fun SearchTab(
                     Text("B ${fiberG.toInt()}g", fontSize = NutriFont.Body, color = NutriColors.fiber)
                 }
             }
+            TextButton(onClick = { showCorrection = true }) {
+                Icon(Icons.Default.Edit, null, Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Nährwerte stimmen nicht?", fontSize = NutriFont.Small)
+            }
+        }
+        if (showCorrection) {
+            CorrectNutritionDialog(
+                food = food,
+                onDismiss = { showCorrection = false },
+                onSave = { updated ->
+                    showCorrection = false
+                    vm.saveCorrectedFood(updated) { saved -> selectedFood = saved }
+                }
+            )
         }
         Spacer(Modifier.height(NutriSpacing.lg))
         val btnStyle = rememberNutriButtonStyle()
@@ -1575,4 +1591,128 @@ internal fun MealType.label() = when (this) {
     MealType.LUNCH     -> "Mittagessen"
     MealType.DINNER    -> "Abendessen"
     MealType.SNACK     -> "Snack"
+}
+
+/**
+ * Korrigiert die Nährwerte eines gefundenen Produkts (alle Angaben pro 100 g).
+ * Hintergrund: OpenFoodFacts liefert zum Barcode teils eine ältere Rezeptur oder ein
+ * fremdes Produkt. Die korrigierten Werte werden als eigenes Produkt mit demselben
+ * Barcode gespeichert und gewinnen ab dann gegen die Online-Quelle.
+ */
+@Composable
+private fun CorrectNutritionDialog(
+    food: FoodItem,
+    onDismiss: () -> Unit,
+    onSave: (FoodItem) -> Unit
+) {
+    fun show(v: Float?): String = v?.takeIf { it > 0f }?.let {
+        if (it == it.toInt().toFloat()) it.toInt().toString() else it.toString()
+    } ?: ""
+    // Komma-Eingabe (de-CH) muss genauso akzeptiert werden wie der Punkt.
+    fun num(t: String): Float? = t.trim().replace(',', '.').toFloatOrNull()
+
+    var name   by remember { mutableStateOf(food.name) }
+    var kcal   by remember { mutableStateOf(show(food.calories)) }
+    var prot   by remember { mutableStateOf(show(food.protein)) }
+    var carbs  by remember { mutableStateOf(show(food.carbs)) }
+    var fat    by remember { mutableStateOf(show(food.fat)) }
+    var fiber  by remember { mutableStateOf(show(food.fiber)) }
+    var sugar  by remember { mutableStateOf(show(food.sugar)) }
+    var salt   by remember { mutableStateOf(show(food.salt)) }
+
+    val kcalValue = num(kcal)
+    val valid = kcalValue != null && kcalValue >= 0f && name.isNotBlank()
+    val inconsistent = kcalValue != null && ch.nutrisnap.app.domain.NutritionSanity
+        .isMacroInconsistent(kcalValue, num(prot), num(carbs), num(fat))
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Nährwerte korrigieren") },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(NutriSpacing.sm),
+                modifier = Modifier.verticalScroll(rememberScrollState())
+            ) {
+                Text(
+                    "Alle Angaben pro 100 g – am besten direkt von der Packung.",
+                    fontSize = NutriFont.Small,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Name", fontSize = NutriFont.Small) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(NutriRadius.md),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(NutriSpacing.sm)) {
+                    NutriNumberField(kcal, { kcal = it }, "kcal", Modifier.weight(1f))
+                    NutriNumberField(prot, { prot = it }, "Eiweiss (g)", Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(NutriSpacing.sm)) {
+                    NutriNumberField(carbs, { carbs = it }, "Kohlenhydrate (g)", Modifier.weight(1f))
+                    NutriNumberField(fat, { fat = it }, "Fett (g)", Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(NutriSpacing.sm)) {
+                    NutriNumberField(sugar, { sugar = it }, "Zucker (g)", Modifier.weight(1f))
+                    NutriNumberField(fiber, { fiber = it }, "Ballaststoffe (g)", Modifier.weight(1f))
+                }
+                NutriNumberField(salt, { salt = it }, "Salz (g)", Modifier.fillMaxWidth())
+                if (inconsistent) {
+                    Text(
+                        "Hinweis: kcal passen nicht zu den Makros – bitte nochmals prüfen.",
+                        fontSize = NutriFont.Small,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+                if (!food.barcode.isNullOrBlank()) {
+                    Text(
+                        "Wird als eigenes Produkt zum Barcode ${food.barcode} gespeichert und beim nächsten Scan verwendet.",
+                        fontSize = NutriFont.Small,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = valid,
+                onClick = {
+                    onSave(
+                        food.copy(
+                            name = name.trim(),
+                            calories = kcalValue,
+                            protein = num(prot),
+                            carbs = num(carbs),
+                            fat = num(fat),
+                            fiber = num(fiber),
+                            sugar = num(sugar),
+                            salt = num(salt)
+                        )
+                    )
+                }
+            ) { Text("Speichern") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } }
+    )
+}
+
+/** Zahlenfeld fuer Naehrwerte (Dezimal-Tastatur, Komma erlaubt). */
+@Composable
+private fun NutriNumberField(
+    value: String,
+    onChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        label = { Text(label, fontSize = NutriFont.Small) },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
+        singleLine = true,
+        shape = RoundedCornerShape(NutriRadius.md),
+        modifier = modifier
+    )
 }

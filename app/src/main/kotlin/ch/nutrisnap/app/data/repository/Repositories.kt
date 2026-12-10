@@ -1173,7 +1173,13 @@ class FoodItemRepository(db: NutriDatabase) {
      */
     suspend fun saveCustomFoodWithBarcode(item: CustomFoodItem): Long {
         val bc = ch.nutrisnap.app.utils.BarcodeUtils.normalize(item.barcode)
-        val normalized = item.copy(barcode = bc.ifBlank { null })
+        // Vorhandenes eigenes Produkt mit demselben Barcode wird ueberschrieben statt
+        // dupliziert (sonst haeuft jede Korrektur desselben Produkts eine neue Zeile an).
+        val existingCustom = bc.ifBlank { null }?.let { customFoodDao.getByBarcode(it) }
+        val normalized = item.copy(
+            id = if (item.id != 0) item.id else (existingCustom?.id ?: 0),
+            barcode = bc.ifBlank { null }
+        )
         val id = customFoodDao.insert(normalized).toInt()
         // food_items-Spiegel: erneuter Scan findet das Produkt auch im lokalen Cache
         if (!bc.isNullOrBlank()) {

@@ -280,6 +280,46 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
     fun clearBarcodeResult()             { _barcodeResult.value = null }
 
     /**
+     * Vom Nutzer korrigierte Nährwerte (pro 100 g) eines gefundenen Produkts übernehmen.
+     * Nötig, weil OFF-Datensätze zum selben Barcode veraltet oder schlicht falsch sein können.
+     * Gespeichert wird als eigenes Produkt mit demselben Barcode – [FoodItemRepository.searchBarcode]
+     * fragt custom_foods zuerst ab, der nächste Scan liefert also die korrigierten Werte.
+     */
+    fun saveCorrectedFood(corrected: FoodItem, onDone: (FoodItem) -> Unit = {}) {
+        viewModelScope.launch {
+            val bc = ch.nutrisnap.app.utils.BarcodeUtils.normalize(corrected.barcode).ifBlank { null }
+            val fixed = corrected.copy(
+                barcode = bc,
+                source = FoodSource.MANUAL,
+                completenessScore = 95
+            )
+            // Bestehende food_items-Zeile korrigieren, damit auch die Namenssuche
+            // (ohne Barcode) nicht weiter die falschen Werte liefert.
+            if (fixed.id != 0) runCatching { foodRepo.saveCustomFood(fixed) }
+            runCatching {
+                foodRepo.saveCustomFoodWithBarcode(
+                    CustomFoodItem(
+                        name = fixed.name,
+                        brand = fixed.brand,
+                        barcode = bc,
+                        calories = fixed.calories ?: 0f,
+                        protein = fixed.protein ?: 0f,
+                        carbs = fixed.carbs ?: 0f,
+                        fat = fixed.fat ?: 0f,
+                        fiber = fixed.fiber ?: 0f,
+                        sugar = fixed.sugar ?: 0f,
+                        salt = fixed.salt ?: 0f,
+                        portionSizeG = fixed.servingSize.coerceAtLeast(1f),
+                        source = "manual_correction",
+                        verified = true
+                    )
+                )
+            }
+            onDone(fixed)
+        }
+    }
+
+    /**
      * Unbekanntes Produkt: Nährwert-Foto(s) auslesen, als CustomFood mit Barcode speichern
      * und optional sofort ins Tagebuch eintragen.
      */
