@@ -107,6 +107,26 @@ fun NotificationSettingsScreen(onBack: () -> Unit) {
                     }
                 }
             }
+            item {
+                ToggleCard(
+                    "Vorrat läuft ab",
+                    "Hinweis, wenn Positionen im Inventar bald ablaufen",
+                    config.expiryAlert
+                ) { on ->
+                    scope.launch {
+                        context.notifDataStore.edit { p -> p[NotificationPrefs.KEY_EXPIRY_ALERT] = on }
+                        applyNow()
+                    }
+                }
+            }
+            if (config.expiryAlert) {
+                item {
+                    TimeRow("Ablauf-Hinweis", config.expiryMinutes) {
+                        timePickerStart = config.expiryMinutes
+                        timePickerFor = NotificationPrefs.KEY_TIME_EXPIRY
+                    }
+                }
+            }
             item { Spacer(Modifier.height(16.dp)); SectionTitle("Sicherheit") }
             item {
                 ToggleCard("Biometrie-Sperre", "App mit Fingerabdruck / PIN entsperren", biometricLock) { on ->

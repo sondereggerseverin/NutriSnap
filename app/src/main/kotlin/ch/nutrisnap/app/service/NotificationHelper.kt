@@ -46,6 +46,11 @@ object NotificationHelper {
             openAppIntent(context))
     }
 
+    /** Vorrat laeuft ab: bisher nur sichtbar, wenn man den Inventar-Tab geoeffnet hat. */
+    fun showExpiryAlert(context: Context, title: String, text: String) {
+        notify(context, 300, CHANNEL_REMINDERS, title, text, openAppIntent(context))
+    }
+
     private fun notify(
         context: Context, id: Int, channel: String,
         title: String, text: String,

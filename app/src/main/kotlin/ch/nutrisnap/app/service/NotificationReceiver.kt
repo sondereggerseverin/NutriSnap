@@ -25,7 +25,9 @@ class NotificationReceiver : BroadcastReceiver() {
         scope.launch {
             try {
                 val db = NutriDatabase.getInstance(appContext)
-                val entries = DiaryRepository(db).getEntriesForDateOnce(LocalDate.now())
+                // Der Ablauf-Hinweis braucht das Tagebuch nicht.
+                val entries = if (type == NotificationScheduler.TYPE_EXPIRY) emptyList()
+                else DiaryRepository(db).getEntriesForDateOnce(LocalDate.now())
                 when (type) {
                     NotificationScheduler.TYPE_BREAKFAST ->
                         remindIfEmpty(appContext, entries, MealType.BREAKFAST, "Frühstück", 100)
@@ -33,6 +35,7 @@ class NotificationReceiver : BroadcastReceiver() {
                         remindIfEmpty(appContext, entries, MealType.LUNCH, "Mittagessen", 101)
                     NotificationScheduler.TYPE_DINNER ->
                         remindIfEmpty(appContext, entries, MealType.DINNER, "Abendessen", 102)
+                    NotificationScheduler.TYPE_EXPIRY -> notifyExpiring(appContext, db)
                     NotificationScheduler.TYPE_RECAP -> {
                         // Zahlen zur Laufzeit aus der DB: früher kamen sie aus Intent-Extras,
                         // die nie gesetzt wurden – der Rückblick zeigte immer 0 kcal.
@@ -49,6 +52,24 @@ class NotificationReceiver : BroadcastReceiver() {
                 pending.finish()
             }
         }
+    }
+
+    /** Positionen, die heute/in den naechsten Tagen ablaufen – eine Meldung fuer alle. */
+    private suspend fun notifyExpiring(context: Context, db: NutriDatabase) {
+        val now = System.currentTimeMillis()
+        val soon = ch.nutrisnap.app.data.repository.InventoryRepository(db).getAllOnce()
+            .filter {
+                val g = ch.nutrisnap.app.domain.InventoryExpiry.groupOf(it.expiresAt, now)
+                g == ch.nutrisnap.app.domain.InventoryExpiry.Group.SOON ||
+                    g == ch.nutrisnap.app.domain.InventoryExpiry.Group.EXPIRED
+            }
+        if (soon.isEmpty()) return
+        val names = soon.take(3).joinToString(", ") { it.name }
+        NotificationHelper.showExpiryAlert(
+            context,
+            title = if (soon.size == 1) "1 Position läuft ab" else "${soon.size} Positionen laufen ab",
+            text = names + if (soon.size > 3) " und ${soon.size - 3} weitere" else ""
+        )
     }
 
     /** Nicht erinnern, wenn die Mahlzeit heute schon erfasst ist. */

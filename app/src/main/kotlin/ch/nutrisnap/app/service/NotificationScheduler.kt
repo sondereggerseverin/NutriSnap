@@ -16,11 +16,13 @@ object NotificationScheduler {
     const val TYPE_LUNCH     = "meal_lunch"
     const val TYPE_DINNER    = "meal_dinner"
     const val TYPE_RECAP     = "daily_recap"
+    const val TYPE_EXPIRY    = "inventory_expiry"
 
     private const val CODE_BREAKFAST = 10
     private const val CODE_LUNCH     = 11
     private const val CODE_DINNER    = 12
     private const val CODE_RECAP     = 16
+    private const val CODE_EXPIRY    = 17
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -38,6 +40,8 @@ object NotificationScheduler {
         }
         if (config.dailyRecap) schedule(context, config.recapMinutes, TYPE_RECAP, CODE_RECAP)
         else cancel(context, CODE_RECAP)
+        if (config.expiryAlert) schedule(context, config.expiryMinutes, TYPE_EXPIRY, CODE_EXPIRY)
+        else cancel(context, CODE_EXPIRY)
     }
 
     /** Liest die Einstellungen im Hintergrund und wendet sie an (Boot, App-Start, Toggle). */
@@ -74,6 +78,7 @@ object NotificationScheduler {
     }
 
     fun cancelAll(context: Context) {
-        listOf(CODE_BREAKFAST, CODE_LUNCH, CODE_DINNER, CODE_RECAP).forEach { cancel(context, it) }
+        listOf(CODE_BREAKFAST, CODE_LUNCH, CODE_DINNER, CODE_RECAP, CODE_EXPIRY)
+            .forEach { cancel(context, it) }
     }
 }

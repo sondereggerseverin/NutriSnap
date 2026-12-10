@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import ch.nutrisnap.app.ui.screens.settings.KEY_DAILY_RECAP
 import ch.nutrisnap.app.ui.screens.settings.KEY_MEAL_REMINDERS
 import ch.nutrisnap.app.ui.screens.settings.notifDataStore
@@ -20,11 +21,14 @@ object NotificationPrefs {
     val KEY_TIME_LUNCH     = intPreferencesKey("notif_time_lunch")
     val KEY_TIME_DINNER    = intPreferencesKey("notif_time_dinner")
     val KEY_TIME_RECAP     = intPreferencesKey("notif_time_recap")
+    val KEY_TIME_EXPIRY    = intPreferencesKey("notif_time_expiry")
+    val KEY_EXPIRY_ALERT   = booleanPreferencesKey("expiry_alert")
 
     const val DEFAULT_BREAKFAST = 8 * 60          // 08:00
     const val DEFAULT_LUNCH     = 12 * 60 + 30    // 12:30
     const val DEFAULT_DINNER    = 18 * 60 + 30    // 18:30
     const val DEFAULT_RECAP     = 21 * 60         // 21:00
+    const val DEFAULT_EXPIRY    = 17 * 60 + 45    // 17:45, vor dem Einkauf/Kochen
 
     data class Config(
         val mealReminders: Boolean = true,
@@ -32,7 +36,9 @@ object NotificationPrefs {
         val breakfastMinutes: Int = DEFAULT_BREAKFAST,
         val lunchMinutes: Int = DEFAULT_LUNCH,
         val dinnerMinutes: Int = DEFAULT_DINNER,
-        val recapMinutes: Int = DEFAULT_RECAP
+        val recapMinutes: Int = DEFAULT_RECAP,
+        val expiryAlert: Boolean = true,
+        val expiryMinutes: Int = DEFAULT_EXPIRY
     )
 
     private fun Preferences.toConfig() = Config(
@@ -41,7 +47,9 @@ object NotificationPrefs {
         breakfastMinutes = this[KEY_TIME_BREAKFAST] ?: DEFAULT_BREAKFAST,
         lunchMinutes     = this[KEY_TIME_LUNCH] ?: DEFAULT_LUNCH,
         dinnerMinutes    = this[KEY_TIME_DINNER] ?: DEFAULT_DINNER,
-        recapMinutes     = this[KEY_TIME_RECAP] ?: DEFAULT_RECAP
+        recapMinutes     = this[KEY_TIME_RECAP] ?: DEFAULT_RECAP,
+        expiryAlert      = this[KEY_EXPIRY_ALERT] ?: true,
+        expiryMinutes    = this[KEY_TIME_EXPIRY] ?: DEFAULT_EXPIRY
     )
 
     fun flow(context: Context) = context.notifDataStore.data.map { it.toConfig() }
