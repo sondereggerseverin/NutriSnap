@@ -42,6 +42,9 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+/** Pattern-Parsing ist teuer – Formatter einmal pro Datei, nicht pro Rekomposition. */
+private val HISTORY_DATE_FMT = DateTimeFormatter.ofPattern("EEE d.M.", Locale.GERMAN)
+
 data class DayNutrientPoint(
     val date: LocalDate,
     val amountDisplay: Float,
@@ -304,9 +307,7 @@ fun NutrientDetailScreen(
                 )
             }
             items(state.history) { point ->
-                val dateLabel = point.date.format(
-                    DateTimeFormatter.ofPattern("EEE d.M.", Locale.GERMAN)
-                )
+                val dateLabel = point.date.format(HISTORY_DATE_FMT)
                 Row(
                     Modifier
                         .fillMaxWidth()

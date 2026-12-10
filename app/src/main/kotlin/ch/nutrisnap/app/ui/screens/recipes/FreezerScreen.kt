@@ -33,6 +33,9 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import ch.nutrisnap.app.ui.theme.NutriRadius
 
+/** Pattern-Parsing ist teuer – Formatter einmal pro Datei, nicht pro Rekomposition. */
+private val FROZEN_DATE_FMT = DateTimeFormatter.ofPattern("dd.MM.yyyy")
+
 @Composable
 fun FreezerScreen(vm: FreezerViewModel = viewModel()) {
     val meals by vm.meals.collectAsStateWithLifecycle()
@@ -127,7 +130,7 @@ private fun FrozenMealCard(
         Instant.ofEpochMilli(meal.frozenAt)
             .atZone(ZoneId.systemDefault())
             .toLocalDate()
-            .format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
+            .format(FROZEN_DATE_FMT)
     }
 
     Card(

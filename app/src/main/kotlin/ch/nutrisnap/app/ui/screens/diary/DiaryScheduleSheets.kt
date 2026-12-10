@@ -20,6 +20,9 @@ import ch.nutrisnap.app.data.model.MealTemplate
 import ch.nutrisnap.app.data.model.MealType
 import ch.nutrisnap.app.ui.theme.NutriSpacing
 
+/** Pattern-Parsing ist teuer – Formatter einmal pro Datei, nicht pro Rekomposition. */
+private val SHORT_DATE_FMT = java.time.format.DateTimeFormatter.ofPattern("dd.MM.")
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun EntryScheduleSheet(
@@ -161,7 +164,7 @@ internal fun EntryScheduleSheet(
                     }
                 }
                 Text(
-                    "Kopiert ab ${selectedDate.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM."))} auf $dayCount Tage · ${selectedMeal.label()}",
+                    "Kopiert ab ${selectedDate.format(SHORT_DATE_FMT)} auf $dayCount Tage · ${selectedMeal.label()}",
                     fontSize = NutriFont.Caption,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -214,7 +217,7 @@ internal fun MealCopySheet(
         ) {
             Text("Mahlzeit kopieren", fontWeight = FontWeight.Bold, fontSize = NutriFont.TitleLarge)
             Text(
-                "${meal.label()} · ab ${sourceDate.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM."))} auf Folgetage",
+                "${meal.label()} · ab ${sourceDate.format(SHORT_DATE_FMT)} auf Folgetage",
                 fontSize = NutriFont.Body,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

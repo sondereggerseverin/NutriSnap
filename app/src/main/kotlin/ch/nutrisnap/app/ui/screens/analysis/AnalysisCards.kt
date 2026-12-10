@@ -34,6 +34,10 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 
+// Pattern-Parsing ist teuer – Formatter einmal pro Datei, nicht pro Rekomposition.
+private val CHART_DATE_FMT = java.time.format.DateTimeFormatter.ofPattern("dd.MM.")
+private val ETA_DATE_FMT = java.time.format.DateTimeFormatter.ofPattern("d.M.yyyy")
+
 // ── Zeitraum-Umschalter ─────────────────────────────────────────────────────
 
 @Composable
@@ -348,7 +352,7 @@ internal fun WeightCard(state: AnalysisUiState) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         } else {
-            val dateFormatter = java.time.format.DateTimeFormatter.ofPattern("dd.MM.")
+            val dateFormatter = CHART_DATE_FMT
             // Bis zu 4 gleichmäßig verteilte Datumslabels (erste, Mitte(n), letzte)
             val labelCount = minOf(4, weightPoints.size)
             val xLabels = if (labelCount <= 1) {
@@ -466,7 +470,7 @@ private fun weightProjectionHint(
     val weeks = kotlin.math.abs(remaining / weeklyRate)
     val daysLeft = (weeks * 7).toInt().coerceAtLeast(1)
     val eta = java.time.LocalDate.now().plusDays(daysLeft.toLong())
-    val etaFmt = eta.format(java.time.format.DateTimeFormatter.ofPattern("d.M.yyyy"))
+    val etaFmt = eta.format(ETA_DATE_FMT)
     return "$rateText · Ziel ca. in $daysLeft Tagen ($etaFmt)"
 }
 
@@ -804,7 +808,7 @@ internal fun DayOverviewDataRow(row: DayOverviewRow) {
 internal fun zoneColor(zone: String): Color = when (zone) {
     "Defizit", "Im Ziel" -> NutriColors.good
     "Überschuss", "Plus" -> NutriColors.bad
-    "Zu tief" -> Color(0xFFEF6C00)
+    "Zu tief" -> NutriColors.warning
     "Erhalt" -> MaterialTheme.colorScheme.primary
     else -> MaterialTheme.colorScheme.onSurfaceVariant
 }

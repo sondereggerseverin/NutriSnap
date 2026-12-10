@@ -62,6 +62,10 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+// Pattern-Parsing ist teuer – Formatter einmal pro Datei, nicht pro Rekomposition.
+private val MOVED_DATE_FMT = java.time.format.DateTimeFormatter.ofPattern("dd.MM.")
+private val NAV_DATE_FMT = DateTimeFormatter.ofPattern("EEE, dd. MMM", Locale.GERMAN)
+
 /** Formatiert eine Rezept-Portionsmenge (amountGrams speichert bei Rezepten den
  *  Portionsfaktor, nicht Gramm) als "1 Portion", "2 Portionen", "0.5 Portionen" etc. */
 internal fun formatPortionAmount(amount: Float): String {
@@ -566,7 +570,7 @@ fun DiaryScreen(
                 vm.moveEntry(entry, date, meal) {
                     scope.launch {
                         snackbarHostState.showSnackbar(
-                            "Verschoben auf ${date.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM."))} · ${meal.label()}"
+                            "Verschoben auf ${date.format(MOVED_DATE_FMT)} · ${meal.label()}"
                         )
                     }
                 }
@@ -742,7 +746,7 @@ private fun DateNavigator(
             LocalDate.now()              -> "Heute"
             LocalDate.now().minusDays(1) -> "Gestern"
             LocalDate.now().plusDays(1)  -> "Morgen"
-            else -> date.format(DateTimeFormatter.ofPattern("EEE, dd. MMM", Locale.GERMAN))
+            else -> date.format(NAV_DATE_FMT)
         }
         TextButton(onClick = { showPicker = true }) {
             Icon(

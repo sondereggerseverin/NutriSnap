@@ -1,7 +1,6 @@
 package ch.nutrisnap.app.ui.screens.home
 
 import android.app.Application
-import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import ch.nutrisnap.app.data.db.NutriDatabase
@@ -36,7 +35,6 @@ data class MealOverview(
     val type:    MealType,
     val label:   String,
     val icon:    String,
-    val color:   Color,
     val kcal:    Float,
     val count:   Int,
     /** Optionaler Mahlzeit-Score 0–100 (null = zu wenig geloggt). */
@@ -323,7 +321,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             isViewingToday = viewingToday,
             waterMl = waterEntry?.amountMl ?: 0,
             waterGoalMl = (prefs[KEY_WATER_GOAL_ML] ?: DEFAULT_WATER_GOAL_ML).coerceIn(500, 6000),
-            meals         = orderedMealMeta.map { (type, label, icon, color) ->
+            meals         = orderedMealMeta.map { (type, label, icon) ->
                 val mealEntries = byMeal[type] ?: emptyList()
                 val mealKcal = mealEntries.sumOf { it.calories.toDouble() }.toFloat()
                 val mealProtein = mealEntries.sumOf { it.protein.toDouble() }.toFloat()
@@ -351,7 +349,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                     ).score
                 } else null
                 MealOverview(
-                    type  = type, label = label, icon = icon, color = color,
+                    type  = type, label = label, icon = icon,
                     kcal  = mealKcal,
                     count = mealEntries.size,
                     healthScore = mealScore
@@ -460,13 +458,13 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     companion object {
+        /** Typ, Anzeigename, Icon. Die Akzentfarbe löst die UI über `mealAccent()` auf. */
         val MEAL_META = listOf(
-            Quad(MealType.BREAKFAST, "Frühstück",  "☀️", Color(0xFFFF9B45)),
-            Quad(MealType.LUNCH,     "Mittagessen","🌤️", Color(0xFF4B8BF5)),
-            Quad(MealType.DINNER,    "Abendessen", "🌙", Color(0xFFA259FF)),
-            Quad(MealType.SNACK,     "Snacks",     "🍎", Color(0xFF2D7D46))
+            Triple(MealType.BREAKFAST, "Frühstück",   "☀️"),
+            Triple(MealType.LUNCH,     "Mittagessen", "🌤️"),
+            Triple(MealType.DINNER,    "Abendessen",  "🌙"),
+            Triple(MealType.SNACK,     "Snacks",      "🍎")
         )
     }
 }
 
-data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)

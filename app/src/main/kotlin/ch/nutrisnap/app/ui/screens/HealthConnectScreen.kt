@@ -180,16 +180,16 @@ private fun TodayOverviewCard(
                 val activeKcal = data?.totalActivityCalories
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
                     BigStatItem(value = if (data != null) formatSteps(data.steps) else "–",
-                        label = "Schritte", icon = "👟", color = Color(0xFF2196F3))
+                        label = "Schritte", icon = "👟", color = NutriColors.info)
                     BigStatItem(value = activeKcal?.let { "$it" } ?: "–",
-                        label = "Akt. kcal", icon = "🔥", color = Color(0xFFFF5722))
+                        label = "Akt. kcal", icon = "🔥", color = NutriColors.activity)
                     BigStatItem(
                         value = if (data?.weightKg != null) String.format("%.1f", data.weightKg) else "–",
-                        label = "kg", icon = "⚖️", color = Color(0xFF9C27B0))
+                        label = "kg", icon = "⚖️", color = NutriColors.weight)
                     BigStatItem(
                         value = if (data != null && data.sleepMinutes > 0) "${data.sleepMinutes / 60}h" else "–",
                         label = "Schlaf", icon = data?.sleepQuality?.emoji ?: "😴",
-                        color = Color(0xFF3F51B5))
+                        color = NutriColors.sleep)
                 }
 
                 if (activeKcal != null && activeKcal > 0) {
@@ -244,13 +244,13 @@ private fun WeeklyAveragesCard(stats: WeeklyStats) {
                         Text(
                             String.format("%.1f kg", stats.avgWeightKg),
                             fontWeight = FontWeight.Bold, fontSize = NutriFont.TitleLarge,
-                            color = Color(0xFF9C27B0)
+                            color = NutriColors.weight
                         )
                         Text("Ø Gewicht", fontSize = NutriFont.Caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (stats.weightTrend != null) {
                             val trendColor = when {
                                 stats.weightTrend < -0.1 -> NutriColors.goodBright  // lost weight = green
-                                stats.weightTrend > 0.1  -> Color(0xFFEF5350)  // gained = red
+                                stats.weightTrend > 0.1  -> NutriColors.bad
                                 else                      -> MaterialTheme.colorScheme.onSurfaceVariant
                             }
                             val trendIcon = when {
@@ -279,13 +279,13 @@ private fun WeeklyAveragesCard(stats: WeeklyStats) {
                         Text(
                             "${stats.avgActiveKcal.toInt()} kcal",
                             fontWeight = FontWeight.Bold, fontSize = NutriFont.TitleLarge,
-                            color = Color(0xFFFF5722)
+                            color = NutriColors.activity
                         )
                         Text("Ø Akt. Kalorien", fontSize = NutriFont.Caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (stats.kcalTrend != null) {
                             val trendColor = when {
                                 stats.kcalTrend > 50  -> NutriColors.goodBright  // more activity = green
-                                stats.kcalTrend < -50 -> Color(0xFFEF5350)
+                                stats.kcalTrend < -50 -> NutriColors.bad
                                 else                   -> MaterialTheme.colorScheme.onSurfaceVariant
                             }
                             val trendIcon = if (stats.kcalTrend >= 0) "↑" else "↓"
@@ -316,7 +316,7 @@ private fun WeightTrendCard(weeklyData: List<HealthConnectCache>) {
     val range = (maxWeight - minWeight).coerceAtLeast(0.5)
 
     val primaryColor = MaterialTheme.colorScheme.primary
-    val dotColor = Color(0xFF9C27B0)
+    val dotColor = NutriColors.weight
 
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -416,8 +416,8 @@ private fun WeeklySleepCard(weeklyData: List<HealthConnectCache>) {
                         modifier = Modifier.weight(1f).height(8.dp),
                         color = when (day.sleepQuality) {
                             SleepQuality.GOOD -> NutriColors.goodBright
-                            SleepQuality.OK -> Color(0xFFFFA726)
-                            else -> Color(0xFFEF5350)
+                            SleepQuality.OK -> NutriColors.warning
+                            else -> NutriColors.bad
                         },
                         trackColor = MaterialTheme.colorScheme.surfaceVariant
                     )

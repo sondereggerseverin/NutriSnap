@@ -260,6 +260,8 @@ internal fun HomeHeader(
                 strokeWidth = 9.dp,
                 trackColor = Color.White.copy(alpha = 0.18f),
                 progressColor = Color.White,
+                // Feste Werte: der Header liegt immer auf dem Primärfarb-Gradienten,
+                // nicht auf surface – das Hell/Dunkel-Set würde hier falsch aufgelöst.
                 overflowColor = Color(0xFFFFD67A)
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -482,6 +484,16 @@ internal fun StreakBadge(streak: Int) {
 
 private val MEAL_ROW_TEXT_INSET = 69.dp
 
+/** Akzentfarbe der Mahlzeit – hell/dunkel über [NutriColors] aufgelöst. */
+@Composable
+@androidx.compose.runtime.ReadOnlyComposable
+internal fun mealAccent(type: MealType): Color = when (type) {
+    MealType.BREAKFAST -> NutriColors.mealBreakfast
+    MealType.LUNCH -> NutriColors.mealLunch
+    MealType.DINNER -> NutriColors.mealDinner
+    MealType.SNACK -> NutriColors.mealSnack
+}
+
 @Composable
 internal fun MealOverviewGrid(
     meals: List<MealOverview>,
@@ -519,6 +531,7 @@ internal fun MealOverviewGrid(
  *  eigenem Rand zu brauchen (wirkte zuvor unruhig/zusammenhangslos). */
 @Composable
 internal fun MealRowItem(meal: MealOverview, onClick: () -> Unit, onQuickAdd: () -> Unit) {
+    val accent = mealAccent(meal.type)
     val iconSize = NutriTouchTarget.avatar
     val quickAddSize = NutriTouchTarget.min
     val quickAddIconSize = NutriTouchTarget.icon
@@ -530,7 +543,7 @@ internal fun MealRowItem(meal: MealOverview, onClick: () -> Unit, onQuickAdd: ()
                 .fillMaxHeight()
                 .padding(vertical = 10.dp)
                 .clip(RoundedCornerShape(NutriRadius.xs))
-                .background(meal.color)
+                .background(accent)
         )
         Row(
             Modifier
@@ -548,7 +561,7 @@ internal fun MealRowItem(meal: MealOverview, onClick: () -> Unit, onQuickAdd: ()
                     Modifier
                         .size(iconSize)
                         .clip(RoundedCornerShape(NutriRadius.md))
-                        .background(meal.color.copy(alpha = 0.16f)),
+                        .background(accent.copy(alpha = 0.16f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(meal.icon, fontSize = NutriFont.Headline)
@@ -586,8 +599,8 @@ internal fun MealRowItem(meal: MealOverview, onClick: () -> Unit, onQuickAdd: ()
                 onClick = onQuickAdd,
                 modifier = Modifier.size(quickAddSize),
                 colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = meal.color.copy(alpha = 0.16f),
-                    contentColor = meal.color
+                    containerColor = accent.copy(alpha = 0.16f),
+                    contentColor = accent
                 )
             ) {
                 Icon(
@@ -1649,7 +1662,7 @@ internal fun WaterTrackerCard(
                     .fillMaxWidth()
                     .height(8.dp)
                     .clip(RoundedCornerShape(NutriRadius.xs)),
-                color = Color(0xFF4FC3F7),
+                color = NutriColors.water,
                 trackColor = MaterialTheme.colorScheme.surfaceVariant
             )
             Spacer(Modifier.height(10.dp))

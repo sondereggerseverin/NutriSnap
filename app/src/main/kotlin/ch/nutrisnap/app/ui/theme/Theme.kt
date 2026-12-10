@@ -120,7 +120,17 @@ data class NutriColorSet(
     val goodBright: Color,
     val warning: Color,
     val bad: Color,
-    val info: Color
+    val info: Color,
+    // Kennzahlen-Akzente (Health-Screen, Wasser-Tracker)
+    val activity: Color,
+    val weight: Color,
+    val sleep: Color,
+    val water: Color,
+    // Mahlzeiten-Akzente (Streifen und Icon-Flächen in der Mahlzeitenliste)
+    val mealBreakfast: Color,
+    val mealLunch: Color,
+    val mealDinner: Color,
+    val mealSnack: Color
 )
 
 private val LightColorSet = NutriColorSet(
@@ -133,7 +143,15 @@ private val LightColorSet = NutriColorSet(
     goodBright = Color(0xFF16A34A),
     warning    = Color(0xFFB45309),
     bad        = Color(0xFFB91C1C),
-    info       = Color(0xFF1D4ED8)
+    info       = Color(0xFF1D4ED8),
+    activity   = Color(0xFFEA580C),
+    weight     = Color(0xFF7E22CE),
+    sleep      = Color(0xFF4338CA),
+    water      = Color(0xFF0284C7),
+    mealBreakfast = Color(0xFFC2410C),
+    mealLunch     = Color(0xFF1D4ED8),
+    mealDinner    = Color(0xFF6D28D9),
+    mealSnack     = Color(0xFF15803D)
 )
 
 private val DarkColorSet = NutriColorSet(
@@ -146,7 +164,15 @@ private val DarkColorSet = NutriColorSet(
     goodBright = Color(0xFF4ADE80),
     warning    = Color(0xFFFBBF24),
     bad        = Color(0xFFF87171),
-    info       = Color(0xFF60A5FA)
+    info       = Color(0xFF60A5FA),
+    activity   = Color(0xFFFB923C),
+    weight     = Color(0xFFD8B4FE),
+    sleep      = Color(0xFFA5B4FC),
+    water      = Color(0xFF7DD3FC),
+    mealBreakfast = Color(0xFFFDBA74),
+    mealLunch     = Color(0xFF93C5FD),
+    mealDinner    = Color(0xFFC4B5FD),
+    mealSnack     = Color(0xFF86EFAC)
 )
 
 val LocalNutriColors = staticCompositionLocalOf { LightColorSet }
@@ -176,6 +202,22 @@ object NutriColors {
         @Composable @ReadOnlyComposable get() = LocalNutriColors.current.bad
     val info: Color
         @Composable @ReadOnlyComposable get() = LocalNutriColors.current.info
+    val activity: Color
+        @Composable @ReadOnlyComposable get() = LocalNutriColors.current.activity
+    val weight: Color
+        @Composable @ReadOnlyComposable get() = LocalNutriColors.current.weight
+    val sleep: Color
+        @Composable @ReadOnlyComposable get() = LocalNutriColors.current.sleep
+    val water: Color
+        @Composable @ReadOnlyComposable get() = LocalNutriColors.current.water
+    val mealBreakfast: Color
+        @Composable @ReadOnlyComposable get() = LocalNutriColors.current.mealBreakfast
+    val mealLunch: Color
+        @Composable @ReadOnlyComposable get() = LocalNutriColors.current.mealLunch
+    val mealDinner: Color
+        @Composable @ReadOnlyComposable get() = LocalNutriColors.current.mealDinner
+    val mealSnack: Color
+        @Composable @ReadOnlyComposable get() = LocalNutriColors.current.mealSnack
 }
 
 /**

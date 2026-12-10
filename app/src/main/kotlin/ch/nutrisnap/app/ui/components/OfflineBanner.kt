@@ -21,7 +21,7 @@ fun OfflineBanner(isOnline: Boolean) {
         exit  = slideOutVertically() + fadeOut()
     ) {
         Box(
-            modifier = Modifier.fillMaxWidth().background(Color(0xFFB00020)).padding(vertical = 6.dp),
+            modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.error).padding(vertical = 6.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(

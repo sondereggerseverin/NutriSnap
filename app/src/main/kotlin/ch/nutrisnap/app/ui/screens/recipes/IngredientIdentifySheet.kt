@@ -242,7 +242,7 @@ private fun IdentifyChooseScreen(
             title = "Mit KI schätzen/suchen",
             subtitle = "Referenzwerte zuerst, sonst KI-Schätzung pro 100g",
             badge = "KI",
-            badgeColor = Color(0xFF6A1B9A),
+            badgeColor = NutriColors.fiber,
             onClick = onAi
         )
     }

@@ -53,6 +53,9 @@ import java.time.LocalTime
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
+/** Pattern-Parsing ist teuer – Formatter einmal pro Datei, nicht pro Rekomposition. */
+private val ACTIVE_DATE_FMT = java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy")
+
 internal fun defaultMealForNow(): MealType = when (LocalTime.now().hour) {
     in 5..10  -> MealType.BREAKFAST
     in 11..14 -> MealType.LUNCH
@@ -230,7 +233,7 @@ fun AddFoodSheet(
             }
             if (activeDate != java.time.LocalDate.now()) {
                 Text(
-                    "Wird für ${activeDate.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy"))} gespeichert",
+                    "Wird für ${activeDate.format(ACTIVE_DATE_FMT)} gespeichert",
                     fontSize = NutriFont.Small,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(bottom = NutriSpacing.sm)
