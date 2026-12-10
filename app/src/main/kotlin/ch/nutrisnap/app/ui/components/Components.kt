@@ -14,11 +14,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import ch.nutrisnap.app.domain.MICRO_META
-import ch.nutrisnap.app.domain.MICRO_MINERALS
-import ch.nutrisnap.app.domain.MICRO_OTHER
-import ch.nutrisnap.app.domain.MICRO_VITAMINS
-import ch.nutrisnap.app.domain.NRV_REFERENCE
 import ch.nutrisnap.app.ui.theme.NutriColors
 import ch.nutrisnap.app.ui.theme.NutriElevation
 import ch.nutrisnap.app.ui.theme.NutriRadius
@@ -57,121 +52,6 @@ fun NutriCard(
         Card(onClick = onClick, modifier = modifier, shape = shape, colors = colors, elevation = elevation, content = content)
     } else {
         Card(modifier = modifier, shape = shape, colors = colors, elevation = elevation, content = content)
-    }
-}
-
-/**
- * Nährwert-Fortschrittsbalken im Yazio-Stil
- */
-@Composable
-fun NutritionFactsProgress(
-    calories: Float, caloriesGoal: Float,
-    carbs: Float,    carbsGoal: Float,
-    protein: Float,  proteinGoal: Float,
-    fat: Float,      fatGoal: Float,
-    modifier: Modifier = Modifier
-) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(NutriRadius.md),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
-    ) {
-        Column(Modifier.padding(NutriSpacing.lg), verticalArrangement = Arrangement.spacedBy(NutriSpacing.md)) {
-            NutritionProgressRow("Kalorien", calories, caloriesGoal, "Cal", NutriColors.calories)
-            NutritionProgressRow("Kohlenh.", carbs, carbsGoal, "g", NutriColors.carbs)
-            NutritionProgressRow("Protein", protein, proteinGoal, "g", NutriColors.protein)
-            NutritionProgressRow("Fett", fat, fatGoal, "g", NutriColors.fat)
-        }
-    }
-}
-
-@Composable
-private fun NutritionProgressRow(
-    label: String,
-    value: Float,
-    goal: Float,
-    unit: String,
-    color: Color
-) {
-    val progress = (value / goal.coerceAtLeast(1f)).coerceIn(0f, 1f)
-    val overGoal = value > goal && goal > 0f
-    // Überschreitung ist eine Aussage, nicht nur ein voller Balken – daher immer
-    // als Fehlerfarbe, nicht nur optional.
-    val barColor = if (overGoal) MaterialTheme.colorScheme.error else color
-    Column {
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(label, fontSize = NutriFont.Body, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
-            Text(
-                "${value.toInt()} / ${goal.toInt()} $unit",
-                fontSize = NutriFont.Small,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        Spacer(Modifier.height(4.dp))
-        LinearProgressIndicator(
-            progress   = { progress },
-            modifier   = Modifier
-                .fillMaxWidth()
-                .height(6.dp)
-                .clip(RoundedCornerShape(NutriRadius.xs)),
-            color      = barColor,
-            trackColor = MaterialTheme.colorScheme.surfaceVariant,
-            strokeCap  = androidx.compose.ui.graphics.StrokeCap.Round
-        )
-    }
-}
-
-// MICRO_META / NRV_REFERENCE / MICRO_OTHER / MICRO_VITAMINS / MICRO_MINERALS wurden nach
-// domain/NutrientReferenceData.kt verschoben (Single Source of Truth, auch vom
-// NutrientDeficiencyEngine genutzt). Re-exportiert via Import unten, damit bestehende
-// Verweise auf ch.nutrisnap.app.ui.components.MICRO_META etc. weiter funktionieren.
-
-@Composable
-fun MicronutrientTable(
-    perServing: Map<String, Float>,
-    ratio: Float,
-    contentColor: Color = MaterialTheme.colorScheme.onSurface
-) {
-    val subColor = contentColor.copy(alpha = 0.85f)
-    Column(Modifier.fillMaxWidth().padding(top = NutriSpacing.xs)) {
-        listOf("Sonstiges" to MICRO_OTHER, "Vitamine" to MICRO_VITAMINS, "Mineralstoffe" to MICRO_MINERALS)
-            .forEach { (groupLabel, keys) ->
-                val rows = keys.mapNotNull { key -> perServing[key]?.let { key to it } }
-                if (rows.isNotEmpty()) {
-                    Spacer(Modifier.height(NutriSpacing.sm))
-                    Text(
-                        groupLabel,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = NutriFont.Small,
-                        color = contentColor
-                    )
-                    rows.forEach { (key, value) ->
-                        val (label, unit, factor) = MICRO_META.getValue(key)
-                        Row(
-                            Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(label, fontSize = NutriFont.Small, color = subColor)
-                            val grams = value * ratio
-                            val display = grams * factor
-                            val formatted = when {
-                                key == "fiber" -> "%.1f".format(display)
-                                display in 0.01f..0.99f -> "< 1"
-                                else -> display.toInt().toString()
-                            }
-                            val nrvPct = NRV_REFERENCE[key]?.let { ref -> ((grams / ref) * 100f).toInt() }
-                            Text(
-                                "$formatted $unit" + (nrvPct?.let { "  ·  $it% NRV" } ?: ""),
-                                fontSize = NutriFont.Small, color = subColor
-                            )
-                        }
-                    }
-                }
-            }
     }
 }
 

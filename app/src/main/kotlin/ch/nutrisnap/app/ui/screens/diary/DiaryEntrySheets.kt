@@ -29,7 +29,7 @@ import ch.nutrisnap.app.data.model.isRecipeEntry
 import ch.nutrisnap.app.data.model.isFoodEntry
 import ch.nutrisnap.app.ui.theme.NutriColors
 import ch.nutrisnap.app.ui.theme.NutriSpacing
-import ch.nutrisnap.app.ui.components.MicronutrientTable
+import ch.nutrisnap.app.ui.components.NutrientBreakdown
 
 @Composable
 internal fun EditEntryDialog(
@@ -280,7 +280,7 @@ internal fun EntryDetailSheet(
             }
             if (micros.isNotEmpty()) {
                 HorizontalDivider(Modifier.padding(vertical = NutriSpacing.md))
-                MicronutrientTable(micros, ratio = 1f)
+                NutrientBreakdown(micros, ratio = 1f)
             } else if (entry.isFoodEntry) {
                 Spacer(Modifier.height(NutriSpacing.md))
                 Text(

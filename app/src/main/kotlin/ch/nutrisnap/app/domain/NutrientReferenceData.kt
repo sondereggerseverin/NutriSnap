@@ -3,11 +3,8 @@ package ch.nutrisnap.app.domain
 /**
  * Zentrale Referenztabelle für Vitamine/Mineralstoffe/sonstige Mikronährstoffe.
  *
- * War bisher als private/val direkt in ui/components/Components.kt definiert und
- * daher nur von MicronutrientTable() nutzbar. Für den NutrientDeficiencyEngine
- * (domain/NutrientDeficiencyEngine.kt) hierher verschoben, damit es EINE
- * Quelle der Wahrheit für Labels/Einheiten/NRV-Referenzwerte gibt statt zwei
- * potenziell auseinanderlaufende Kopien.
+ * Eine Quelle der Wahrheit für Labels, Einheiten und Referenzwerte – genutzt von
+ * [ch.nutrisnap.app.ui.components.NutrientBreakdown] und dem NutrientDeficiencyEngine.
  *
  * Alle Roh-Werte (in FoodItem, Recipe.microNutrientsJson, NRV_REFERENCE) sind
  * einheitlich in GRAMM. MICRO_META.factor rechnet für die Anzeige in die
@@ -81,6 +78,25 @@ val NRV_REFERENCE: Map<String, Float> = mapOf(
     "phosphorus" to 0.7f, "copper" to 0.001f, "manganese" to 0.002f, "iodine" to 0.00015f,
     "selenium" to 0.000055f, "chloride" to 0.8f
 )
+
+/**
+ * Richtwerte für Nährstoffe **ohne** offizielle EU-Referenzmenge, in Gramm.
+ * Bewusst getrennt von [NRV_REFERENCE]: sonst entstünde der Eindruck, es handle sich
+ * um NRV nach Richtlinie 1169/2011. Die Anzeige weist beide Quellen getrennt aus.
+ */
+val ORIENTATION_REFERENCE: Map<String, Float> = mapOf(
+    "fiber" to FIBER_GOAL_G_DOMAIN,   // 30 g, D-A-CH-Richtwert
+    "salt" to 6f,                     // DGE-Höchstmenge für Erwachsene
+    "sugar" to 50f,                   // freie Zucker, EU-Referenzzufuhr
+    "saturatedFat" to 20f             // EU-Referenzzufuhr
+)
+
+/**
+ * Nährstoffe, die auf jedem Etikett stehen und ernährungsphysiologisch zählen.
+ * Stehen in der Anzeige über den einklappbaren Gruppen, nicht zwischen 11 anderen
+ * Einträgen unter „Sonstiges".
+ */
+val MICRO_HIGHLIGHT = listOf("fiber", "salt", "sugar", "saturatedFat")
 
 val MICRO_OTHER = listOf("fiber","sugar","saturatedFat","monoFat","polyFat","transFat","alcohol","cholesterol","salt","sodium","water")
 val MICRO_VITAMINS = listOf("vitaminA","vitaminB1","vitaminB2","vitaminB3","vitaminB5","vitaminB6","vitaminB7","vitaminB11","vitaminB12","vitaminC","vitaminD","vitaminE","vitaminK")

@@ -77,7 +77,6 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 import ch.nutrisnap.app.domain.UrlExtractor
 import ch.nutrisnap.app.ui.components.EmptyState
-import ch.nutrisnap.app.ui.components.MicronutrientTable
 import ch.nutrisnap.app.ui.theme.NutriColors
 import coil.compose.AsyncImage
 import ch.nutrisnap.app.ui.theme.NutriPillShape

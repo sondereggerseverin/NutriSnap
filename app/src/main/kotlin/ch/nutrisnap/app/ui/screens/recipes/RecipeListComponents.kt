@@ -114,7 +114,3 @@ internal fun platformVisuals(platform: String?): Pair<List<Color>, androidx.comp
 
 
 
-// (MicronutrientTable + MICRO_META wurden nach ui/components/Components.kt verschoben,
-// damit sie auch von DiaryScreen für einzelne Tagebuch-Einträge genutzt werden können.)
-
-

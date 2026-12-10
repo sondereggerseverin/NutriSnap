@@ -42,7 +42,6 @@ import ch.nutrisnap.app.utils.FoodEmoji
 import ch.nutrisnap.app.data.model.*
 import ch.nutrisnap.app.data.model.favoriteKey
 import ch.nutrisnap.app.ui.components.EmptyState
-import ch.nutrisnap.app.ui.components.MicronutrientTable
 import ch.nutrisnap.app.ui.components.NutritionFactsProgress
 import ch.nutrisnap.app.ui.components.SectionHeader
 import ch.nutrisnap.app.domain.EntryPlausibilityChecker

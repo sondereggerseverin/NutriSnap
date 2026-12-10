@@ -39,7 +39,7 @@ import ch.nutrisnap.app.domain.INGREDIENT_UNITS
 import ch.nutrisnap.app.domain.parseIngredientLine
 import ch.nutrisnap.app.domain.joinIngredientLine
 import ch.nutrisnap.app.domain.normalizeForCoverageMatch
-import ch.nutrisnap.app.ui.components.MicronutrientTable
+import ch.nutrisnap.app.ui.components.NutrientBreakdown
 import ch.nutrisnap.app.ui.screens.settings.notifDataStore
 import ch.nutrisnap.app.ui.theme.NutriColors
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -966,6 +966,24 @@ internal fun NutritionAnalysisCard(
         }
     }
 
+    /**
+     * Was [NutrientBreakdown] anzeigt. Ballaststoffe, Zucker, gesättigte Fettsäuren,
+     * Salz und Natrium kommen aus eigenen Rezeptspalten, wenn keine frische Analyse
+     * vorliegt – ohne dieses Zusammenführen wären sie dann nicht sichtbar.
+     */
+    val breakdownPerServ: Map<String, Float> = remember(
+        microsPerServ, fiberPerServ, sugarPerServ, satFatPerServ, saltPerServ, sodiumPerServ
+    ) {
+        buildMap {
+            putAll(microsPerServ)
+            fiberPerServ?.let { put("fiber", it) }
+            sugarPerServ?.let { put("sugar", it) }
+            satFatPerServ?.let { put("saturatedFat", it) }
+            saltPerServ?.let { put("salt", it) }
+            sodiumPerServ?.let { put("sodium", it) }
+        }
+    }
+
     val hasMacros = calsPerServ != null || protPerServ != null
 
     var showDetails by remember { mutableStateOf(false) }
@@ -974,7 +992,7 @@ internal fun NutritionAnalysisCard(
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer
     )
     val hasDetails = fiberPerServ != null || sugarPerServ != null || satFatPerServ != null ||
-        saltPerServ != null || microsPerServ.isNotEmpty() || result != null
+        saltPerServ != null || breakdownPerServ.isNotEmpty() || result != null
 
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
@@ -1066,22 +1084,12 @@ internal fun NutritionAnalysisCard(
                     }
                     if (showDetails) {
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            fiberPerServ?.let {
-                                SubNutrientRow("Ballaststoffe", "%.1f g".format(it * ratio), highlight = true)
-                            }
                             if (result != null && !result.fiberComplete) {
                                 Text(
                                     "Ballaststoffe unvollständig (DB oft ohne Fiber-Wert)",
                                     fontSize = NutriFont.Caption,
                                     color = MaterialTheme.colorScheme.error
                                 )
-                            }
-                            sugarPerServ?.let { SubNutrientRow("Zucker", "${(it * ratio).toInt()} g") }
-                            satFatPerServ?.let { SubNutrientRow("ges. Fett", "${(it * ratio).toInt()} g") }
-                            saltPerServ?.let {
-                                val mg = sodiumPerServ?.let { na -> (na * ratio * 1000f).toInt() }
-                                    ?: (it * ratio * 1000f / 2.5f).toInt()
-                                SubNutrientRow("Salz", "${formatSmall(it * ratio)} g (Na ≈ $mg mg)")
                             }
                             result?.let { r ->
                                 Text(
@@ -1091,9 +1099,11 @@ internal fun NutritionAnalysisCard(
                                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
                                 )
                             }
-                            if (microsPerServ.isNotEmpty()) {
-                                MicronutrientTable(
-                                    perServing = microsPerServ,
+                            // Zucker, ges. Fettsäuren und Salz standen hier früher als
+                            // eigene Zeilen UND nochmal in der Mikro-Tabelle.
+                            if (breakdownPerServ.isNotEmpty()) {
+                                NutrientBreakdown(
+                                    perServing = breakdownPerServ,
                                     ratio = ratio,
                                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
@@ -1158,26 +1168,6 @@ internal fun NutrientSummaryStrip(recipe: Recipe) {
             fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
-        )
-    }
-}
-internal fun formatSmall(value: Float): String =
-    if (value in 0.01f..0.99f) "< 1" else "%.1f".format(value)
-
-@Composable
-private fun SubNutrientRow(label: String, value: String, highlight: Boolean = false) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(
-            label, fontSize = NutriFont.Small,
-            fontWeight = if (highlight) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (highlight) MaterialTheme.colorScheme.tertiary
-                    else MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
-        )
-        Text(
-            value, fontSize = NutriFont.Small,
-            fontWeight = if (highlight) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (highlight) MaterialTheme.colorScheme.tertiary
-                    else MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
         )
     }
 }
