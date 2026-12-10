@@ -37,6 +37,9 @@ import java.time.LocalDate
  *  bleibt immer erfolgreich; Cloud-Push läuft parallel mit Retry. */
 private val syncScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+/** Unter so wenig Treffern lohnt der zusätzliche Tippfehler-Durchlauf. */
+private const val MIN_HITS_BEFORE_FUZZY = 5
+
 /**
  * Postgres/Supabase „duplicate key value violates unique constraint …“
  * und ähnliche Konflikte: Daten sind schon in der Cloud → kein echter Fehler.
@@ -1075,7 +1078,13 @@ class FoodItemRepository(db: NutriDatabase) {
     ): List<FoodItem> {
         val indexed = runCatching { FoodSearchIndex.candidates(dao, q, allowInfix = allowInfix) }
             .getOrDefault(emptyList())
-        if (indexed.isNotEmpty()) return indexed
+        if (indexed.size >= MIN_HITS_BEFORE_FUZZY) return indexed
+        // Zu wenig Treffer: Tippfehler-Pfad dazunehmen (findet „Brokkoli" für „brokoli").
+        val fuzzy = runCatching { FoodSearchIndex.fuzzyCandidates(dao, q) }
+            .getOrDefault(emptyList())
+        if (indexed.isNotEmpty() || fuzzy.isNotEmpty()) {
+            return (indexed + fuzzy).distinctBy { it.id }
+        }
         val fts = SearchUtils.toFtsMatchQuery(q)
         if (fts.isNotBlank()) {
             val hits = runCatching { dao.searchFts(fts) }.getOrDefault(emptyList())

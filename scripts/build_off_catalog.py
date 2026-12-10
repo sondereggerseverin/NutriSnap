@@ -129,7 +129,6 @@ def map_product(p: dict) -> dict | None:
         return None
 
     brand = (p.get("brands") or "").split(",")[0].strip() or None
-    cats = p.get("categories_tags") or []
     serving_size, serving_unit = parse_serving(p.get("serving_size"))
     return {
         "name": name[:120],
@@ -142,8 +141,6 @@ def map_product(p: dict) -> dict | None:
         "fiberPer100g": round(num(n, "fiber_100g") or 0.0, 1),
         "sugarPer100g": round(num(n, "sugars_100g") or 0.0, 1),
         "saltPer100g": round(num(n, "salt_100g") or 0.0, 2),
-        "category": cats[-1] if cats else None,
-        "imageUrl": None,
         "servingSize": serving_size,
         "servingUnit": serving_unit,
         "_scans": int(p.get("unique_scans_n") or 0),
@@ -373,10 +370,31 @@ def dedup_sort(products: list[dict], max_products: int) -> list[dict]:
     return [m for _, m in ranked]
 
 
+# Pflichtfelder: der Importer verwirft Zeilen ohne kcal und liest Makros ohne Default.
+REQUIRED_KEYS = ("name", "caloriesPer100g", "proteinPer100g", "carbsPer100g", "fatPer100g")
+# Felder, die der Importer gar nicht liest.
+DROP_KEYS = ("category", "imageUrl")
+# Werte, bei denen der Importer denselben Default setzt -> nicht mitschreiben.
+OMIT_IF = {"fiberPer100g": 0, "sugarPer100g": 0, "saltPer100g": 0, "popularity": 0,
+           "servingSize": 100, "servingUnit": "g"}
+
+
+def slim(m: dict) -> dict:
+    """Leere und Default-Felder weglassen. Bei 400k Produkten sind das ~17% Asset-Grösse."""
+    out = {k: m[k] for k in REQUIRED_KEYS}
+    for k, v in m.items():
+        if k in REQUIRED_KEYS or k in DROP_KEYS or v is None:
+            continue
+        if k in OMIT_IF and v == OMIT_IF[k]:
+            continue
+        out[k] = v
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--countries", default="switzerland")
-    ap.add_argument("--max", type=int, default=60000)
+    ap.add_argument("--max", type=int, default=400000)
     ap.add_argument("--input", help="Lokaler JSONL.GZ-Dump")
     ap.add_argument("--dump-url", help="Dump-URL statt API (langsam)")
     ap.add_argument("--prefer-dump", action="store_true", help="Dump vor API versuchen")
@@ -462,7 +480,7 @@ def main():
     final = dedup_sort(products, args.max if args.max else 0)
     with gzip.open(args.out, "wt", encoding="utf-8", compresslevel=9) as out:
         for m in final:
-            out.write(json.dumps(m, ensure_ascii=False, separators=(",", ":")) + "\n")
+            out.write(json.dumps(slim(m), ensure_ascii=False, separators=(",", ":")) + "\n")
     print(f"FERTIG: {len(final)} Produkte (inkl. Staples/Yazio) → {args.out}", flush=True)
     # Nur-Staples ist kein brauchbarer Katalog – Workflow soll dann nicht committen.
     if len(final) <= len(STAPLES) + 20:

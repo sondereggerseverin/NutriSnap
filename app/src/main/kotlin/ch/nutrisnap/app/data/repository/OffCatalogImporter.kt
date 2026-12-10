@@ -22,7 +22,9 @@ object OffCatalogImporter {
     const val ASSET_NAME = "off_catalog.jsonl.gz"
     private const val PREFS = "off_catalog"
     private const val KEY_VERSION = "imported_version"
-    private const val BATCH = 500
+    // 400k Zeilen in 500er-Schritten wären 800 Transaktionen; jede Insert-Zeile zieht
+    // zusätzlich den FTS-Trigger nach sich.
+    private const val BATCH = 2000
 
     /** Gibt die Anzahl neu importierter Produkte zurück (0 = nichts zu tun). */
     suspend fun importIfNeeded(context: Context): Int {
@@ -76,10 +78,12 @@ object OffCatalogImporter {
             name = name,
             brand = o.str("brand"),
             barcode = o.str("barcode"),
-            calories = o.optDouble("caloriesPer100g").toFloat(),
-            protein = o.optDouble("proteinPer100g").toFloat(),
-            carbs = o.optDouble("carbsPer100g").toFloat(),
-            fat = o.optDouble("fatPer100g").toFloat(),
+            calories = o.optDouble("caloriesPer100g", 0.0).toFloat(),
+            // optDouble ohne Default liefert NaN, wenn der Schlüssel fehlt – das würde
+            // als Nährwert in die DB wandern.
+            protein = o.optDouble("proteinPer100g", 0.0).toFloat(),
+            carbs = o.optDouble("carbsPer100g", 0.0).toFloat(),
+            fat = o.optDouble("fatPer100g", 0.0).toFloat(),
             fiber = o.optDouble("fiberPer100g", 0.0).toFloat(),
             sugar = o.optDouble("sugarPer100g", 0.0).toFloat(),
             salt = o.optDouble("saltPer100g", 0.0).toFloat(),

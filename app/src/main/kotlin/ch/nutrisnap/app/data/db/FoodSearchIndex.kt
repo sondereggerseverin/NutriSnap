@@ -2,6 +2,7 @@ package ch.nutrisnap.app.data.db
 
 import androidx.sqlite.db.SimpleSQLiteQuery
 import androidx.sqlite.db.SupportSQLiteDatabase
+import ch.nutrisnap.app.domain.FoodFuzzy
 import ch.nutrisnap.app.domain.FoodSearchText
 import ch.nutrisnap.app.data.model.FoodItem
 
@@ -80,26 +81,63 @@ internal object FoodSearchIndex {
     suspend fun candidates(
         dao: FoodItemDao,
         query: String,
-        limit: Int = 150,
+        limit: Int = CANDIDATE_LIMIT,
         allowInfix: Boolean = true
     ): List<FoodItem> {
         val found = LinkedHashMap<Int, FoodItem>()
         for (m in FoodSearchText.matchQueries(query)) {
-            val sql = "SELECT food_items.* FROM $TABLE JOIN food_items ON food_items.id = $TABLE.docid " +
-                "WHERE $TABLE MATCH ? LIMIT $limit"
-            runCatching { dao.rawFoodQuery(SimpleSQLiteQuery(sql, arrayOf<Any>(m))) }
+            runCatching { dao.rawFoodQuery(SimpleSQLiteQuery(matchSql(limit), arrayOf<Any>(m))) }
                 .getOrDefault(emptyList()).forEach { found.putIfAbsent(it.id, it) }
         }
         val tokens = FoodSearchText.tokens(query)
         if (allowInfix && found.size < MIN_BEFORE_INFIX && tokens.isNotEmpty() && tokens.sumOf { it.length } >= 3) {
             val where = tokens.joinToString(" AND ") { "($TABLE.name_norm || ' ' || $TABLE.brand_norm) LIKE ?" }
             val sql = "SELECT food_items.* FROM $TABLE JOIN food_items ON food_items.id = $TABLE.docid " +
-                "WHERE $where LIMIT $limit"
+                "WHERE $where $ORDER LIMIT $limit"
             runCatching { dao.rawFoodQuery(SimpleSQLiteQuery(sql, tokens.map { "%$it%" }.toTypedArray<Any>())) }
                 .getOrDefault(emptyList()).forEach { found.putIfAbsent(it.id, it) }
         }
         return found.values.toList()
     }
 
+    /**
+     * Tippfehler-Pfad: verkürzte Präfixe („brokoli" → „bro*") holen Kandidaten, die
+     * Editierdistanz entscheidet. Läuft nur, wenn der normale Weg zu wenig gefunden hat –
+     * die FTS-Anfrage ist indexiert, das Nachfiltern passiert auf höchstens [limit] Zeilen.
+     */
+    suspend fun fuzzyCandidates(
+        dao: FoodItemDao,
+        query: String,
+        limit: Int = CANDIDATE_LIMIT
+    ): List<FoodItem> {
+        val tokens = FoodSearchText.tokens(query)
+        if (tokens.isEmpty()) return emptyList()
+        val found = LinkedHashMap<Int, FoodItem>()
+        // 3 Zeichen deckt Tippfehler ab Position 4 ab; 2 Zeichen fängt Dreher im
+        // dritten Buchstaben ("spagetti" vs. "spaghetti") noch mit.
+        for (prefixLen in intArrayOf(3, 2)) {
+            val match = FoodSearchText.fuzzyPrefixQuery(query, prefixLen) ?: continue
+            runCatching { dao.rawFoodQuery(SimpleSQLiteQuery(matchSql(limit), arrayOf<Any>(match))) }
+                .getOrDefault(emptyList())
+                .filter { FoodFuzzy.matchesAll(tokens, it.name) }
+                .forEach { found.putIfAbsent(it.id, it) }
+            if (found.size >= MIN_BEFORE_INFIX) break
+        }
+        return found.values.toList()
+    }
+
+    /**
+     * Ohne Sortierung schneidet LIMIT bei einem grossen Katalog willkürlich ab – dann
+     * fehlt die naheliegende Zeile in der Auswahl, die anschliessend gerankt wird.
+     * Selbst getrackte und viel gescannte Produkte zuerst, danach der kürzere Name.
+     */
+    private const val ORDER =
+        "ORDER BY food_items.timesUsed DESC, food_items.popularity DESC, LENGTH(food_items.name) ASC"
+
+    private fun matchSql(limit: Int) =
+        "SELECT food_items.* FROM $TABLE JOIN food_items ON food_items.id = $TABLE.docid " +
+            "WHERE $TABLE MATCH ? $ORDER LIMIT $limit"
+
     private const val MIN_BEFORE_INFIX = 15
+    private const val CANDIDATE_LIMIT = 400
 }

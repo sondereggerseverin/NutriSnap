@@ -7,9 +7,9 @@ on:
         required: true
         default: "switzerland,germany,austria"
       max_products:
-        description: "Maximale Produktzahl (nach Popularität geschnitten, Standard 80000)"
+        description: "Maximale Produktzahl (nach Popularität geschnitten, Standard 400000)"
         required: true
-        default: "80000"
+        default: "400000"
       source:
         description: "parquet = OFF food.parquet via DuckDB (empfohlen), dump = JSONL-Dump (13 GB, langsam), api = REST (limitiert)"
         required: true

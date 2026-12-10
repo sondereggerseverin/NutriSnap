@@ -10,6 +10,7 @@ import ch.nutrisnap.app.data.model.FoodSource
  *
  *  Textmatch:  exakt 1000 · beginnt mit 800 · alle Tokens Wortanfang 600 (+50 erstes Wort)
  *              · Kompositum zusammengeschrieben 600 · Teilstring 350 · Name+Marke 250
+ *              · Näherung (Tippfehler) 200
  *  Bonus:      exaktes Wort +30/Token (nur Mehrwort) · generisch (ohne Marke/Barcode) +40/+20
  *              · Popularität bis +150 · eigene Nutzung bis +240 · USDA/Swiss/BLS +20
  *  Malus:      lange Namen bis −40 · ohne Nährwerte −400 · KI-Schätzung −300
@@ -32,6 +33,9 @@ object FoodRanker {
             nameJ.replace(" ", "").contains(qCompact) -> 600
             queryTokens.all { nameJ.contains(it) } -> 350
             queryTokens.all { nameJ.contains(it) || brand.contains(it) } -> 250
+            // Näherungstreffer: über WEAK (100), damit der Filter sie durchlässt, aber
+            // klar unter einem echten Teilstring-Treffer (350).
+            FoodFuzzy.matchesAll(queryTokens, item.name) -> 200
             else -> queryTokens.count { nameJ.contains(it) || brand.contains(it) } * 100 / queryTokens.size
         }
 
