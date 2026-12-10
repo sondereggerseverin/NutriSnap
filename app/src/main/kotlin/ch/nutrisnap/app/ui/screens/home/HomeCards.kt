@@ -586,7 +586,7 @@ internal fun MealRowItem(meal: MealOverview, onClick: () -> Unit, onQuickAdd: ()
                     Text(
                         "${meal.kcal.toInt()} kcal · ${meal.count} ${if (meal.count == 1) "Eintrag" else "Einträge"}",
                         fontSize = NutriFont.Caption,
-                        color = if (meal.count > 0) meal.color else MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (meal.count > 0) accent else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }

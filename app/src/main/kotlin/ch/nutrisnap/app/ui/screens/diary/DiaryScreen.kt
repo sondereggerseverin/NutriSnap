@@ -834,6 +834,7 @@ private fun DiaryEntryRow(
 ) {
     var showConfirm by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
     val diaryIconBtnSize = NutriTouchTarget.min
 
     // Menge: recipeGrams hat Vorrang (Komponenten); sonst Portionen bei Rezept/Manual/
