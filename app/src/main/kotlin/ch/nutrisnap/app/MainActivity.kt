@@ -136,36 +136,6 @@ class MainActivity : ComponentActivity() {
         setContent {
             NutriSnapTheme {
                 val authVm: AuthViewModel = viewModel()
-                // ─── DEV: Anmeldung deaktivieren ──────────────────────────────────────────
-                // true  = Anmeldung aktiv (normal)
-                // false = Anmeldung übersprungen (dev/debug)
-                val AUTH_ENABLED = true
-
-                if (!AUTH_ENABLED) {
-                    // Skip auth entirely — go straight to main content
-                    val networkMonitor2 = remember { NetworkMonitor(this) }
-                    val isOnline2 by networkMonitor2.isOnline.collectAsStateWithLifecycle(initialValue = true)
-                    val hcVm2: HealthConnectViewModel = viewModel()
-                    LaunchedEffect(Unit) { healthConnectViewModel = hcVm2 }
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        Column(modifier = Modifier.fillMaxSize()) {
-                            OfflineBanner(isOnline = isOnline2)
-                            MainScaffold(
-                                sharedUrl = sharedUrl,
-                                sharedBatchUrls = sharedBatchUrls,
-                                sharedRecipeJson = sharedRecipeJson,
-                                hcVm = hcVm2,
-                                onRequestHealthPermission = {
-                                    healthConnectPermLauncher.launch(HealthConnectManager.REQUESTABLE_PERMISSIONS)
-                                }
-                            )
-                        }
-                        // Overlay: nimmt keinen Layout-Platz, schwebt über dem Content
-                        SyncStatusBanner()
-                    }
-                    return@NutriSnapTheme
-                }
-
                 val isLoggedIn by authVm.isLoggedIn.collectAsStateWithLifecycle()
 
                 when (isLoggedIn) {

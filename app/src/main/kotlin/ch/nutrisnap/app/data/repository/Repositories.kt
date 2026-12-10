@@ -21,9 +21,6 @@ import ch.nutrisnap.app.domain.FoodSearchText
 import ch.nutrisnap.app.domain.RecipeScraper
 import ch.nutrisnap.app.domain.SearchUtils
 import ch.nutrisnap.app.ui.screens.settings.notifDataStore
-import ch.nutrisnap.app.ui.theme.KEY_RECIPE_FAST_AI_PARSE
-import ch.nutrisnap.app.ui.theme.KEY_RECIPE_FAST_SCRAPE
-import ch.nutrisnap.app.ui.theme.KEY_RECIPE_PERSISTENT_CACHE
 import ch.nutrisnap.app.ui.theme.KEY_RECIPE_VIDEO_TRANSCRIPT
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -944,27 +941,21 @@ class RecipeRepository(db: NutriDatabase, private val context: Context) {
             }
         }
 
-        // Default-Import ist schnell (fastScrape/fastAi an). Gründlicher Button
-        // (highQuality) und Settings-Toggle „aus“ stellen den alten, gründlicheren
-        // Pfad wieder her.
+        // Der Standard-Import ist zeitbegrenzt (schnelles Scraping und KI-Parsing);
+        // den gründlichen Pfad gibt es über den Button „Gründlicher“ (highQuality).
+        // Das war früher je ein Settings-Schalter – beide standen auf „an“, und der
+        // langsame Pfad ist über den Button sowieso erreichbar.
         val prefs = runCatching {
             context.notifDataStore.data.first()
         }.getOrNull()
-        val prefFastAi = prefs?.get(KEY_RECIPE_FAST_AI_PARSE) ?: true
-        val prefFastScrape = prefs?.get(KEY_RECIPE_FAST_SCRAPE) ?: true
-        val persistentCache = prefs?.get(KEY_RECIPE_PERSISTENT_CACHE) ?: true
         val videoTranscript = prefs?.get(KEY_RECIPE_VIDEO_TRANSCRIPT) ?: false
-        // highQuality: voller Race + Retry + ggf. Transcript; nie fast-Shortcuts.
-        val effectiveFastScrape = if (highQuality) false else prefFastScrape
-        val effectiveFastAi = if (highQuality) false else prefFastAi
-        val useTranscript = videoTranscript || highQuality
         val result = scraper.scrape(
             url,
             onProgress,
-            fastScrape = effectiveFastScrape,
-            fastAi = effectiveFastAi,
-            persistentCache = persistentCache && !highQuality,
-            videoTranscript = useTranscript,
+            fastScrape = !highQuality,
+            fastAi = !highQuality,
+            persistentCache = !highQuality,
+            videoTranscript = videoTranscript || highQuality,
             highQuality = highQuality
         )
         if (result.success && result.recipe != null) {

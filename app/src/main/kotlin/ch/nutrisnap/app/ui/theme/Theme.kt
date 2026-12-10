@@ -476,15 +476,6 @@ val KEY_RECIPE_GRID_DENSITY = intPreferencesKey("recipe_grid_density")
  */
 val KEY_RECIPE_GRID_COLUMNS = intPreferencesKey("recipe_grid_columns")
 
-/**
- * Rezept-Import-Experimente (default aus = bisheriges Verhalten).
- * Fast AI: Groq openai/gpt-oss-20b statt openai/gpt-oss-120b.
- * Fast Scrape: kürzerer Instagram-Race-Timeout, weniger Late-Mirrors.
- */
-val KEY_RECIPE_FAST_AI_PARSE = androidx.datastore.preferences.core.booleanPreferencesKey("recipe_fast_ai_parse")
-val KEY_RECIPE_FAST_SCRAPE = androidx.datastore.preferences.core.booleanPreferencesKey("recipe_fast_scrape")
-/** Persistenter Caption-Cache über App-Neustart (default an). */
-val KEY_RECIPE_PERSISTENT_CACHE = androidx.datastore.preferences.core.booleanPreferencesKey("recipe_persistent_cache")
 /** Bei schwacher Caption Video via Groq-Whisper transkribieren (default aus). */
 val KEY_RECIPE_VIDEO_TRANSCRIPT = androidx.datastore.preferences.core.booleanPreferencesKey("recipe_video_transcript")
 

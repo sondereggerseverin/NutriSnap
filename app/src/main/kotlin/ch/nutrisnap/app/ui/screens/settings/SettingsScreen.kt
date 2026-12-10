@@ -50,9 +50,6 @@ import ch.nutrisnap.app.ui.theme.KEY_MANUAL_ACTIVITY_ENABLED
 import ch.nutrisnap.app.ui.theme.KEY_AGGRESSIVE_SPORT_DAY
 import ch.nutrisnap.app.ui.theme.KEY_RECIPE_GRID_DENSITY
 import ch.nutrisnap.app.ui.theme.KEY_RECIPE_GRID_COLUMNS
-import ch.nutrisnap.app.ui.theme.KEY_RECIPE_FAST_AI_PARSE
-import ch.nutrisnap.app.ui.theme.KEY_RECIPE_FAST_SCRAPE
-import ch.nutrisnap.app.ui.theme.KEY_RECIPE_PERSISTENT_CACHE
 import ch.nutrisnap.app.ui.theme.KEY_RECIPE_VIDEO_TRANSCRIPT
 import ch.nutrisnap.app.ui.theme.KEY_MEAL_PHOTO_SUMMARY
 import ch.nutrisnap.app.ui.theme.KEY_DISH_NAME_AI_ESTIMATE
@@ -346,45 +343,12 @@ fun SettingsScreen(
                 }
                 SettingsCard(title = "Rezept-Import", icon = Icons.Default.Bolt) {
                     Text(
-                        "Standard = schneller Import. Ausschalten stellt den gründlicheren (längeren) Pfad wieder her. Nach dem Import gibt es zusätzlich den Button „Gründlicher“.",
+                        "Der Import läuft zeitbegrenzt. Reicht das Ergebnis nicht, gibt es danach den Button „Gründlicher“ – der nimmt sich die volle Zeit.",
                         fontSize = NutriFont.Small,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(NutriSpacing.sm))
-                    val fastAi = prefs?.get(KEY_RECIPE_FAST_AI_PARSE) ?: true
-                    val fastScrape = prefs?.get(KEY_RECIPE_FAST_SCRAPE) ?: true
-                    SettingsSwitchRow(
-                        title = "Schnelles KI-Parsing",
-                        subtitle = "Groq 8B Instant statt 70B (oft ~1 s, etwas weniger präzise)",
-                        checked = fastAi,
-                        onCheckedChange = { checked ->
-                            scope.launch {
-                                context.notifDataStore.edit { it[KEY_RECIPE_FAST_AI_PARSE] = checked }
-                            }
-                        }
-                    )
-                    SettingsSwitchRow(
-                        title = "Schnelle Link-Extraktion",
-                        subtitle = "Kürzerer Timeout, weniger WebViews/Mirrors (IG). Aus = wie früher, gründlicher",
-                        checked = fastScrape,
-                        onCheckedChange = { checked ->
-                            scope.launch {
-                                context.notifDataStore.edit { it[KEY_RECIPE_FAST_SCRAPE] = checked }
-                            }
-                        }
-                    )
-                    val persistentCache = prefs?.get(KEY_RECIPE_PERSISTENT_CACHE) ?: true
                     val videoTranscript = prefs?.get(KEY_RECIPE_VIDEO_TRANSCRIPT) ?: false
-                    SettingsSwitchRow(
-                        title = "Caption-Cache speichern",
-                        subtitle = "Gleiche Links nach App-Neustart ohne erneutes Scraping",
-                        checked = persistentCache,
-                        onCheckedChange = { checked ->
-                            scope.launch {
-                                context.notifDataStore.edit { it[KEY_RECIPE_PERSISTENT_CACHE] = checked }
-                            }
-                        }
-                    )
                     SettingsSwitchRow(
                         title = "Video-Transkript (Whisper)",
                         subtitle = "Bei dünner Caption Audio/Video transkribieren (langsamer, Groq)",
