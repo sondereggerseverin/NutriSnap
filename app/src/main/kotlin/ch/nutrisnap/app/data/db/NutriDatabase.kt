@@ -84,7 +84,7 @@ interface UserProfileDao {
         InventoryItem::class,
         ch.nutrisnap.app.data.db.entity.SyncQueueEntry::class
     ],
-    version = 48,
+    version = 49,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -905,6 +905,29 @@ abstract class NutriDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Lebensmittel-Suche: Spalte für die vorberechneten Suchbegriffe und Neuanlage
+         * des Volltextindex als FTS5 (bm25-Relevanz, dritte Spalte `terms`).
+         *
+         * Der Index wird hier nur verworfen, nicht neu gefüllt: das übernimmt
+         * [FoodSearchIndex.ensure] bzw. – bei grossem Katalog – der Hintergrund-Lauf in
+         * [ch.nutrisnap.app.data.repository.SearchIndexMaintenance]. Ein Aufbau über
+         * 285 000 Zeilen in der Migration würde den App-Start blockieren.
+         */
+        private val MIGRATION_48_49 = object : Migration(48, 49) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE food_items ADD COLUMN searchTerms TEXT DEFAULT NULL")
+                runCatching {
+                    for (t in listOf("food_search_ai", "food_search_ad", "food_search_au")) {
+                        db.execSQL("DROP TRIGGER IF EXISTS $t")
+                    }
+                    db.execSQL("DROP TABLE IF EXISTS ${FoodSearchIndex.TABLE}")
+                    SearchVocab.createStructure(db)
+                    db.execSQL("DELETE FROM ${SearchVocab.TABLE}")
+                }
+            }
+        }
+
         fun getInstance(context: Context): NutriDatabase =
             INSTANCE ?: synchronized(this) {
                 Room.databaseBuilder(
@@ -923,7 +946,8 @@ abstract class NutriDatabase : RoomDatabase() {
                         MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32,
                         MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36,
                         MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41,
-                        MIGRATION_41_42, MIGRATION_42_43, MIGRATION_43_44, MIGRATION_44_45, MIGRATION_45_46, MIGRATION_46_47, MIGRATION_47_48
+                        MIGRATION_41_42, MIGRATION_42_43, MIGRATION_43_44, MIGRATION_44_45, MIGRATION_45_46, MIGRATION_46_47, MIGRATION_47_48,
+                        MIGRATION_48_49
                     )
                     .addCallback(object : RoomDatabase.Callback() {
                         // Neuinstallation: keine Migration → Index hier anlegen

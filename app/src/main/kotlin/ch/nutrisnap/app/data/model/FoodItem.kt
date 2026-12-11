@@ -92,7 +92,16 @@ data class FoodItem(
     val completenessScore: Int = 0,
     val timesUsed: Int = 0,
     /** Beliebtheit 0–100 aus dem OFF-Katalog (log-skalierte Scan-Zahl); Ranking-Signal der Suche. */
-    val popularity: Int = 0
+    val popularity: Int = 0,
+    /**
+     * Zusätzliche Suchbegriffe für den Volltextindex: zerlegte Komposita, Synonyme,
+     * Schreibvarianten (siehe [ch.nutrisnap.app.domain.GermanSearchTerms]). Einmal
+     * beim Einfügen berechnet, damit die Suche nicht bei jeder Anfrage raten muss.
+     *
+     * `null` heisst "noch nicht berechnet" (Zeilen aus einer älteren App-Version);
+     * ein leerer String heisst "berechnet, keine Zusatzbegriffe".
+     */
+    val searchTerms: String? = null
 )
 
 enum class FoodSource {

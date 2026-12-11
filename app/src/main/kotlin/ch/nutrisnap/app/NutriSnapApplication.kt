@@ -9,6 +9,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import ch.nutrisnap.app.data.repository.OffCatalogImporter
+import ch.nutrisnap.app.data.repository.SearchIndexMaintenance
 import ch.nutrisnap.app.data.api.GroqApiKey
 import ch.nutrisnap.app.ui.screens.settings.notifDataStore
 import ch.nutrisnap.app.ui.theme.UiPrefsBootstrap
@@ -52,10 +53,15 @@ class NutriSnapApplication : Application() {
         // Sync-Outbox: offene Pushes aus der letzten Sitzung einplanen, sobald Netz da ist
         SyncQueueWorker.init(this)
 
-        // Lokaler OFF-Katalog (CH/DE/AT) einmalig im Hintergrund importieren.
+        // Lokaler OFF-Katalog (CH/DE/AT) einmalig im Hintergrund importieren, danach
+        // Suchindex und Wortschatz nachziehen (bei einem App-Update mit neuer
+        // Index-Variante ist beides leer; der Room-Callback füllt es nicht, um den
+        // App-Start nicht zu blockieren).
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             runCatching { OffCatalogImporter.importIfNeeded(applicationContext) }
                 .onFailure { CrashLogger.recordError(this@NutriSnapApplication, "OffCatalogImporter", "Import fehlgeschlagen", it) }
+            runCatching { SearchIndexMaintenance.ensureFilled(applicationContext) }
+                .onFailure { CrashLogger.recordError(this@NutriSnapApplication, "SearchIndex", "Indexaufbau fehlgeschlagen", it) }
         }
 
         val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
