@@ -27,7 +27,7 @@ object FoodEmoji {
         Rule("🍪", listOf("keks", "cookie", "biscuit")),
         Rule("🍫", listOf("schokolade", "schoko", "riegel", "praline", "kakao", "cacao", "cocoa")),
         Rule("🍨", listOf("glace", "speiseeis", "ice cream", "gelato"), wordStart = listOf("eis ", "eiscreme")),
-        Rule("🥤", listOf("proteinpulver", "protein pulver", "whey", "eiweiss", "eiweiß", "shake", "smoothie", "limonade", "cola", "eistee", "saft", "sirup", "energy drink", "red bull", "energydrink", "isotonisch", "sportgetränk")),
+        Rule("🥤", listOf("proteinpulver", "protein pulver", "whey", "eiweisspulver", "eiweiss pulver", "eiweissshake", "eiweissdrink", "shake", "smoothie", "limonade", "cola", "eistee", "saft", "sirup", "energy drink", "red bull", "energydrink", "isotonisch", "sportgetränk")),
         Rule("🥣", listOf("joghurt", "yogurt", "quark", "skyr", "müesli", "müsli", "haferflocken", "porridge", "oats", "cornflakes", "granola", "bircher")),
         Rule("🥨", listOf("brezel", "bretzel", "laugen")),
         Rule("🍘", listOf("cracker", "reiswaffel", "maiswaffel", "knäckebrot", "zwieback")),

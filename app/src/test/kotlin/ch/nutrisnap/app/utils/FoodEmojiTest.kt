@@ -23,11 +23,12 @@ class FoodEmojiTest {
     }
 
     @Test
-    fun `Wortanfang - Reis und Ei ja, Eiweissmehl nein`() {
+    fun `Wortanfang - Reis und Ei ja, Eiweissmehl kein Ei`() {
         assertEquals("🍚", FoodEmoji.forName("Reis, gekocht"))
         assertEquals("🍚", FoodEmoji.forName("Vollkorn Reis"))
         assertEquals("🍓", FoodEmoji.forName("Preiselbeeren"))
-        assertNull(FoodEmoji.forName("Eiweissmehl"))
+        // Mehl statt Ei: der Wortanfang "ei" darf nicht greifen.
+        assertEquals("🌾", FoodEmoji.forName("Eiweissmehl"))
         assertEquals("🥚", FoodEmoji.forName("Ei, gekocht"))
     }
 
