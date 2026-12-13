@@ -142,7 +142,11 @@ object SyncManager {
             carbsGoalG = local.carbsGoalG,
             fatGoalG = local.fatGoalG,
             activityFactor = local.activityFactor,
-            sex = local.sex
+            sex = local.sex,
+            birthDateStr = local.birthDateStr,
+            fitnessGoal = local.fitnessGoal,
+            targetWeightKg = local.targetWeightKg,
+            weeklyTargetLossKg = local.weeklyTargetLossKg
         )
     }
 
@@ -202,7 +206,11 @@ object SyncManager {
                 carbsGoalG = local.carbsGoalG,
                 fatGoalG = local.fatGoalG,
                 activityFactor = local.activityFactor,
-                sex = local.sex
+                sex = local.sex,
+                birthDateStr = local.birthDateStr,
+                fitnessGoal = local.fitnessGoal,
+                targetWeightKg = local.targetWeightKg,
+                weeklyTargetLossKg = local.weeklyTargetLossKg
             )
             return
         }
@@ -221,7 +229,11 @@ object SyncManager {
                 fatGoalG = remote.fatGoalG,
                 activityFactor = remote.activityFactor,
                 sex = runCatching { Sex.valueOf(remote.sex) }.getOrDefault(Sex.UNSPECIFIED).name,
-                applianceModel = localApplianceModel
+                applianceModel = localApplianceModel,
+                birthDateStr = remote.birthDateStr,
+                fitnessGoal = remote.fitnessGoal ?: "MAINTAIN",
+                targetWeightKg = remote.targetWeightKg,
+                weeklyTargetLossKg = remote.weeklyTargetLossKg
             )
         )
     }
@@ -253,7 +265,8 @@ object SyncManager {
                     dao.insert(
                         DiaryEntry(
                             id = row.localId,
-                            foodItemId = ch.nutrisnap.app.data.model.MANUAL_FOOD_ITEM_ID,
+                            foodItemId = row.foodItemId
+                                ?: ch.nutrisnap.app.data.model.MANUAL_FOOD_ITEM_ID,
                             foodName = row.foodName,
                             amountGrams = row.amountGrams,
                             mealType = mealType,
@@ -261,7 +274,17 @@ object SyncManager {
                             calories = row.calories,
                             protein = row.protein,
                             carbs = row.carbs,
-                            fat = row.fat
+                            fat = row.fat,
+                            fiber = row.fiber ?: 0f,
+                            sugar = row.sugar ?: 0f,
+                            saturatedFat = row.saturatedFat ?: 0f,
+                            salt = row.salt ?: 0f,
+                            sodium = row.sodium ?: 0f,
+                            sortOrder = row.sortOrder ?: 0,
+                            recipeGrams = row.recipeGrams,
+                            matchedRecipeId = row.matchedRecipeId,
+                            matchedCustomFoodId = row.matchedCustomFoodId,
+                            snapshotImageUrl = row.snapshotImageUrl
                         )
                     )
                     localFingerprints.add(fingerprint)
@@ -274,7 +297,8 @@ object SyncManager {
                 }
                 val newId = dao.insert(
                     DiaryEntry(
-                        foodItemId = ch.nutrisnap.app.data.model.MANUAL_FOOD_ITEM_ID,
+                        foodItemId = row.foodItemId
+                            ?: ch.nutrisnap.app.data.model.MANUAL_FOOD_ITEM_ID,
                         foodName = row.foodName,
                         amountGrams = row.amountGrams,
                         mealType = mealType,
@@ -282,7 +306,17 @@ object SyncManager {
                         calories = row.calories,
                         protein = row.protein,
                         carbs = row.carbs,
-                        fat = row.fat
+                        fat = row.fat,
+                        fiber = row.fiber ?: 0f,
+                        sugar = row.sugar ?: 0f,
+                        saturatedFat = row.saturatedFat ?: 0f,
+                        salt = row.salt ?: 0f,
+                        sodium = row.sodium ?: 0f,
+                        sortOrder = row.sortOrder ?: 0,
+                        recipeGrams = row.recipeGrams,
+                        matchedRecipeId = row.matchedRecipeId,
+                        matchedCustomFoodId = row.matchedCustomFoodId,
+                        snapshotImageUrl = row.snapshotImageUrl
                     )
                 )
                 localFingerprints.add(fingerprint)

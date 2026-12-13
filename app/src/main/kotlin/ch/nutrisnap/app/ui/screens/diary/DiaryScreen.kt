@@ -102,6 +102,9 @@ private fun CompactDayOverview(
     carbs: Float,
     fat: Float,
     fiber: Float = 0f,
+    waterMl: Int? = null,
+    waterGoalMl: Int = 2500,
+    onAddWater: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val progress  = (calories / goal.coerceAtLeast(1f)).coerceIn(0f, 1f)
@@ -165,6 +168,37 @@ private fun CompactDayOverview(
                 MiniMacroStat("Fett", fat, NutriColors.fat, Modifier.weight(1f))
                 MiniMacroStat("Ballast.", fiber, NutriColors.fiber, Modifier.weight(1f))
             }
+
+            // Wasser als Zeile statt als eigene Karte darüber: dieselbe Information,
+            // eine Kartenhöhe weniger über dem Tagebuch.
+            if (waterMl != null) {
+                Spacer(Modifier.height(NutriSpacing.sm))
+                HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                Spacer(Modifier.height(NutriSpacing.sm))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("💧", fontSize = NutriFont.Body)
+                    Spacer(Modifier.width(NutriSpacing.sm))
+                    Text(
+                        "%.1f / %.1f l".format(waterMl / 1000f, waterGoalMl / 1000f),
+                        fontSize = NutriFont.Body,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(Modifier.width(NutriSpacing.md))
+                    LinearProgressIndicator(
+                        progress = { (waterMl.toFloat() / waterGoalMl.coerceAtLeast(1)).coerceIn(0f, 1f) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(NutriRadius.xs)),
+                        color = NutriColors.water,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                        strokeCap = androidx.compose.ui.graphics.StrokeCap.Round
+                    )
+                    Spacer(Modifier.width(NutriSpacing.sm))
+                    TextButton(onClick = onAddWater) { Text("+250", fontSize = NutriFont.Small) }
+                }
+            }
         }
     }
 }
@@ -211,6 +245,9 @@ fun DiaryScreen(
 ) {
     val state by vm.uiState.collectAsStateWithLifecycle()
     var showAddSheet by remember { mutableStateOf(autoOpenAdd || autoOpenScanner) }
+    // Beim Tippen auf das Plus einer Mahlzeit startet das Hinzufügen direkt in dieser
+    // Mahlzeit, statt sie im Blatt umstellen zu müssen.
+    var addSheetMeal by remember { mutableStateOf<MealType?>(null) }
     // BUG-FIX: showAddSheet wurde bisher nur beim Erstellen der Compose-Instanz aus
     // autoOpenAdd/autoOpenScanner initialisiert. Da NavHost Tab-Instanzen bei
     // Tab-Wechseln wiederverwendet (restoreState/saveState), blieb bei erneutem
@@ -302,18 +339,8 @@ fun DiaryScreen(
                     onCopyYesterday = copyYesterdayAction
                 )
             }
-            if (mealPrefs?.get(ch.nutrisnap.app.ui.theme.KEY_WATER_TRACKER_ENABLED) ?: true) {
             item {
-                ch.nutrisnap.app.ui.screens.home.WaterTrackerCard(
-                    waterMl = state.waterMl,
-                    goalMl = state.waterGoalMl,
-                    onAdd250 = { vm.addWater(250) },
-                    onAdd = { vm.addWater(it) },
-                    modifier = Modifier.padding(horizontal = NutriSpacing.lg, vertical = NutriSpacing.xs)
-                )
-            }
-            }
-            item {
+                val waterEnabled = mealPrefs?.get(ch.nutrisnap.app.ui.theme.KEY_WATER_TRACKER_ENABLED) ?: true
                 CompactDayOverview(
                     calories = state.totalCalories,
                     goal = state.calorieGoal,
@@ -321,6 +348,9 @@ fun DiaryScreen(
                     carbs = state.totalCarbs,
                     fat      = state.totalFat,
                     fiber    = state.totalFiber,
+                    waterMl  = if (waterEnabled) state.waterMl else null,
+                    waterGoalMl = state.waterGoalMl,
+                    onAddWater = { vm.addWater(250) },
                     modifier = Modifier.padding(horizontal = NutriSpacing.lg, vertical = NutriSpacing.xs)
                 )
             }
@@ -425,6 +455,25 @@ fun DiaryScreen(
                                             onDismissRequest = { headerMenu = false }
                                         ) {
                                             DropdownMenuItem(
+                                                text = {
+                                                    Text(
+                                                        if (expandedNutrition == meal) "Nährwerte ausblenden"
+                                                        else "Nährwerte anzeigen"
+                                                    )
+                                                },
+                                                onClick = {
+                                                    headerMenu = false
+                                                    expandedNutrition = if (expandedNutrition == meal) null else meal
+                                                },
+                                                leadingIcon = {
+                                                    Icon(
+                                                        if (expandedNutrition == meal) Icons.Default.ExpandLess
+                                                        else Icons.Default.ExpandMore,
+                                                        null
+                                                    )
+                                                }
+                                            )
+                                            DropdownMenuItem(
                                                 text = { Text("Auf mehrere Tage kopieren…") },
                                                 onClick = { headerMenu = false; scheduleMeal = meal },
                                                 leadingIcon = { Icon(Icons.Default.ContentCopy, null) }
@@ -448,13 +497,13 @@ fun DiaryScreen(
                                         }
                                     }
                                     IconButton(
-                                        onClick = { expandedNutrition = if (expandedNutrition == meal) null else meal },
+                                        onClick = { addSheetMeal = meal; showAddSheet = true },
                                         modifier = Modifier.size(headerBtnSize)
                                     ) {
                                         Icon(
-                                            if (expandedNutrition == meal) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                            contentDescription = "Nährwerte anzeigen",
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            Icons.Default.Add,
+                                            contentDescription = "Zu ${meal.label()} hinzufügen",
+                                            tint = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.size(NutriTouchTarget.icon)
                                         )
                                     }
@@ -578,11 +627,11 @@ fun DiaryScreen(
 
     if (showAddSheet) AddFoodSheet(
         vm = vm,
-        initialMeal = initialMeal,
+        initialMeal = addSheetMeal ?: initialMeal,
         autoOpenScanner = autoOpenScanner,
         onNavigateToPhotoScan = {
             showAddSheet = false
-            onNavigateToPhotoScan(initialMeal ?: defaultMealForNow())
+            onNavigateToPhotoScan(addSheetMeal ?: initialMeal ?: defaultMealForNow())
         },
         onNavigateToLabelScan = { barcode ->
             showAddSheet = false
@@ -592,7 +641,7 @@ fun DiaryScreen(
             showAddSheet = false
             onNavigateToManualProduct(barcode)
         },
-        onDismiss = { showAddSheet = false }
+        onDismiss = { showAddSheet = false; addSheetMeal = null }
     )
 
     detailEntry?.let { entry ->

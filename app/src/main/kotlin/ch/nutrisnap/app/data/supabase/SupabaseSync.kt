@@ -25,7 +25,20 @@ data class DiaryEntryDto(
     val protein: Float,
     val carbs: Float,
     val fat: Float,
-    @SerialName("local_id") val localId: Long? = null
+    @SerialName("local_id") val localId: Long? = null,
+    // Bisher sicherte die Cloud nur Name, Menge und die vier Hauptwerte – beim
+    // Wiederherstellen fehlten Ballaststoffe, Zucker, Salz, Foto und Rezeptbezug.
+    val fiber: Float? = null,
+    val sugar: Float? = null,
+    @SerialName("saturated_fat") val saturatedFat: Float? = null,
+    val salt: Float? = null,
+    val sodium: Float? = null,
+    @SerialName("food_item_id") val foodItemId: Int? = null,
+    @SerialName("matched_recipe_id") val matchedRecipeId: Long? = null,
+    @SerialName("matched_custom_food_id") val matchedCustomFoodId: Int? = null,
+    @SerialName("snapshot_image_url") val snapshotImageUrl: String? = null,
+    @SerialName("recipe_grams") val recipeGrams: Float? = null,
+    @SerialName("sort_order") val sortOrder: Int? = null
 )
 
 @Serializable
@@ -108,6 +121,10 @@ data class UserProfileDto(
     @SerialName("fat_goal_g") val fatGoalG: Float = 65f,
     @SerialName("activity_factor") val activityFactor: Float = 1.55f,
     val sex: String = "UNSPECIFIED",
+    @SerialName("birth_date_str") val birthDateStr: String? = null,
+    @SerialName("fitness_goal") val fitnessGoal: String? = null,
+    @SerialName("target_weight_kg") val targetWeightKg: Float? = null,
+    @SerialName("weekly_target_loss_kg") val weeklyTargetLossKg: Float? = null,
     @SerialName("updated_at") val updatedAt: Long = System.currentTimeMillis()
 )
 
@@ -162,7 +179,18 @@ object SupabaseSync {
                 protein = entry.protein,
                 carbs = entry.carbs,
                 fat = entry.fat,
-                localId = entry.id
+                localId = entry.id,
+                fiber = entry.fiber,
+                sugar = entry.sugar,
+                saturatedFat = entry.saturatedFat,
+                salt = entry.salt,
+                sodium = entry.sodium,
+                foodItemId = entry.foodItemId,
+                matchedRecipeId = entry.matchedRecipeId,
+                matchedCustomFoodId = entry.matchedCustomFoodId,
+                snapshotImageUrl = entry.snapshotImageUrl,
+                recipeGrams = entry.recipeGrams,
+                sortOrder = entry.sortOrder
             )
         ) { onConflict = "user_id,local_id" }
     }
@@ -360,7 +388,11 @@ object SupabaseSync {
         carbsGoalG: Float,
         fatGoalG: Float,
         activityFactor: Float,
-        sex: String
+        sex: String,
+        birthDateStr: String? = null,
+        fitnessGoal: String? = null,
+        targetWeightKg: Float? = null,
+        weeklyTargetLossKg: Float? = null
     ) {
         val uid = userId() ?: return
         sb.postgrest["user_profiles"].upsert(
@@ -374,7 +406,11 @@ object SupabaseSync {
                 carbsGoalG = carbsGoalG,
                 fatGoalG = fatGoalG,
                 activityFactor = activityFactor,
-                sex = sex
+                sex = sex,
+                birthDateStr = birthDateStr,
+                fitnessGoal = fitnessGoal,
+                targetWeightKg = targetWeightKg,
+                weeklyTargetLossKg = weeklyTargetLossKg
             )
         ) { onConflict = "user_id" }
     }
