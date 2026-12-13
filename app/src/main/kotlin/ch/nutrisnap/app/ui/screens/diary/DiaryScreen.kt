@@ -156,44 +156,49 @@ private fun CompactDayOverview(
 
             Spacer(Modifier.height(NutriSpacing.sm))
 
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                MiniMacroStat("Protein", protein, NutriColors.protein)
-                MiniMacroStat("Kohlenh.", carbs, NutriColors.carbs)
-                MiniMacroStat("Fett", fat, NutriColors.fat)
-                MiniMacroStat("Ballast.", fiber, NutriColors.fiber)
+            Row(Modifier.fillMaxWidth()) {
+                // Gleich breite Spalten: nebeneinander gesetzt sind dreistellige
+                // Gramm-Werte umgebrochen und die Ballaststoffe in die nächste Zeile
+                // gerutscht.
+                MiniMacroStat("Protein", protein, NutriColors.protein, Modifier.weight(1f))
+                MiniMacroStat("Kohlenh.", carbs, NutriColors.carbs, Modifier.weight(1f))
+                MiniMacroStat("Fett", fat, NutriColors.fat, Modifier.weight(1f))
+                MiniMacroStat("Ballast.", fiber, NutriColors.fiber, Modifier.weight(1f))
             }
         }
     }
 }
 
 @Composable
-private fun MiniMacroStat(label: String, grams: Float, color: Color) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier
-                .size(6.dp)
-                .clip(androidx.compose.foundation.shape.CircleShape)
-                .background(color)
-        )
-        Spacer(Modifier.width(5.dp))
-        Text(
-            "${grams.toInt()}g",
-            fontSize = NutriFont.Body,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        Spacer(Modifier.width(3.dp))
+private fun MiniMacroStat(label: String, grams: Float, color: Color, modifier: Modifier = Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(6.dp)
+                    .clip(androidx.compose.foundation.shape.CircleShape)
+                    .background(color)
+            )
+            Spacer(Modifier.width(5.dp))
+            Text(
+                "${grams.toInt()}g",
+                fontSize = NutriFont.Body,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1
+            )
+        }
         Text(
             label,
             fontSize = NutriFont.Caption,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun DiaryScreen(
     vm: DiaryViewModel = viewModel(),
@@ -368,7 +373,10 @@ fun DiaryScreen(
                 mealOrder.forEach { meal ->
                     val mealEntries = grouped[meal] ?: return@forEach
                     val mealKcal = mealEntries.sumOf { it.calories.toInt() }
-                    item {
+                    // Haftende Kopfzeile: beim Scrollen durch lange Mahlzeiten bleibt
+                    // sichtbar, in welcher Mahlzeit man gerade ist.
+                    stickyHeader(key = "meal_header_${meal.name}") {
+                      Box(Modifier.background(MaterialTheme.colorScheme.background)) {
                         SectionHeader(
                             title  = meal.label(),
                             action = {
@@ -444,6 +452,7 @@ fun DiaryScreen(
                                 }
                             }
                         )
+                      }
                     }
                     if (expandedNutrition == meal) {
                         item(key = "meal_nutrition_${meal.name}") {
@@ -756,9 +765,6 @@ private fun DateNavigator(
             Modifier.align(Alignment.Center),
             verticalAlignment = Alignment.CenterVertically
         ) {
-        IconButton(onClick = { onPick(date.minusDays(7)) }) {
-            Icon(Icons.Default.KeyboardDoubleArrowLeft, "−7 Tage")
-        }
         IconButton(onClick = onPrev) {
             Icon(Icons.Default.ChevronLeft, "Vorheriger Tag")
         }
@@ -781,12 +787,6 @@ private fun DateNavigator(
         val maxFuture = LocalDate.now().plusDays(30)
         IconButton(onClick = onNext, enabled = date.isBefore(maxFuture)) {
             Icon(Icons.Default.ChevronRight, "Nächster Tag")
-        }
-        IconButton(
-            onClick = { onPick(minOf(date.plusDays(7), maxFuture)) },
-            enabled = date.isBefore(maxFuture)
-        ) {
-            Icon(Icons.Default.KeyboardDoubleArrowRight, "+7 Tage")
         }
         }
         // "Gestern übernehmen" als Icon-Button
