@@ -954,6 +954,11 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
     private val _mealPatterns = MutableStateFlow<List<ch.nutrisnap.app.domain.DetectedMealPattern>>(emptyList())
     val mealPatterns: StateFlow<List<ch.nutrisnap.app.domain.DetectedMealPattern>> = _mealPatterns
 
+    /** Aus dem bisherigen Essverhalten abgeleitete Aufteilung des Tagesziels auf die
+     *  Mahlzeiten; null, solange zu wenige vollständige Tage vorliegen. */
+    private val _learnedMealSplit = MutableStateFlow<Map<MealType, Float>?>(null)
+    val learnedMealSplit: StateFlow<Map<MealType, Float>?> = _learnedMealSplit
+
     init {
         // Ältere Einträge ohne Foto: Rezept-/Produktbild nachziehen (günstiges UPDATE, idempotent)
         viewModelScope.launch { runCatching { repo.backfillEntryImages() } }
@@ -973,11 +978,26 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
                 _mealPatterns.value = patternDetector.getSuggestionsForNow()
             }
         }
+        viewModelScope.launch {
+            runCatching {
+                _learnedMealSplit.value = repo.learnedMealSplit(
+                    from = LocalDate.now().minusDays(LEARNED_SPLIT_DAYS),
+                    minDayKcal = AdaptiveTdeeCalculator.MIN_COMPLETE_DAY_KCAL,
+                    minCompleteDays = LEARNED_SPLIT_MIN_DAYS
+                )
+            }
+        }
     }
 
     private companion object {
         /** Verhindert, dass jeder neue DiaryViewModel-Aufbau erneut Bilder online sucht. */
         private val productImageFetchStarted = java.util.concurrent.atomic.AtomicBoolean(false)
+
+        /** Vier Wochen: lang genug für ein stabiles Muster, kurz genug um Umstellungen
+         *  der Essgewohnheiten nachzuvollziehen. */
+        private const val LEARNED_SPLIT_DAYS = 27L
+        /** Darunter ist die Verteilung Zufall und die eingestellte Aufteilung besser. */
+        private const val LEARNED_SPLIT_MIN_DAYS = 7
     }
 
     /** 1-Tap: erkanntes Muster als heutige Mahlzeit loggen (pro FoodItem eine Standardportion). */

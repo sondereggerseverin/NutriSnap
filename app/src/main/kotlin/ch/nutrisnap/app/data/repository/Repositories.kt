@@ -391,6 +391,32 @@ class DiaryRepository(db: NutriDatabase) {
         notifyWidget()
     }
 
+    /**
+     * Wie sich die Kalorien in der Vergangenheit tatsächlich auf die Mahlzeiten verteilt
+     * haben – Grundlage für realistische Mahlzeit-Ziele statt einer festen Aufteilung.
+     * Gezählt werden nur vollständig geloggte Tage; zu wenig Datenlage ergibt null,
+     * dann bleibt die eingestellte Aufteilung massgeblich.
+     *
+     * @return Anteil je Mahlzeit (Summe 1.0) oder null
+     */
+    suspend fun learnedMealSplit(
+        from: LocalDate,
+        minDayKcal: Float,
+        minCompleteDays: Int
+    ): Map<MealType, Float>? {
+        val entries = dao.getEntriesSince(from.toString())
+        if (entries.isEmpty()) return null
+        val completeDays = entries.groupBy { it.dateStr }
+            .filterValues { day -> day.sumOf { it.calories.toDouble() } >= minDayKcal }
+        if (completeDays.size < minCompleteDays) return null
+        val perMeal = completeDays.values.flatten()
+            .groupBy { it.mealType }
+            .mapValues { (_, list) -> list.sumOf { it.calories.toDouble() } }
+        val total = perMeal.values.sum()
+        if (total <= 0.0) return null
+        return perMeal.mapValues { (_, kcal) -> (kcal / total).toFloat() }
+    }
+
     /** Zieht fehlende Eintrags-Fotos aus verknüpften Rezepten/Lebensmitteln nach. @return Anzahl aktualisierter Einträge */
     suspend fun backfillEntryImages(): Int =
         dao.backfillImagesFromRecipes() + dao.backfillImagesFromFoods()

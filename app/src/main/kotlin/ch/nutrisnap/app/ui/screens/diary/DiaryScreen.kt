@@ -240,6 +240,7 @@ fun DiaryScreen(
     val drag = remember { EntryDragState() }
     val rowHeightPx = with(LocalDensity.current) { DIARY_ROW_HEIGHT_DP.dp.toPx() }
     val quickAddFavorites by vm.favorites.collectAsStateWithLifecycle()
+    val learnedMealSplit by vm.learnedMealSplit.collectAsStateWithLifecycle()
     val autopilotTemplates by vm.autopilotTemplates.collectAsStateWithLifecycle()
     val mealPatterns by vm.mealPatterns.collectAsStateWithLifecycle()
     val recipesVm: ch.nutrisnap.app.ui.screens.recipes.RecipesViewModel = viewModel()
@@ -387,9 +388,13 @@ fun DiaryScreen(
                                 val headerBtnSize = NutriTouchTarget.min
                                 val headerIconSize = NutriTouchTarget.icon
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    val splitMap = ch.nutrisnap.app.data.model.parseMealSplit(
-                                        mealPrefs?.get(ch.nutrisnap.app.ui.theme.KEY_MEAL_SPLIT)
-                                    )
+                                    // Das Ziel je Mahlzeit folgt dem eigenen Essverhalten,
+                                    // sobald genug Tage vorliegen – eine feste Aufteilung
+                                    // des Tagesziels passte in der Praxis nie.
+                                    val splitMap = learnedMealSplit
+                                        ?: ch.nutrisnap.app.data.model.parseMealSplit(
+                                            mealPrefs?.get(ch.nutrisnap.app.ui.theme.KEY_MEAL_SPLIT)
+                                        )
                                     val mealTarget = ch.nutrisnap.app.data.model.mealKcalTarget(
                                         state.calorieGoal.toInt(), meal, splitMap
                                     )
@@ -602,6 +607,7 @@ fun DiaryScreen(
             recipe    = detailRecipe,
             onEdit    = { editEntry = liveEntry; detailEntry = null; vm.clearEntryDetail() },
             onEditMacro = { field -> macroEditField = field },
+            onSaveAmount = { newAmount -> vm.updateEntryAmount(liveEntry, newAmount) },
             onDismiss = { detailEntry = null; vm.clearEntryDetail() }
         )
         macroEditField?.let { field ->

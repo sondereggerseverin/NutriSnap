@@ -147,6 +147,7 @@ internal fun EntryDetailSheet(
     recipe: ch.nutrisnap.app.data.model.Recipe? = null,
     onEdit: () -> Unit,
     onEditMacro: (MacroField) -> Unit,
+    onSaveAmount: (Float) -> Unit,
     onDismiss: () -> Unit
 ) {
     val factor = entry.amountGrams / 100f
@@ -243,12 +244,38 @@ internal fun EntryDetailSheet(
                 }
             }
             val showPortionLabel = entry.isPortionTracked || entry.isRecipeEntry
-            Text(
-                if (showPortionLabel) recipeAmountLabel(entry)
-                else "${entry.amountGrams.toInt()} g",
-                fontSize = NutriFont.Body,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            if (showPortionLabel) {
+                Text(
+                    recipeAmountLabel(entry),
+                    fontSize = NutriFont.Body,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                // Gramm direkt hier korrigierbar: vorher führte der Weg über den Stift
+                // und einen eigenen Dialog, also drei Schritte für eine Zahl.
+                var amountText by remember(entry.id, entry.amountGrams) {
+                    mutableStateOf(entry.amountGrams.toInt().toString())
+                }
+                val parsed = amountText.replace(',', '.').toFloatOrNull()
+                val changed = parsed != null && parsed > 0f && parsed != entry.amountGrams
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = amountText,
+                        onValueChange = { input ->
+                            amountText = input.filter { it.isDigit() || it == '.' || it == ',' }
+                        },
+                        suffix = { Text("g") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.width(130.dp)
+                    )
+                    Spacer(Modifier.width(NutriSpacing.sm))
+                    TextButton(
+                        onClick = { parsed?.let(onSaveAmount) },
+                        enabled = changed
+                    ) { Text("Speichern") }
+                }
+            }
             if (entry.isGloballyOverridden) {
                 Spacer(Modifier.height(NutriSpacing.xs))
                 Text(
