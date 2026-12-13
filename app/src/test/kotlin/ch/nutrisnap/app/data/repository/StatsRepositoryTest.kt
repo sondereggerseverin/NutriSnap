@@ -31,6 +31,13 @@ private class FakeDiaryDao(private val datesWithEntries: Set<String>) : DiaryDao
     override suspend fun deleteAll() {}
     override suspend fun backfillImagesFromRecipes(): Int = 0
     override suspend fun backfillImagesFromFoods(): Int = 0
+    override suspend fun lastImportPlaceholderDate(): String? = null
+    override suspend fun countPlaceholderEntries(upTo: String): Int = 0
+    override suspend fun deletePlaceholderEntries(upTo: String): Int = 0
+    override suspend fun countDuplicateEntries(upTo: String): Int = 0
+    override suspend fun deleteDuplicateEntries(upTo: String): Int = 0
+    override suspend fun getImplausibleEntries(minKcal: Float, limit: Int): List<DiaryEntry> = emptyList()
+    override suspend fun countImplausibleEntries(minKcal: Float): Int = 0
 }
 
 class StatsRepositoryTest {

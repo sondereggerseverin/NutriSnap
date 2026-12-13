@@ -17,6 +17,45 @@ interface DiaryDao {
     @Query("UPDATE diary_entries SET sortOrder = :sortOrder WHERE id = :id")
     suspend fun updateSortOrder(id: Long, sortOrder: Int)
 
+    // ── Aufräumen der Vorgeschichte ──────────────────────────────────────────
+    // Der Yazio-Import lief mehrfach und hat jeden Tag erneut angelegt. Die Grenze
+    // leitet sich aus den Daten ab: bis zum letzten Platzhalter-Eintrag reicht die
+    // importierte Vorgeschichte, danach stammt alles aus der App selbst.
+
+    /** Letztes Datum mit einem Platzhalter-Namen aus dem Import, sonst null. */
+    @Query("SELECT MAX(dateStr) FROM diary_entries WHERE foodName IN ('product', 'recipe')")
+    suspend fun lastImportPlaceholderDate(): String?
+
+    @Query("SELECT COUNT(*) FROM diary_entries WHERE dateStr <= :upTo AND foodName IN ('product', 'recipe') AND calories <= 0")
+    suspend fun countPlaceholderEntries(upTo: String): Int
+
+    @Query("DELETE FROM diary_entries WHERE dateStr <= :upTo AND foodName IN ('product', 'recipe') AND calories <= 0")
+    suspend fun deletePlaceholderEntries(upTo: String): Int
+
+    @Query("""
+        SELECT COUNT(*) FROM diary_entries WHERE dateStr <= :upTo AND id NOT IN (
+            SELECT MIN(id) FROM diary_entries WHERE dateStr <= :upTo
+            GROUP BY dateStr, mealType, foodName, amountGrams, calories
+        )
+    """)
+    suspend fun countDuplicateEntries(upTo: String): Int
+
+    @Query("""
+        DELETE FROM diary_entries WHERE dateStr <= :upTo AND id NOT IN (
+            SELECT MIN(id) FROM diary_entries WHERE dateStr <= :upTo
+            GROUP BY dateStr, mealType, foodName, amountGrams, calories
+        )
+    """)
+    suspend fun deleteDuplicateEntries(upTo: String): Int
+
+    /** Einträge mit absurder Kalorienzahl und ohne Mengenangabe – meist eine ganze
+     *  Pfanne, die als eine Portion gebucht wurde. */
+    @Query("SELECT * FROM diary_entries WHERE calories >= :minKcal AND amountGrams <= 0 ORDER BY calories DESC LIMIT :limit")
+    suspend fun getImplausibleEntries(minKcal: Float, limit: Int): List<DiaryEntry>
+
+    @Query("SELECT COUNT(*) FROM diary_entries WHERE calories >= :minKcal AND amountGrams <= 0")
+    suspend fun countImplausibleEntries(minKcal: Float): Int
+
     /** Ältere Einträge ohne Foto: Bild vom verknüpften Rezept nachziehen (nur lokal, idempotent). */
     @Query("""
         UPDATE diary_entries
@@ -107,6 +146,16 @@ data class DailySummary(
 
 @Dao
 interface RecipeDao {
+
+    /** Rezepte, die denselben Titel mehrfach tragen – bis auf das jeweils älteste und
+     *  solche, die im Tagebuch verwendet werden. */
+    @Query("""
+        SELECT * FROM recipes WHERE id NOT IN (SELECT MIN(id) FROM recipes GROUP BY lower(trim(title)))
+          AND id NOT IN (SELECT DISTINCT matchedRecipeId FROM diary_entries WHERE matchedRecipeId IS NOT NULL)
+        ORDER BY lower(trim(title))
+    """)
+    suspend fun getRemovableDuplicateRecipes(): List<Recipe>
+
     @Query("SELECT * FROM recipes ORDER BY savedAt DESC")
     fun getAll(): Flow<List<Recipe>>
 

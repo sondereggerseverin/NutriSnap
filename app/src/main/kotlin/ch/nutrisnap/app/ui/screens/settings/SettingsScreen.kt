@@ -900,6 +900,8 @@ fun SettingsScreen(
             }
 
             SettingsHubSection.Kitchen -> {
+                DataCleanupSection()
+
                 SettingsCard(title = "Backofen / Dampfgarer", icon = Icons.Default.Kitchen) {
                     Text(
                         "Optional: Modell hinterlegen, damit KI-Rezepte für Ofen/Dampfgarer echte Programme, Temperaturen und Zeiten deines Geräts nutzen.",
