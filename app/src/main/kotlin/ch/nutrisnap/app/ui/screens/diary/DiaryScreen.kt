@@ -235,6 +235,10 @@ fun DiaryScreen(
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    // Umsortieren per Langdruck: Der Zustand liegt im Screen, weil die Zeilen jetzt
+    // einzelne Einträge der Liste sind und dort kein eigener Speicher möglich ist.
+    val drag = remember { EntryDragState() }
+    val rowHeightPx = with(LocalDensity.current) { DIARY_ROW_HEIGHT_DP.dp.toPx() }
     val quickAddFavorites by vm.favorites.collectAsStateWithLifecycle()
     val autopilotTemplates by vm.autopilotTemplates.collectAsStateWithLifecycle()
     val mealPatterns by vm.mealPatterns.collectAsStateWithLifecycle()
@@ -469,11 +473,19 @@ fun DiaryScreen(
                             )
                         }
                     }
-                    item(key = "meal_group_${meal.name}") {
-                        ReorderableMealEntries(
-                            entries   = mealEntries,
-                            onEdit    = { detailEntry = it; vm.loadEntryDetail(it) },
-                            onDelete  = { entry ->
+                    // Jeder Eintrag ist eine eigene Listenzeile: vorher lagen alle
+                    // Einträge einer Mahlzeit in einem Block und wurden beim Öffnen
+                    // des Tages komplett aufgebaut, auch weit unterhalb des Bildschirms.
+                    val displayEntries =
+                        if (drag.mealType == meal && drag.order.size == mealEntries.size)
+                            drag.order.mapNotNull { id -> mealEntries.firstOrNull { it.id == id } }
+                        else mealEntries
+                    items(displayEntries, key = { "entry_${it.id}" }) { entry ->
+                        val isDragging = entry.id == drag.entryId
+                        DiaryEntryRow(
+                            entry    = entry,
+                            onEdit   = { detailEntry = entry; vm.loadEntryDetail(entry) },
+                            onDelete = {
                                 vm.deleteEntry(entry)
                                 scope.launch {
                                     val result = snackbarHostState.showSnackbar(
@@ -484,8 +496,8 @@ fun DiaryScreen(
                                     if (result == SnackbarResult.ActionPerformed) vm.restoreEntry(entry)
                                 }
                             },
-                            onSchedule = { scheduleEntry = it },
-                            onSaveTemplate = { entry ->
+                            onSchedule = { scheduleEntry = entry },
+                            onSaveTemplate = {
                                 vm.saveEntryAsTemplate(entry) { ok ->
                                     scope.launch {
                                         snackbarHostState.showSnackbar(
@@ -495,7 +507,20 @@ fun DiaryScreen(
                                     }
                                 }
                             },
-                            onReorder = { ids -> vm.reorderEntries(ids) }
+                            modifier = Modifier
+                                .zIndex(if (isDragging) 1f else 0f)
+                                .graphicsLayer { translationY = if (isDragging) drag.offset else 0f },
+                            dragHandleModifier = Modifier.pointerInput(entry.id, mealEntries.size) {
+                                detectDragGesturesAfterLongPress(
+                                    onDragStart = { drag.start(meal, entry.id, displayEntries.map { it.id }) },
+                                    onDragEnd   = { drag.finish()?.let { ids -> vm.reorderEntries(ids) } },
+                                    onDragCancel = { drag.cancel() },
+                                    onDrag = { change, delta ->
+                                        change.consume()
+                                        drag.move(delta.y, rowHeightPx)
+                                    }
+                                )
+                            }
                         )
                     }
                 }
@@ -1122,56 +1147,54 @@ private fun EntryActionRow(
 // Zeilenhöhe = 38dp Bild + 2×4dp Innenabstand + 2×3dp Aussenabstand.
 private const val DIARY_ROW_HEIGHT_DP = 54
 
-@Composable
-private fun ReorderableMealEntries(
-    entries: List<DiaryEntry>,
-    onEdit: (DiaryEntry) -> Unit,
-    onDelete: (DiaryEntry) -> Unit,
-    onSchedule: (DiaryEntry) -> Unit = {},
-    onSaveTemplate: (DiaryEntry) -> Unit = {},
-    onReorder: (List<Long>) -> Unit
-) {
-    var items by remember(entries.map { it.id }) { mutableStateOf(entries) }
-    var draggingId by remember { mutableStateOf<Long?>(null) }
-    var dragOffset by remember { mutableFloatStateOf(0f) }
-    val rowHeightPx = with(LocalDensity.current) { DIARY_ROW_HEIGHT_DP.dp.toPx() }
+/**
+ * Laufende Umsortierung einer Mahlzeit. Hält die Reihenfolge nur während des
+ * Ziehens; gespeichert wird erst beim Loslassen.
+ */
+@Stable
+private class EntryDragState {
+    var mealType by mutableStateOf<MealType?>(null)
+        private set
+    var entryId by mutableStateOf<Long?>(null)
+        private set
+    var offset by mutableFloatStateOf(0f)
+        private set
+    var order by mutableStateOf<List<Long>>(emptyList())
+        private set
 
-    Column {
-        items.forEach { entry ->
-            val isDragging = entry.id == draggingId
-            DiaryEntryRow(
-                entry    = entry,
-                onEdit   = { onEdit(entry) },
-                onDelete = { onDelete(entry) },
-                onSchedule = { onSchedule(entry) },
-                onSaveTemplate = { onSaveTemplate(entry) },
-                modifier = Modifier
-                    .zIndex(if (isDragging) 1f else 0f)
-                    .graphicsLayer { translationY = if (isDragging) dragOffset else 0f },
-                dragHandleModifier = Modifier.pointerInput(entry.id) {
-                    detectDragGesturesAfterLongPress(
-                        onDragStart = { draggingId = entry.id; dragOffset = 0f },
-                        onDragEnd   = {
-                            draggingId = null
-                            dragOffset = 0f
-                            onReorder(items.map { it.id })
-                        },
-                        onDragCancel = { draggingId = null; dragOffset = 0f },
-                        onDrag = { change, delta ->
-                            change.consume()
-                            dragOffset += delta.y
-                            val fromIndex = items.indexOfFirst { it.id == entry.id }
-                            val toIndex = (fromIndex + (dragOffset / rowHeightPx).roundToInt())
-                                .coerceIn(0, items.lastIndex)
-                            if (toIndex != fromIndex) {
-                                items = items.toMutableList().apply { add(toIndex, removeAt(fromIndex)) }
-                                dragOffset -= (toIndex - fromIndex) * rowHeightPx
-                            }
-                        }
-                    )
-                }
-            )
+    fun start(meal: MealType, id: Long, ids: List<Long>) {
+        mealType = meal
+        entryId = id
+        offset = 0f
+        order = ids
+    }
+
+    fun move(deltaY: Float, rowHeightPx: Float) {
+        val id = entryId ?: return
+        offset += deltaY
+        val from = order.indexOf(id)
+        if (from < 0 || rowHeightPx <= 0f) return
+        val to = (from + (offset / rowHeightPx).roundToInt()).coerceIn(0, order.lastIndex)
+        if (to != from) {
+            order = order.toMutableList().apply { add(to, removeAt(from)) }
+            offset -= (to - from) * rowHeightPx
         }
+    }
+
+    /** @return die neue Reihenfolge, falls wirklich gezogen wurde */
+    fun finish(): List<Long>? {
+        val result = order.takeIf { entryId != null && it.isNotEmpty() }
+        reset()
+        return result
+    }
+
+    fun cancel() = reset()
+
+    private fun reset() {
+        mealType = null
+        entryId = null
+        offset = 0f
+        order = emptyList()
     }
 }
 
