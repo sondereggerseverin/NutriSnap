@@ -25,7 +25,11 @@ data class UserProfileEntity(
     // Settings gesetzt ist, liefert GoalPrognosisCalculator bewusst keine Prognose.
     @ColumnInfo(defaultValue = "NULL") val targetWeightKg: Float? = null,
     @ColumnInfo(defaultValue = "NULL") val weeklyTargetLossKg: Float? = null,
-    @ColumnInfo(defaultValue = "NULL") val lastPrognosisDateStr: String? = null
+    @ColumnInfo(defaultValue = "NULL") val lastPrognosisDateStr: String? = null,
+    /** Geburtsdatum (yyyy-MM-dd); gesetzt, altert das Alter von selbst mit. */
+    @ColumnInfo(defaultValue = "NULL") val birthDateStr: String? = null,
+    /** Ziel-Art; bestimmt, ob das Tagesziel ein Defizit oder einen Aufschlag bekommt. */
+    @ColumnInfo(defaultValue = "'MAINTAIN'") val fitnessGoal: String = "MAINTAIN"
 )
 
 fun UserProfileEntity.toDomain() = UserProfile(
@@ -35,7 +39,10 @@ fun UserProfileEntity.toDomain() = UserProfile(
     sex = runCatching { Sex.valueOf(sex) }.getOrDefault(Sex.UNSPECIFIED),
     applianceModel = applianceModel,
     targetWeightKg = targetWeightKg, weeklyTargetLossKg = weeklyTargetLossKg,
-    lastPrognosisDateStr = lastPrognosisDateStr
+    lastPrognosisDateStr = lastPrognosisDateStr,
+    birthDateStr = birthDateStr,
+    fitnessGoal = runCatching { ch.nutrisnap.app.data.repository.FitnessGoal.valueOf(fitnessGoal) }
+        .getOrDefault(ch.nutrisnap.app.data.repository.FitnessGoal.MAINTAIN)
 )
 
 fun UserProfile.toEntity() = UserProfileEntity(
@@ -44,7 +51,9 @@ fun UserProfile.toEntity() = UserProfileEntity(
     carbsGoalG = carbsGoalG, fatGoalG = fatGoalG, activityFactor = activityFactor,
     sex = sex.name, applianceModel = applianceModel,
     targetWeightKg = targetWeightKg, weeklyTargetLossKg = weeklyTargetLossKg,
-    lastPrognosisDateStr = lastPrognosisDateStr
+    lastPrognosisDateStr = lastPrognosisDateStr,
+    birthDateStr = birthDateStr,
+    fitnessGoal = fitnessGoal.name
 )
 
 @Dao
@@ -84,7 +93,7 @@ interface UserProfileDao {
         InventoryItem::class,
         ch.nutrisnap.app.data.db.entity.SyncQueueEntry::class
     ],
-    version = 48,
+    version = 49,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -905,6 +914,13 @@ abstract class NutriDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_48_49 = object : Migration(48, 49) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN birthDateStr TEXT DEFAULT NULL")
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN fitnessGoal TEXT NOT NULL DEFAULT 'MAINTAIN'")
+            }
+        }
+
         fun getInstance(context: Context): NutriDatabase =
             INSTANCE ?: synchronized(this) {
                 Room.databaseBuilder(
@@ -923,7 +939,7 @@ abstract class NutriDatabase : RoomDatabase() {
                         MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32,
                         MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36,
                         MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41,
-                        MIGRATION_41_42, MIGRATION_42_43, MIGRATION_43_44, MIGRATION_44_45, MIGRATION_45_46, MIGRATION_46_47, MIGRATION_47_48
+                        MIGRATION_41_42, MIGRATION_42_43, MIGRATION_43_44, MIGRATION_44_45, MIGRATION_45_46, MIGRATION_46_47, MIGRATION_47_48, MIGRATION_48_49
                     )
                     .addCallback(object : RoomDatabase.Callback() {
                         // Neuinstallation: keine Migration → Index hier anlegen

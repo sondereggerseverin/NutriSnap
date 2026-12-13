@@ -160,9 +160,14 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
             }
             val displayActiveKcal = todayActiveCombined ?: 0.0
 
+            // Abzug oder Aufschlag richtet sich nach der gewählten Ziel-Art. Beim Halten
+            // bleibt das Tagesziel auf dem Verbrauch – vorher wurden immer 500 kcal
+            // abgezogen, auch ohne Abnehmziel, und das Ergebnis landete auf der Untergrenze.
             val weeklyLoss = profile.weeklyTargetLossKg?.takeIf { it > 0f }
-            val deficitKcal = weeklyLoss?.let { it * AdaptiveTdeeCalculator.KCAL_PER_KG / 7.0 }
-                ?: AdaptiveTdeeCalculator.DEFAULT_DEFICIT_KCAL
+            val deficitKcal = profile.fitnessGoal.dailyDeficitKcal(
+                weeklyKg = weeklyLoss,
+                defaultDeficit = AdaptiveTdeeCalculator.DEFAULT_DEFICIT_KCAL
+            )
             val aggressiveSport = prefs.aggressiveSportDay
             val activityFactor = if (aggressiveSport) 1.0 else AdaptiveTdeeCalculator.ACTIVITY_ADJUSTMENT_FACTOR
 

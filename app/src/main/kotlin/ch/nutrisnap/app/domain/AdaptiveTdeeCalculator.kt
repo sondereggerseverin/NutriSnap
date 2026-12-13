@@ -241,7 +241,9 @@ object AdaptiveTdeeCalculator {
             else -> return null
         }
 
-        val requestedDeficit = deficitKcal.coerceIn(0.0, maintenance * 0.25)
+        // Negative Werte sind ein gewollter Aufschlag (Zunehmen/Muskelaufbau) und werden
+        // nicht mehr auf 0 gekappt; nach unten bleibt es bei höchstens 25 % Defizit.
+        val requestedDeficit = deficitKcal.coerceIn(-maintenance * 0.20, maintenance * 0.25)
 
         val factor = activityFactor.coerceIn(0.25, 1.0)
         val today = (todayActiveKcal ?: 0.0).coerceAtLeast(0.0)
@@ -266,7 +268,7 @@ object AdaptiveTdeeCalculator {
         // Wissenschaftlich: an Tagen mit hohem EE will man Recovery unterstützen,
         // nicht das Defizit maximieren (ISSN / Praxis bei Endurance).
         val isHardDay = excess >= HARD_DAY_EXCESS_KCAL
-        val safeDeficit = if (isHardDay) {
+        val safeDeficit = if (isHardDay && requestedDeficit > 0) {
             requestedDeficit * HARD_DAY_DEFICIT_FACTOR
         } else {
             requestedDeficit

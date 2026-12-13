@@ -29,6 +29,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ch.nutrisnap.app.data.api.GroqApiKey
+import ch.nutrisnap.app.data.repository.FitnessGoal
 import ch.nutrisnap.app.data.repository.Sex
 import ch.nutrisnap.app.domain.FudCalorieCalculator
 import ch.nutrisnap.app.data.repository.UserProfile
@@ -64,13 +65,6 @@ import ch.nutrisnap.app.domain.serializePriorityNutrientKeys
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 
-enum class FitnessGoal(val label: String, val emoji: String, val desc: String) {
-    LOSE_WEIGHT("Abnehmen",         "\uD83D\uDD25", "–0,5 kg/Woche · Fud-Formel"),
-    MAINTAIN(   "Halten",           "\u2696\uFE0F", "TDEE · Fett 0,6 g/kg · Rest KH"),
-    BUILD_MUSCLE("Muskeln",         "\uD83D\uDCAA", "+0,25 kg/Woche · hohes Protein"),
-    GAIN_WEIGHT( "Zunehmen",        "\uD83D\uDCC8", "+0,5 kg/Woche"),
-    SPORT(       "Sport & Leistung","\uD83C\uDFC3", "TDEE halten · Aktivität entscheidet"),
-}
 
 /**
  * Ziele nach Fud AI (Mifflin/Katch, 6 Aktivitätsstufen, 7700 kcal/kg, Fett 0,6 g/kg).
@@ -155,7 +149,12 @@ fun SettingsScreen(
     var applianceModelText by remember(profile.applianceModel) { mutableStateOf(profile.applianceModel) }
     var targetWeightText by remember(profile.targetWeightKg) { mutableStateOf(profile.targetWeightKg?.toString() ?: "") }
     var weeklyTargetLossText by remember(profile.weeklyTargetLossKg) { mutableStateOf(profile.weeklyTargetLossKg?.toString() ?: "") }
-    var selectedGoal by remember { mutableStateOf(FitnessGoal.MAINTAIN) }
+    // Die Ziel-Auswahl kommt jetzt aus dem Profil, statt bei jedem Öffnen auf "Halten"
+    // zurückzufallen – vorher rechnete das Tagesziel deshalb immer mit Defizit.
+    var selectedGoal by remember(profile.fitnessGoal) { mutableStateOf(profile.fitnessGoal) }
+    var birthDateText by remember(profile.birthDateStr) {
+        mutableStateOf(profile.birthDateStr?.let { formatBirthDateForInput(it) } ?: "")
+    }
     var showSaved   by remember { mutableStateOf(false) }
     var section     by remember { mutableStateOf<SettingsHubSection?>(null) }
 
@@ -590,8 +589,26 @@ fun SettingsScreen(
                     GoalField("Grösse (cm)",   heightText, KeyboardType.Number) {
                         heightText = it; applyGoal()
                     }
-                    GoalField("Alter (Jahre)", ageText,    KeyboardType.Number) {
-                        ageText = it; applyGoal()
+                    GoalField("Geburtsdatum (TT.MM.JJJJ)", birthDateText, KeyboardType.Number) {
+                        birthDateText = it
+                        parseBirthDateInput(it)?.let { iso ->
+                            ageText = java.time.Period.between(
+                                java.time.LocalDate.parse(iso), java.time.LocalDate.now()
+                            ).years.toString()
+                            applyGoal()
+                        }
+                    }
+                    if (parseBirthDateInput(birthDateText) == null) {
+                        // Kein Geburtsdatum hinterlegt: Alter bleibt von Hand pflegbar.
+                        GoalField("Alter (Jahre)", ageText, KeyboardType.Number) {
+                            ageText = it; applyGoal()
+                        }
+                    } else {
+                        Text(
+                            "Alter: $ageText Jahre – zählt ab jetzt von selbst weiter.",
+                            fontSize = NutriFont.Caption,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
 
@@ -770,7 +787,9 @@ fun SettingsScreen(
                             sex              = sex,
                             applianceModel   = applianceModelText.trim(),
                             targetWeightKg     = targetWeightText.toFloatOrNull(),
-                            weeklyTargetLossKg = weeklyTargetLossText.toFloatOrNull()
+                            weeklyTargetLossKg = weeklyTargetLossText.toFloatOrNull(),
+                            birthDateStr       = parseBirthDateInput(birthDateText),
+                            fitnessGoal        = selectedGoal
                         ))
                         showSaved = true
                     },
@@ -1046,6 +1065,27 @@ fun SettingsCard(
         }
     }
 }
+
+/** "13.12.2006" → "2006-12-13"; alles andere ergibt null. */
+internal fun parseBirthDateInput(input: String): String? {
+    val cleaned = input.trim().replace('/', '.').replace('-', '.')
+    val parts = cleaned.split('.').filter { it.isNotBlank() }
+    if (parts.size != 3) return null
+    val day = parts[0].toIntOrNull() ?: return null
+    val month = parts[1].toIntOrNull() ?: return null
+    val year = parts[2].toIntOrNull() ?: return null
+    if (year < 1900 || year > java.time.LocalDate.now().year) return null
+    val date = runCatching { java.time.LocalDate.of(year, month, day) }.getOrNull() ?: return null
+    if (date.isAfter(java.time.LocalDate.now())) return null
+    return date.toString()
+}
+
+/** Umgekehrter Weg für das Eingabefeld. */
+internal fun formatBirthDateForInput(iso: String): String =
+    runCatching {
+        val d = java.time.LocalDate.parse(iso)
+        "%02d.%02d.%04d".format(d.dayOfMonth, d.monthValue, d.year)
+    }.getOrDefault("")
 
 @Composable
 fun GoalField(
