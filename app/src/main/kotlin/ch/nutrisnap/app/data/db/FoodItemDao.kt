@@ -104,4 +104,20 @@ interface FoodItemDao {
     // ── Usage counter ─────────────────────────────────────────────────────────
     @Query("UPDATE food_items SET timesUsed = timesUsed + 1 WHERE id = :id")
     suspend fun incrementUsage(id: Int)
+
+    /**
+     * Produkte mit Strichcode, die im Tagebuch vorkommen, aber noch kein Bild haben.
+     * Grundlage für das Nachladen fehlender Produktfotos – zuletzt getrackte zuerst,
+     * damit der sichtbare Teil des Tagebuchs zuerst Bilder bekommt.
+     */
+    @Query("""
+        SELECT fi.* FROM food_items fi
+        INNER JOIN diary_entries de ON fi.id = de.foodItemId
+        WHERE (fi.imageUrl IS NULL OR fi.imageUrl = '')
+          AND fi.barcode IS NOT NULL AND fi.barcode != ''
+        GROUP BY fi.id
+        ORDER BY MAX(de.dateStr) DESC
+        LIMIT :limit
+    """)
+    suspend fun getTrackedFoodsMissingImage(limit: Int): List<FoodItem>
 }

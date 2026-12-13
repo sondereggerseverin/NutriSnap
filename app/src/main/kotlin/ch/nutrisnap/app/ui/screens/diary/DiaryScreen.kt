@@ -54,6 +54,7 @@ import ch.nutrisnap.app.ui.theme.NutriTouchTarget
 import androidx.compose.ui.graphics.Color
 import ch.nutrisnap.app.ui.theme.NutriColors
 import coil.compose.AsyncImage
+import ch.nutrisnap.app.ui.theme.NutriElevation
 import ch.nutrisnap.app.ui.theme.NutriRadius
 import ch.nutrisnap.app.ui.theme.NutriSpacing
 import java.time.LocalDate
@@ -224,7 +225,6 @@ fun DiaryScreen(
     // state.entries geholt, damit der Wert nach dem Speichern sofort aktuell ist.
     var macroEditField by remember { mutableStateOf<MacroField?>(null) }
     var expandedNutrition by remember { mutableStateOf<MealType?>(null) }
-    val context = androidx.compose.ui.platform.LocalContext.current
     val mealPrefs = ch.nutrisnap.app.ui.theme.LocalUiPrefs.current
     val mealOrder = remember(mealPrefs) { parseMealOrder(mealPrefs?.get(ch.nutrisnap.app.ui.theme.KEY_MEAL_ORDER)) }
 
@@ -387,37 +387,48 @@ fun DiaryScreen(
                                         fontWeight = FontWeight.Medium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
-                                    IconButton(
-                                        onClick = { scheduleMeal = meal },
-                                        modifier = Modifier.size(headerBtnSize)
-                                    ) {
-                                        Icon(
-                                            Icons.Default.ContentCopy,
-                                            contentDescription = "Mahlzeit auf mehrere Tage kopieren",
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(headerIconSize)
-                                        )
-                                    }
-                                    IconButton(
-                                        onClick = {
-                                            val defaultName = "${meal.label()} Vorlage"
-                                            vm.saveMealAsTemplate(meal, defaultName) { id ->
-                                                scope.launch {
-                                                    snackbarHostState.showSnackbar(
-                                                        if (id != null) "Als Vorlage gespeichert"
-                                                        else "Keine Einträge – nichts gespeichert"
-                                                    )
-                                                }
-                                            }
-                                        },
-                                        modifier = Modifier.size(headerBtnSize)
-                                    ) {
-                                        Icon(
-                                            Icons.Default.BookmarkAdd,
-                                            contentDescription = "Als Vorlage speichern",
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(headerIconSize)
-                                        )
+                                    // Kopieren und Vorlage liegen hinter einem Menü: drei
+                                    // gleichwertige Icons pro Mahlzeit haben die Kopfzeile
+                                    // unruhig gemacht und Platz für die Kalorienzahl gekostet.
+                                    var headerMenu by remember { mutableStateOf(false) }
+                                    Box {
+                                        IconButton(
+                                            onClick = { headerMenu = true },
+                                            modifier = Modifier.size(headerBtnSize)
+                                        ) {
+                                            Icon(
+                                                Icons.Default.MoreVert,
+                                                contentDescription = "Mahlzeit-Aktionen",
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(headerIconSize)
+                                            )
+                                        }
+                                        DropdownMenu(
+                                            expanded = headerMenu,
+                                            onDismissRequest = { headerMenu = false }
+                                        ) {
+                                            DropdownMenuItem(
+                                                text = { Text("Auf mehrere Tage kopieren…") },
+                                                onClick = { headerMenu = false; scheduleMeal = meal },
+                                                leadingIcon = { Icon(Icons.Default.ContentCopy, null) }
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text("Als Vorlage speichern") },
+                                                onClick = {
+                                                    headerMenu = false
+                                                    val defaultName = "${meal.label()} Vorlage"
+                                                    vm.saveMealAsTemplate(meal, defaultName) { id ->
+                                                        scope.launch {
+                                                            snackbarHostState.showSnackbar(
+                                                                if (id != null) "Als Vorlage gespeichert"
+                                                                else "Keine Einträge – nichts gespeichert"
+                                                            )
+                                                        }
+                                                    }
+                                                },
+                                                leadingIcon = { Icon(Icons.Default.BookmarkAdd, null) }
+                                            )
+                                        }
                                     }
                                     IconButton(
                                         onClick = { expandedNutrition = if (expandedNutrition == meal) null else meal },
@@ -830,6 +841,85 @@ private fun DateNavigator(
     }
 }
 
+/** Kantenlänge des Vorschaubildes in der Tagebuchliste. Bewusst kleiner als die
+ *  48dp-Trefferfläche: die Zeile selbst bleibt über heightIn antippbar, das Bild
+ *  bestimmt nur noch die Zeilenhöhe – das war der grösste Platzfresser der Liste. */
+private val DIARY_THUMB_SIZE = 38.dp
+
+/** Farbakzent für Einträge ohne Foto: stabil aus dem Namen abgeleitet, damit dasselbe
+ *  Produkt immer dieselbe Kachelfarbe hat. */
+@Composable
+private fun entryAccentColor(name: String): Color {
+    val palette = listOf(
+        NutriColors.protein, NutriColors.carbs, NutriColors.fat,
+        NutriColors.fiber, NutriColors.info, NutriColors.water, NutriColors.activity
+    )
+    return palette[Math.floorMod(name.hashCode(), palette.size)]
+}
+
+/** Erste ein bis zwei Buchstaben als Notnagel, wenn weder Foto noch Emoji passen. */
+internal fun entryInitials(name: String): String {
+    val words = name.trim().split(' ', '-', '/').filter { it.isNotBlank() }
+    if (words.isEmpty()) return "?"
+    val first = words[0].first().uppercaseChar()
+    val second = words.getOrNull(1)?.firstOrNull()?.uppercaseChar()
+    return if (second != null && second.isLetter()) "$first$second" else first.toString()
+}
+
+/**
+ * Vorschau eines Eintrags: Foto, sonst Emoji, sonst farbige Initialen-Kachel.
+ * Dadurch hat jede Zeile ein Bild – das frühere neutrale Besteck-Icon liess viele
+ * Zeilen leer wirken.
+ */
+@Composable
+private fun EntryThumb(entry: DiaryEntry) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val shape = RoundedCornerShape(NutriRadius.sm)
+    val imageUrl = entry.snapshotImageUrl
+    if (!imageUrl.isNullOrBlank()) {
+        val coilModel: Any = when {
+            imageUrl.startsWith("file://") ->
+                File(imageUrl.removePrefix("file://")).takeIf { it.exists() } ?: imageUrl
+            imageUrl.startsWith("/") && !imageUrl.startsWith("http") ->
+                File(imageUrl).takeIf { it.exists() } ?: imageUrl
+            else -> imageUrl
+        }
+        AsyncImage(
+            model = coil.request.ImageRequest.Builder(context)
+                .data(coilModel)
+                .size(114) // 38.dp @3x – keine Full-Res-Thumbs in der Liste
+                .crossfade(false)
+                .build(),
+            contentDescription = entry.foodName,
+            modifier = Modifier.size(DIARY_THUMB_SIZE).clip(shape),
+            contentScale = ContentScale.Crop
+        )
+        return
+    }
+    val emoji = remember(entry.foodName) { FoodEmoji.forName(entry.foodName) }
+    val accent = entryAccentColor(entry.foodName)
+    Box(
+        modifier = Modifier
+            .size(DIARY_THUMB_SIZE)
+            .clip(shape)
+            // Nur ein schwacher Farbschleier über der Kartenfläche: die Schrift darauf
+            // bleibt onSurface, damit der Kontrast in Hell und Dunkel gesichert ist.
+            .background(accent.copy(alpha = 0.16f)),
+        contentAlignment = Alignment.Center
+    ) {
+        if (emoji != null) {
+            Text(emoji, fontSize = NutriFont.Title)
+        } else {
+            Text(
+                remember(entry.foodName) { entryInitials(entry.foodName) },
+                fontSize = NutriFont.Small,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DiaryEntryRow(
@@ -842,9 +932,7 @@ private fun DiaryEntryRow(
     dragHandleModifier: Modifier? = null
 ) {
     var showConfirm by remember { mutableStateOf(false) }
-    var showMenu by remember { mutableStateOf(false) }
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val diaryIconBtnSize = NutriTouchTarget.min
+    var showActions by remember { mutableStateOf(false) }
 
     // Menge: recipeGrams hat Vorrang (Komponenten); sonst Portionen bei Rezept/Manual/
     // Portions-Heuristik (deckt auch den foodItemId=1-Bug ab); echtes Food → Gramm.
@@ -858,7 +946,11 @@ private fun DiaryEntryRow(
 
     val dismissState = rememberSwipeToDismissBoxState(
         confirmValueChange = { value ->
-            if (value == SwipeToDismissBoxValue.EndToStart) showConfirm = true
+            when (value) {
+                SwipeToDismissBoxValue.EndToStart -> showConfirm = true
+                SwipeToDismissBoxValue.StartToEnd -> showActions = true
+                else -> Unit
+            }
             false
         }
     )
@@ -868,19 +960,25 @@ private fun DiaryEntryRow(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = NutriSpacing.lg, vertical = 3.dp),
-        enableDismissFromStartToEnd = false,
         backgroundContent = {
-            Box(
+            // Links wischen = löschen, rechts wischen = Aktionen. Beide Symbole liegen
+            // fest im Hintergrund, damit kein Zustand der Wischrichtung nötig ist.
+            Row(
                 Modifier
                     .fillMaxSize()
                     .clip(RoundedCornerShape(NutriRadius.md))
-                    .background(MaterialTheme.colorScheme.errorContainer)
-                    .padding(horizontal = NutriSpacing.xl),
-                contentAlignment = Alignment.CenterEnd
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .padding(horizontal = NutriSpacing.lg),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
+                    Icons.Default.MoreHoriz, "Aktionen",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Icon(
                     Icons.Default.DeleteOutline, "Löschen",
-                    tint = MaterialTheme.colorScheme.onErrorContainer
+                    tint = MaterialTheme.colorScheme.error
                 )
             }
         }
@@ -888,136 +986,58 @@ private fun DiaryEntryRow(
         Card(
             Modifier
                 .fillMaxWidth()
-                .animateContentSize()
+                .heightIn(min = NutriTouchTarget.min)
                 .then(dragHandleModifier ?: Modifier)
                 .clickable { onEdit() },
             shape  = RoundedCornerShape(NutriRadius.md),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            elevation = CardDefaults.cardElevation(0.5.dp)
+            elevation = CardDefaults.cardElevation(NutriElevation.flat)
         ) {
             Row(
-                Modifier.padding(horizontal = NutriSpacing.md, vertical = NutriSpacing.sm),
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = NutriSpacing.sm, vertical = NutriSpacing.xs),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                val imageUrl = entry.snapshotImageUrl
-                if (!imageUrl.isNullOrBlank()) {
-                    val coilModel: Any = when {
-                        imageUrl.startsWith("file://") ->
-                            File(imageUrl.removePrefix("file://")).takeIf { it.exists() } ?: imageUrl
-                        imageUrl.startsWith("/") && !imageUrl.startsWith("http") ->
-                            File(imageUrl).takeIf { it.exists() } ?: imageUrl
-                        else -> imageUrl
-                    }
-                    AsyncImage(
-                        model = coil.request.ImageRequest.Builder(context)
-                            .data(coilModel)
-                            .size(144) // 48.dp @3x – keine Full-Res-Thumbs in der Liste
-                            .crossfade(false)
-                            .build(),
-                        contentDescription = entry.foodName,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(RoundedCornerShape(NutriRadius.sm)),
-                        contentScale = ContentScale.Crop
-                    )
-                    Spacer(Modifier.width(NutriSpacing.sm))
-                } else {
-                    // Platzhalter: Tag-Icon wenn kein Produktfoto
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(RoundedCornerShape(NutriRadius.sm))
-                            .background(MaterialTheme.colorScheme.surfaceVariant),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        val emoji = remember(entry.foodName) { FoodEmoji.forName(entry.foodName) }
-                        if (emoji != null) {
-                            Text(emoji, fontSize = NutriFont.Display)
-                        } else {
-                            Icon(
-                                Icons.Default.Restaurant,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                    }
-                    Spacer(Modifier.width(NutriSpacing.sm))
-                }
+                EntryThumb(entry)
+                Spacer(Modifier.width(NutriSpacing.sm))
                 Column(Modifier.weight(1f)) {
                     Text(
                         entry.foodName,
                         fontWeight = FontWeight.Medium,
                         fontSize   = NutriFont.Body,
-                        maxLines   = 2,
-                        overflow   = TextOverflow.Ellipsis,
-                        lineHeight = 18.sp
+                        maxLines   = 1,
+                        overflow   = TextOverflow.Ellipsis
                     )
-                    Spacer(Modifier.height(2.dp))
                     Text(
                         amountLabel,
-                        fontSize = NutriFont.Small,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
-                    )
-                }
-                Spacer(Modifier.width(NutriSpacing.sm))
-                Column(
-                    horizontalAlignment = Alignment.End,
-                    modifier = Modifier.widthIn(min = 72.dp)
-                ) {
-                    Text(
-                        "${entry.calories.toInt()} kcal",
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = NutriFont.BodyLarge,
-                        color = NutriColors.calories
-                    )
-                    Text(
-                        "P ${fmtMacroShort(entry.protein)} · K ${fmtMacroShort(entry.carbs)} · F ${fmtMacroShort(entry.fat)} · B ${fmtMacroShort(entry.fiber)}",
                         fontSize = NutriFont.Caption,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1
                     )
                 }
-                // Aktionen nur noch über ⋮ — Drag-Handle entfernt (Umsortieren per Long-Press)
-                Box {
-                    IconButton(
-                        onClick = { showMenu = true },
-                        modifier = Modifier.size(diaryIconBtnSize)
-                    ) {
-                        Icon(
-                            Icons.Default.MoreVert,
-                            contentDescription = "Mehr",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-                        DropdownMenuItem(
-                            text = { Text("Menge bearbeiten") },
-                            onClick = { showMenu = false; onEdit() },
-                            leadingIcon = { Icon(Icons.Default.Edit, null) }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Verschieben / kopieren…") },
-                            onClick = { showMenu = false; onSchedule() },
-                            leadingIcon = { Icon(Icons.Default.Event, null) }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Als Vorlage speichern") },
-                            onClick = { showMenu = false; onSaveTemplate() },
-                            leadingIcon = { Icon(Icons.Default.BookmarkAdd, null) }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Löschen") },
-                            onClick = { showMenu = false; showConfirm = true },
-                            leadingIcon = {
-                                Icon(Icons.Default.DeleteOutline, null, tint = MaterialTheme.colorScheme.error)
-                            }
-                        )
-                    }
-                }
+                Spacer(Modifier.width(NutriSpacing.sm))
+                // Nährwerte stehen im Detail-Sheet; in der Liste zählt die Kalorienzahl.
+                Text(
+                    "${entry.calories.toInt()} kcal",
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = NutriFont.Body,
+                    color = NutriColors.calories,
+                    maxLines = 1
+                )
             }
         }
+    }
+
+    if (showActions) {
+        EntryActionsSheet(
+            entry = entry,
+            onEdit = { showActions = false; onEdit() },
+            onSchedule = { showActions = false; onSchedule() },
+            onSaveTemplate = { showActions = false; onSaveTemplate() },
+            onDelete = { showActions = false; showConfirm = true },
+            onDismiss = { showActions = false }
+        )
     }
 
     if (showConfirm) {
@@ -1036,12 +1056,71 @@ private fun DiaryEntryRow(
         )
     }
 
-    LaunchedEffect(showConfirm) {
-        if (!showConfirm) dismissState.reset()
+    LaunchedEffect(showConfirm, showActions) {
+        if (!showConfirm && !showActions) dismissState.reset()
     }
 }
 
-private const val DIARY_ROW_HEIGHT_DP = 72
+/** Aktionen zu einem Eintrag – ersetzt das frühere Drei-Punkte-Menü in jeder Zeile. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EntryActionsSheet(
+    entry: DiaryEntry,
+    onEdit: () -> Unit,
+    onSchedule: () -> Unit,
+    onSaveTemplate: () -> Unit,
+    onDelete: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(bottom = NutriSpacing.lg)
+        ) {
+            Text(
+                entry.foodName,
+                fontWeight = FontWeight.Bold,
+                fontSize = NutriFont.Title,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = NutriSpacing.lg, vertical = NutriSpacing.sm)
+            )
+            EntryActionRow(Icons.Default.Edit, "Menge bearbeiten", onEdit)
+            EntryActionRow(Icons.Default.Event, "Verschieben / kopieren…", onSchedule)
+            EntryActionRow(Icons.Default.BookmarkAdd, "Als Vorlage speichern", onSaveTemplate)
+            EntryActionRow(
+                Icons.Default.DeleteOutline, "Löschen", onDelete,
+                tint = MaterialTheme.colorScheme.error
+            )
+        }
+    }
+}
+
+@Composable
+private fun EntryActionRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    tint: Color = MaterialTheme.colorScheme.onSurface
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = NutriTouchTarget.min)
+            .clickable(onClick = onClick)
+            .padding(horizontal = NutriSpacing.lg),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, null, tint = tint, modifier = Modifier.size(NutriTouchTarget.icon))
+        Spacer(Modifier.width(NutriSpacing.md))
+        Text(label, fontSize = NutriFont.Body, color = tint)
+    }
+}
+
+// Zeilenhöhe = 38dp Bild + 2×4dp Innenabstand + 2×3dp Aussenabstand.
+private const val DIARY_ROW_HEIGHT_DP = 54
 
 @Composable
 private fun ReorderableMealEntries(

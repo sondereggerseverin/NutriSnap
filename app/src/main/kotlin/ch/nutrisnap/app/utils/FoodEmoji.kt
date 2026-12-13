@@ -13,7 +13,7 @@ object FoodEmoji {
     private val RULES: List<Rule> = listOf(
         Rule("🍕", listOf("pizza")),
         Rule("🍔", listOf("burger")),
-        Rule("🍟", listOf("pommes", "fritten", "french fries")),
+        Rule("🍟", listOf("pommes", "fritten", "french fries", "chips", "nachos", "salzstangen")),
         Rule("🌭", listOf("hot dog", "hotdog", "wiener", "bratwurst", "cervelat", "wurst")),
         Rule("🍣", listOf("sushi", "maki")),
         Rule("🌯", listOf("burrito", "wrap", "tortilla", "taco", "döner", "kebab")),
@@ -25,10 +25,14 @@ object FoodEmoji {
         Rule("🥐", listOf("croissant", "gipfeli", "gebäck")),
         Rule("🍰", listOf("kuchen", "torte", "muffin", "brownie", "cheesecake", "tiramisu")),
         Rule("🍪", listOf("keks", "cookie", "biscuit")),
-        Rule("🍫", listOf("schokolade", "schoko", "riegel", "praline")),
+        Rule("🍫", listOf("schokolade", "schoko", "riegel", "praline", "kakao", "cacao", "cocoa")),
         Rule("🍨", listOf("glace", "speiseeis", "ice cream", "gelato"), wordStart = listOf("eis ", "eiscreme")),
-        Rule("🥤", listOf("proteinpulver", "whey", "shake", "smoothie", "limonade", "cola", "eistee", "saft", "sirup")),
+        Rule("🥤", listOf("proteinpulver", "protein pulver", "whey", "eiweiss", "eiweiß", "shake", "smoothie", "limonade", "cola", "eistee", "saft", "sirup", "energy drink", "red bull", "energydrink", "isotonisch", "sportgetränk")),
         Rule("🥣", listOf("joghurt", "yogurt", "quark", "skyr", "müesli", "müsli", "haferflocken", "porridge", "oats", "cornflakes", "granola", "bircher")),
+        Rule("🥨", listOf("brezel", "bretzel", "laugen")),
+        Rule("🍘", listOf("cracker", "reiswaffel", "maiswaffel", "knäckebrot", "zwieback")),
+        Rule("🥫", listOf("dressing", "mayonnaise", "mayo", "senf", "sauce", "sosse", "soße", "pesto", "aioli", "hollandaise", "dip")),
+        Rule("🍮", listOf("pudding", "mousse", "flan", "dessert", "crème", "creme ")),
         Rule("🍞", listOf("brot", "brötchen", "toast", "semmel", "zopf", "baguette", "knäcke", "bagel")),
         Rule("🥩", listOf("fleischkäse")),
         Rule("🧀", listOf("käse", "mozzarella", "feta", "parmesan", "gouda", "emmentaler", "gruyère", "halloumi", "mascarpone", "frischkäse")),
@@ -67,12 +71,14 @@ object FoodEmoji {
         Rule("🧈", listOf("butter", "margarine")),
         Rule("🫒", listOf("olivenöl", "rapsöl", "sonnenblumenöl", "kokosöl", "olive")),
         Rule("🍯", listOf("honig", "ahornsirup", "konfitüre", "marmelade", "nutella")),
-        Rule("🥛", listOf("milch", "hafer drink", "haferdrink", "sojadrink", "mandeldrink", "rahm", "sahne")),
+        Rule("🥛", listOf("milch", "milk", "hafer drink", "haferdrink", "sojadrink", "mandeldrink", "rahm", "sahne", "kondensmilch")),
         Rule("☕", listOf("kaffee", "espresso", "cappuccino", "latte")),
         Rule("🍵", listOf("tee ", "grüntee", "schwarztee")),
         Rule("💧", listOf("mineralwasser", "wasser")),
         Rule("🍺", listOf("bier")),
-        Rule("🍷", listOf("wein", "prosecco", "champagner"))
+        Rule("🍷", listOf("wein", "prosecco", "champagner")),
+        Rule("🧂", listOf("salz", "pfeffer", "gewürz", "essig", "backpulver", "hefe", "vanillezucker")),
+        Rule("🌾", listOf("mehl", "stärke", "grieß", "couscous", "bulgur", "quinoa", "weizen", "dinkel", "hafer"))
     )
 
     /** Emoji für [name] oder null, wenn nichts passt. */

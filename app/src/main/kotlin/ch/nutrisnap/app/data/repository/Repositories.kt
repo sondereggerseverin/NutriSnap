@@ -1060,6 +1060,24 @@ class FoodItemRepository(db: NutriDatabase) {
 
     fun getCustom(): Flow<List<FoodItem>> = dao.getAllCustom()
 
+    /**
+     * Holt fehlende Produktfotos für bereits getrackte Strichcode-Produkte nach.
+     * searchByBarcode schreibt das gefundene Bild dauerhaft in food_items, sodass
+     * jede weitere Anzeige es lokal hat. Bewusst klein limitiert: läuft im
+     * Hintergrund beim Öffnen des Tagebuchs, darf keine Request-Welle auslösen.
+     * @return Anzahl ergänzter Bilder
+     */
+    suspend fun fetchMissingProductImages(limit: Int = 8): Int {
+        val candidates = runCatching { dao.getTrackedFoodsMissingImage(limit) }.getOrNull().orEmpty()
+        var filled = 0
+        for (food in candidates) {
+            val code = food.barcode?.takeIf { it.isNotBlank() } ?: continue
+            val found = runCatching { remoteRepo.searchByBarcode(code) }.getOrNull()
+            if (found?.imageUrl?.isNotBlank() == true) filled++
+        }
+        return filled
+    }
+
 
     /**
      * Lokale Kandidaten: erst der normalisierte Suchindex (FoodSearchIndex: Präfix + Teilstring,

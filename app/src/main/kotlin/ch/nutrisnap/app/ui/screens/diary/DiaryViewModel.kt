@@ -957,12 +957,27 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
     init {
         // Ältere Einträge ohne Foto: Rezept-/Produktbild nachziehen (günstiges UPDATE, idempotent)
         viewModelScope.launch { runCatching { repo.backfillEntryImages() } }
+        // Strichcode-Produkte, für die lokal noch kein Bild existiert: einmal pro
+        // Prozessstart ein kleines Kontingent online nachladen und dauerhaft speichern.
+        // Danach greift der lokale Backfill oben und die Einträge zeigen das Bild.
+        if (productImageFetchStarted.compareAndSet(false, true)) {
+            viewModelScope.launch {
+                runCatching {
+                    if (foodRepo.fetchMissingProductImages() > 0) repo.backfillEntryImages()
+                }
+            }
+        }
         viewModelScope.launch {
             runCatching {
                 patternDetector.detectAndSavePatterns()
                 _mealPatterns.value = patternDetector.getSuggestionsForNow()
             }
         }
+    }
+
+    private companion object {
+        /** Verhindert, dass jeder neue DiaryViewModel-Aufbau erneut Bilder online sucht. */
+        private val productImageFetchStarted = java.util.concurrent.atomic.AtomicBoolean(false)
     }
 
     /** 1-Tap: erkanntes Muster als heutige Mahlzeit loggen (pro FoodItem eine Standardportion). */
