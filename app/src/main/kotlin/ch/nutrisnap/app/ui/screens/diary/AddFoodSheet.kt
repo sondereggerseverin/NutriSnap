@@ -372,6 +372,10 @@ fun AddFoodSheet(
                     barcodeStatus = barcodeStatus,
                     onOpenScanner = { showScanner = true },
                     onOpenPhoto = onNavigateToPhotoScan,
+                    onRescanLabel = { bc ->
+                        requestDismiss()
+                        onNavigateToLabelScan(bc)
+                    },
                     onSwitchToAi = { activeTab = AddFoodTab.AI },
                     onDismiss = { requestDismiss() }
                 )
@@ -527,6 +531,8 @@ internal fun SearchTab(
     barcodeStatus: String,
     onOpenScanner: () -> Unit,
     onOpenPhoto: () -> Unit = {},
+    /** Treffer passt nicht zum Produkt in der Hand: Etikett neu fotografieren. */
+    onRescanLabel: (String) -> Unit = {},
     onSwitchToAi: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
@@ -899,10 +905,21 @@ internal fun SearchTab(
             Spacer(Modifier.width(NutriSpacing.sm))
             MacroGlance(food)
         }
-        TextButton(onClick = { showCorrection = true }) {
-            Icon(Icons.Default.Edit, null, Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
-            Text("Nährwerte korrigieren", fontSize = NutriFont.Small)
+        // Untereinander: beide Beschriftungen passen auf einem Telefon nicht nebeneinander.
+        Column {
+            TextButton(onClick = { showCorrection = true }) {
+                Icon(Icons.Default.Edit, null, Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Nährwerte korrigieren", fontSize = NutriFont.Small)
+            }
+            val scannedBarcode = food.barcode
+            if (!scannedBarcode.isNullOrBlank()) {
+                TextButton(onClick = { onRescanLabel(scannedBarcode) }) {
+                    Icon(Icons.Default.PhotoCamera, null, Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Stimmt nicht – Etikett scannen", fontSize = NutriFont.Small)
+                }
+            }
         }
         if (showCorrection) {
             CorrectNutritionDialog(

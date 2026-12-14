@@ -30,6 +30,7 @@ import ch.nutrisnap.app.data.model.isFoodEntry
 import ch.nutrisnap.app.ui.theme.NutriColors
 import ch.nutrisnap.app.ui.theme.NutriSpacing
 import ch.nutrisnap.app.ui.components.NutrientBreakdown
+import kotlin.math.roundToInt
 
 @Composable
 internal fun EditEntryDialog(
@@ -97,6 +98,31 @@ internal fun EditEntryDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+                // Geteiltes Essen: die Menge in einem Tipp anpassen, statt neu zu rechnen.
+                val currentAmount = parseGramsInput(amountText) ?: 0f
+                if (currentAmount > 0f) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(NutriSpacing.sm)) {
+                        Text(
+                            "Geteilt?",
+                            fontSize = NutriFont.Small,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.align(Alignment.CenterVertically)
+                        )
+                        listOf("½" to 0.5f, "⅓" to 1f / 3f, "¼" to 0.25f, "¾" to 0.75f).forEach { (label, factor) ->
+                            AssistChip(
+                                onClick = {
+                                    val next = currentAmount * factor
+                                    amountText = if (unit == "g") next.roundToInt().toString()
+                                    else "%.2f".format(next).trimEnd('0').trimEnd('.', ',')
+                                },
+                                label = { Text(label, fontSize = NutriFont.Small) }
+                            )
+                        }
+                    }
+                }
+                if (unit == "g") {
+                    WeighDifferenceSection { grams -> amountText = grams.roundToInt().toString() }
+                }
                 val amount = parseGramsInput(amountText) ?: 0f
                 if (amount > 0f && baseValue > 0f) {
                     val factor = amount / baseValue
@@ -483,3 +509,57 @@ internal fun EntryMacroItem(
     }
 }
 
+
+
+/**
+ * Menge über die Waage bestimmen: Packung/Teller vor und nach dem Essen wiegen,
+ * die Differenz ist die gegessene Menge. Genauer als jede Schätzung und
+ * schneller, als den Rest separat zu erfassen.
+ */
+@Composable
+internal fun WeighDifferenceSection(onGrams: (Float) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    var before by remember { mutableStateOf("") }
+    var after by remember { mutableStateOf("") }
+
+    TextButton(onClick = { expanded = !expanded }) {
+        Icon(Icons.Default.Scale, null, Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(
+            if (expanded) "Wiegen ausblenden" else "Rest wiegen statt schätzen",
+            fontSize = NutriFont.Small
+        )
+    }
+    if (expanded) {
+        Row(horizontalArrangement = Arrangement.spacedBy(NutriSpacing.sm)) {
+            OutlinedTextField(
+                value = before,
+                onValueChange = { before = it },
+                label = { Text("Vorher (g)", fontSize = NutriFont.Small) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true,
+                modifier = Modifier.weight(1f)
+            )
+            OutlinedTextField(
+                value = after,
+                onValueChange = { after = it },
+                label = { Text("Nachher (g)", fontSize = NutriFont.Small) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        val diff = (parseGramsInput(before) ?: 0f) - (parseGramsInput(after) ?: 0f)
+        if (diff > 0f) {
+            TextButton(onClick = { onGrams(diff); expanded = false }) {
+                Text("${diff.roundToInt()} g übernehmen", fontSize = NutriFont.Small)
+            }
+        } else if (before.isNotBlank() && after.isNotBlank()) {
+            Text(
+                "Nachher muss kleiner sein als vorher.",
+                fontSize = NutriFont.Small,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
+    }
+}

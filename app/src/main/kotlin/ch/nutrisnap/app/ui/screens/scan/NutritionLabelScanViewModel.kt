@@ -26,6 +26,9 @@ import kotlinx.coroutines.launch
 sealed class LabelScanState {
     object Capturing : LabelScanState()
     object Analyzing : LabelScanState()
+    /** Zweites Foto: Packungsvorderseite, um Name und Marke zu lesen. */
+    data class CapturingFront(val result: NutritionLabelResult) : LabelScanState()
+    data class AnalyzingFront(val result: NutritionLabelResult) : LabelScanState()
     data class Result(val result: NutritionLabelResult) : LabelScanState()
     data class Error(val message: String) : LabelScanState()
     object Saved : LabelScanState()
@@ -83,6 +86,39 @@ class NutritionLabelScanViewModel(app: Application) : AndroidViewModel(app) {
 
     fun retake() {
         _state.value = LabelScanState.Capturing
+    }
+
+    /** Wechselt zum Foto der Packungsvorderseite (Name/Marke). */
+    fun captureFront(current: NutritionLabelResult) {
+        _state.value = LabelScanState.CapturingFront(current)
+    }
+
+    /** Zurueck zum Ergebnis, ohne die Vorderseite zu fotografieren. */
+    fun captureFrontCancel(current: NutritionLabelResult) {
+        _state.value = LabelScanState.Result(current)
+    }
+
+    /**
+     * Liest Name und Marke von der Vorderseite und ergaenzt sie im bereits
+     * erkannten Etikett-Ergebnis. Naehrwerte bleiben unveraendert.
+     */
+    fun analyzeFrontPhoto(bitmap: Bitmap, current: NutritionLabelResult) {
+        _state.value = LabelScanState.AnalyzingFront(current)
+        viewModelScope.launch {
+            val base64 = visionService.bitmapToBase64JpegForText(bitmap)
+            visionService.analyzeProductFront(base64).fold(
+                onSuccess = { identity ->
+                    _state.value = LabelScanState.Result(
+                        current.copy(
+                            productName = identity.productName.ifBlank { current.productName },
+                            brand = identity.brand.ifBlank { current.brand }
+                        )
+                    )
+                },
+                // Fehlschlag darf die bereits gelesenen Naehrwerte nicht kosten.
+                onFailure = { _state.value = LabelScanState.Result(current) }
+            )
+        }
     }
 
     /**

@@ -62,6 +62,13 @@ data class MealSummaryResult(
     val servingGrams: Float = 400f
 )
 
+/** Produktname und Marke von der Packungsvorderseite. */
+@Serializable
+data class ProductIdentityResult(
+    val productName: String = "",
+    val brand: String = ""
+)
+
 @Serializable
 data class NutritionLabelResult(
     val caloriesPer100g: Float = 0f,
@@ -73,6 +80,10 @@ data class NutritionLabelResult(
     val saltPer100g: Float = 0f,
     val productName: String = "",
     val brand: String = "",
+    /** Portionsgrösse laut Verpackung in g ("1 Riegel = 45 g"), 0 = nicht angegeben. */
+    val portionSizeG: Float = 0f,
+    /** Packungsinhalt in g ("Nettofüllmenge 350 g"), 0 = nicht angegeben. */
+    val packageSizeG: Float = 0f,
     /** Optional aus erweiterter Nährwerttabelle (pro 100g), 0 = nicht angegeben. */
     val vitaminCPer100g: Float = 0f,
     val vitaminDPer100g: Float = 0f,
@@ -371,6 +382,10 @@ Lies die Werte PRO 100g/100ml aus der Tabelle ab. Falls die Tabelle nur Werte pr
 und die Portionsgrösse erkennbar ist, rechne korrekt auf 100g um.
 
 Lies auch Produktname und Marke, falls sichtbar (auch bei gedrehtem/spiegelverkehrtem Text).
+Lies ausserdem, falls angegeben:
+- portionSizeG: die Portionsgrösse in Gramm ("1 Portion = 45 g", "pro Riegel (45 g)", "1 Scheibe 25 g").
+- packageSizeG: den Packungsinhalt in Gramm ("Nettofüllmenge 350 g", "Inhalt 1 kg" -> 1000).
+Bei ml denselben Zahlenwert verwenden. Nicht angegeben = 0.
 Falls Vitamine/Mineralstoffe auf dem Etikett stehen (Vitamin C, D, Calcium, Eisen), pro 100g übernehmen.
 Einheiten: Vitamin C in mg, Vitamin D in µg, Calcium in mg, Eisen in mg. Nicht erkennbar = 0.
 
@@ -390,7 +405,9 @@ Alle Zahlenfelder sind Pflicht (fehlend = 0). productName/brand dürfen "" sein.
   "calciumPer100g": 0,
   "ironPer100g": 0,
   "productName": "Produktname",
-  "brand": "Marke"
+  "brand": "Marke",
+  "portionSizeG": 0,
+  "packageSizeG": 0
 }
 """.trimIndent()
         // 2048: kurze Label-Antwort, aber genug Reserve falls das Modell
@@ -399,6 +416,34 @@ Alle Zahlenfelder sind Pflicht (fehlend = 0). productName/brand dürfen "" sein.
             parseNutritionLabelJson(it)
         }
     }
+
+    /**
+     * Liest Produktname und Marke von der Vorderseite einer Verpackung.
+     * Gegenstueck zum Naehrwert-Foto: die Tabelle steht hinten, der Name vorne.
+     */
+    suspend fun analyzeProductFront(base64Jpeg: String): Result<ProductIdentityResult> =
+        withContext(Dispatchers.IO) {
+            val prompt = """
+Auf dem Foto ist die Vorderseite einer Lebensmittelverpackung.
+Lies den Produktnamen und die Marke ab, so wie sie auf der Packung stehen.
+Der Produktname ist die Bezeichnung des Produkts ohne Marke und ohne Werbetext
+(z. B. "Protein Riegel Schokolade"), die Marke der Hersteller (z. B. "Migros").
+Nicht erkennbar = "".
+
+Antworte NUR mit gueltigem JSON, doppelte Anfuehrungszeichen, keine Erklaerungen:
+{"productName": "...", "brand": "..."}
+""".trimIndent()
+            callVisionRaw(prompt, listOf(base64Jpeg), maxTokens = 512).mapCatching { raw ->
+                val cleaned = repairTruncatedJson(sanitizeLlmJson(raw))
+                runCatching { json.decodeFromString<ProductIdentityResult>(cleaned) }.getOrElse {
+                    val obj = JSONObject(cleaned)
+                    ProductIdentityResult(
+                        productName = obj.optString("productName", ""),
+                        brand = obj.optString("brand", "")
+                    )
+                }
+            }
+        }
 
     /**
      * Liest ein oder mehrere Rezepte von einem Foto/Screenshot (Rezeptkarte, Kochbuchseite,
@@ -897,6 +942,8 @@ JSON-Schema:
             saltPer100g = num("saltPer100g"),
             productName = obj.optString("productName", ""),
             brand = obj.optString("brand", ""),
+            portionSizeG = num("portionSizeG"),
+            packageSizeG = num("packageSizeG"),
             vitaminCPer100g = num("vitaminCPer100g"),
             vitaminDPer100g = num("vitaminDPer100g"),
             calciumPer100g = num("calciumPer100g"),
