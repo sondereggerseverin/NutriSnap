@@ -30,6 +30,11 @@ import ch.nutrisnap.app.data.model.isFoodEntry
 import ch.nutrisnap.app.ui.theme.NutriColors
 import ch.nutrisnap.app.ui.theme.NutriSpacing
 import ch.nutrisnap.app.ui.components.NutrientBreakdown
+import ch.nutrisnap.app.ui.theme.NutriRadius
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import kotlin.math.roundToInt
 
 @Composable
@@ -174,6 +179,8 @@ internal fun EntryDetailSheet(
     onEdit: () -> Unit,
     onEditMacro: (MacroField) -> Unit,
     onSaveAmount: (Float) -> Unit,
+    /** Foto zum Eintrag aufnehmen oder ersetzen. */
+    onCapturePhoto: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val factor = entry.amountGrams / 100f
@@ -301,6 +308,31 @@ internal fun EntryDetailSheet(
                         enabled = changed
                     ) { Text("Speichern") }
                 }
+            }
+            // Foto gross: in der Liste ist nur eine Miniatur zu sehen.
+            val photo = entry.snapshotImageUrl
+            val localPhoto = remember(photo) {
+                photo?.removePrefix("file://")?.takeIf { it.startsWith("/") }
+            }
+            if (!photo.isNullOrBlank()) {
+                Spacer(Modifier.height(NutriSpacing.sm))
+                AsyncImage(
+                    model = localPhoto?.let { java.io.File(it) } ?: photo,
+                    contentDescription = entry.foodName,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(180.dp)
+                        .clip(RoundedCornerShape(NutriRadius.md)),
+                    contentScale = ContentScale.Crop
+                )
+            }
+            TextButton(onClick = onCapturePhoto) {
+                Icon(Icons.Default.PhotoCamera, null, Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    if (photo.isNullOrBlank()) "Foto aufnehmen" else "Foto ersetzen",
+                    fontSize = NutriFont.Small
+                )
             }
             if (entry.isGloballyOverridden) {
                 Spacer(Modifier.height(NutriSpacing.xs))

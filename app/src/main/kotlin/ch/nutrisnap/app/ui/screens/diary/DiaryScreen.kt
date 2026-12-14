@@ -266,6 +266,8 @@ fun DiaryScreen(
     // bearbeitet wird. Der zugehörige Eintrag wird bei jeder Rekomposition frisch aus
     // state.entries geholt, damit der Wert nach dem Speichern sofort aktuell ist.
     var macroEditField by remember { mutableStateOf<MacroField?>(null) }
+    // Foto zu einem bestehenden Eintrag nachtragen.
+    var photoEntry by remember { mutableStateOf<DiaryEntry?>(null) }
     var expandedNutrition by remember { mutableStateOf<MealType?>(null) }
     val mealPrefs = ch.nutrisnap.app.ui.theme.LocalUiPrefs.current
     val mealOrder = remember(mealPrefs) { parseMealOrder(mealPrefs?.get(ch.nutrisnap.app.ui.theme.KEY_MEAL_ORDER)) }
@@ -657,6 +659,7 @@ fun DiaryScreen(
             onEdit    = { editEntry = liveEntry; detailEntry = null; vm.clearEntryDetail() },
             onEditMacro = { field -> macroEditField = field },
             onSaveAmount = { newAmount -> vm.updateEntryAmount(liveEntry, newAmount) },
+            onCapturePhoto = { photoEntry = liveEntry },
             onDismiss = { detailEntry = null; vm.clearEntryDetail() }
         )
         macroEditField?.let { field ->
@@ -666,6 +669,23 @@ fun DiaryScreen(
                 onSave = { newValue -> vm.setGlobalMacroOverride(liveEntry, field, newValue); macroEditField = null },
                 onRemoveOverride = { vm.clearGlobalOverride(liveEntry); macroEditField = null },
                 onDismiss = { macroEditField = null }
+            )
+        }
+    }
+
+    photoEntry?.let { target ->
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { photoEntry = null },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            PhotoCaptureScreen(
+                title = "Foto zum Eintrag",
+                instructions = "Essen fotografieren – das Bild bleibt am Eintrag",
+                onPhotoCaptured = { bitmap ->
+                    vm.attachEntryPhoto(target, bitmap)
+                    photoEntry = null
+                },
+                onNavigateBack = { photoEntry = null }
             )
         }
     }

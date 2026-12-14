@@ -671,6 +671,26 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
+     * Foto zu einem bestehenden Eintrag: im App-Speicher ablegen und am Eintrag
+     * merken. Bisher blieb nur das Foto aus der KI-Schaetzung erhalten – bei allen
+     * anderen Eintraegen war spaeter nicht mehr nachvollziehbar, was gegessen wurde.
+     */
+    fun attachEntryPhoto(entry: DiaryEntry, bitmap: android.graphics.Bitmap) {
+        viewModelScope.launch {
+            val path = runCatching {
+                val dir = java.io.File(getApplication<Application>().filesDir, "diary_photos")
+                    .apply { mkdirs() }
+                val out = java.io.File(dir, "entry_${entry.id}_${System.currentTimeMillis()}.jpg")
+                java.io.FileOutputStream(out).use { fos ->
+                    bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, fos)
+                }
+                out.absolutePath
+            }.getOrNull() ?: return@launch
+            repo.updateEntry(entry.copy(snapshotImageUrl = path))
+        }
+    }
+
+    /**
      * Direkte Makro-Korrektur (globale Korrekturebene): überschreibt genau EIN
      * Feld der Endsumme, ohne die zugrunde liegenden Zutaten anzufassen. Vor dem
      * allerersten Override wird der automatisch berechnete Wert je Feld als
