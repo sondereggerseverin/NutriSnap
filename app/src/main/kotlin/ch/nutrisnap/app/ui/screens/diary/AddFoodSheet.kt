@@ -93,6 +93,8 @@ fun AddFoodSheet(
 
     var pendingUnknownBarcode by remember { mutableStateOf<String?>(null) }
     var showDatePicker by remember { mutableStateOf(false) }
+    // Unterscheidet "gibt es nicht" von "gerade kein Empfang".
+    var unknownBarcodeOffline by remember { mutableStateOf(false) }
 
     if (showScanner) {
         BarcodeScannerScreen(
@@ -100,13 +102,16 @@ fun AddFoodSheet(
                 showScanner = false
                 val barcode = ch.nutrisnap.app.utils.BarcodeUtils.normalize(raw).ifBlank { raw.trim() }
                 barcodeStatus = "Suche Barcode $barcode..."
-                vm.searchBarcode(barcode) { food ->
+                vm.searchBarcode(barcode) { food, queuedOffline ->
                     if (food != null) {
                         activeTab = AddFoodTab.SEARCH
                         barcodeStatus = ""
                         vm.setBarcodeResult(food)
                     } else {
-                        barcodeStatus = "Barcode $barcode nicht gefunden"
+                        barcodeStatus = if (queuedOffline)
+                            "Kein Netz – Barcode $barcode gemerkt"
+                        else "Barcode $barcode nicht gefunden"
+                        unknownBarcodeOffline = queuedOffline
                         pendingUnknownBarcode = barcode
                     }
                 }
@@ -321,12 +326,16 @@ fun AddFoodSheet(
                 ) {
                     Column(Modifier.padding(12.dp)) {
                         Text(
-                            "Barcode $pendingUnknownBarcode nicht in der Datenbank",
+                            if (unknownBarcodeOffline)
+                                "Kein Netz – Barcode $pendingUnknownBarcode gemerkt"
+                            else "Barcode $pendingUnknownBarcode nicht in der Datenbank",
                             fontWeight = FontWeight.SemiBold,
                             fontSize = NutriFont.Body
                         )
                         Text(
-                            "Nährwerttabelle fotografieren – die erkannten Werte lassen sich vor dem Speichern prüfen.",
+                            if (unknownBarcodeOffline)
+                                "Sobald wieder Verbindung besteht, wird das Produkt automatisch nachgeladen. Bis dahin: Nährwerttabelle fotografieren oder Werte selbst eingeben."
+                            else "Nährwerttabelle fotografieren – die erkannten Werte lassen sich vor dem Speichern prüfen.",
                             fontSize = NutriFont.Small,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

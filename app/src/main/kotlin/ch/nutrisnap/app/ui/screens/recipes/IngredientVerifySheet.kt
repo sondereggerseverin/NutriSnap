@@ -200,11 +200,21 @@ fun IngredientVerifySheet(
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
 
+    // Ungeprüfte Zutaten zuerst: unsichere Zeilen stehen sonst verstreut zwischen
+    // zwanzig korrekten, und man tippt sich durch die ganze Liste. Innerhalb der
+    // beiden Gruppen bleibt die Reihenfolge des Rezepts erhalten.
+    val displayOrder = remember(verifyStates) {
+        verifyStates.indices.sortedBy { if (verifyStates[it].isVerified) 1 else 0 }
+    }
+
+
     fun jumpToFiberEdit(line: String) {
         expandedLines = expandedLines + line
         fiberEditTarget = line
         val idx = verifyStates.indexOfFirst { it.result.line == line }
-        if (idx >= 0) scope.launch { listState.animateScrollToItem(idx + 1) } // +1: Header-Item davor
+        // Die Liste zeigt ungeprüfte Zutaten zuerst – auf die Anzeigeposition umrechnen.
+        val shown = displayOrder.indexOf(idx)
+        if (shown >= 0) scope.launch { listState.animateScrollToItem(shown + 1) } // +1: Header-Item davor
     }
 
     // Recalculate totals
@@ -452,9 +462,12 @@ fun IngredientVerifySheet(
             // Key muss eindeutig sein: result.line kann doppelt vorkommen
             // (z.B. zweimal „Salz“) → sonst Crash beim Scrollen (LazyColumn).
             itemsIndexed(
-                verifyStates,
-                key = { index, state -> "${index}\u0000${state.result.line}" }
-            ) { index, state ->
+                displayOrder,
+                key = { _, origIndex ->
+                    "${origIndex}\u0000${verifyStates.getOrNull(origIndex)?.result?.line.orEmpty()}"
+                }
+            ) { _, index ->
+                val state = verifyStates.getOrNull(index) ?: return@itemsIndexed
                 val line = state.result.line
                 val deleteRow = {
                     if (index in verifyStates.indices) {

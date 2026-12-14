@@ -278,12 +278,43 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun searchBarcode(barcode: String, onResult: (FoodItem?) -> Unit) {
+    /**
+     * Barcode nachschlagen. Ohne Verbindung wird der Code gemerkt und spaeter
+     * nachgeladen – im Laden ist der Empfang oft weg, und ein verlorener Scan
+     * bedeutet, dass man das Produkt zu Hause von Hand sucht.
+     *
+     * [onResult] meldet zusaetzlich, ob der Code wegen fehlendem Netz gemerkt wurde.
+     */
+    fun searchBarcode(barcode: String, onResult: (FoodItem?, queuedOffline: Boolean) -> Unit) {
         viewModelScope.launch {
             _isSearching.value = true
             val food = foodRepo.searchBarcode(barcode)
             _isSearching.value = false
-            onResult(food)
+            val offline = food == null &&
+                !ch.nutrisnap.app.utils.NetworkMonitor(getApplication()).isCurrentlyOnline()
+            if (offline) {
+                ch.nutrisnap.app.data.repository.PendingBarcodeStore
+                    .add(getApplication(), barcode)
+            }
+            onResult(food, offline)
+        }
+    }
+
+    /** Gemerkte Barcodes nachladen, sobald wieder Verbindung besteht. */
+    private fun resolvePendingBarcodes() {
+        val app = getApplication<Application>()
+        val pending = ch.nutrisnap.app.data.repository.PendingBarcodeStore.all(app)
+        if (pending.isEmpty()) return
+        viewModelScope.launch {
+            if (!ch.nutrisnap.app.utils.NetworkMonitor(app).isCurrentlyOnline()) return@launch
+            pending.forEach { code ->
+                val found = runCatching { foodRepo.searchBarcode(code) }.getOrNull()
+                // Nur entfernen, wenn das Produkt jetzt lokal liegt – sonst beim
+                // naechsten Mal erneut versuchen.
+                if (found != null) {
+                    ch.nutrisnap.app.data.repository.PendingBarcodeStore.remove(app, code)
+                }
+            }
         }
     }
 
@@ -997,6 +1028,7 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
         }
+        resolvePendingBarcodes()
         viewModelScope.launch {
             runCatching {
                 patternDetector.detectAndSavePatterns()
