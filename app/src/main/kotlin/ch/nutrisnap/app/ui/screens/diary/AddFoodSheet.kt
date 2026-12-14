@@ -536,6 +536,8 @@ internal fun SearchTab(
     var selectedMeal by remember { mutableStateOf(initialMeal ?: defaultMealForNow()) }
     var portionWarning by remember { mutableStateOf<String?>(null) }
     var inventorySnack by remember { mutableStateOf<String?>(null) }
+    // Korrektur direkt aus der Trefferliste – ohne das Produkt erst auswählen zu müssen.
+    var correctFood by remember { mutableStateOf<FoodItem?>(null) }
 
     val results   by vm.searchResults.collectAsStateWithLifecycle()
     val searching by vm.isSearching.collectAsStateWithLifecycle()
@@ -627,6 +629,7 @@ internal fun SearchTab(
                     FoodResultRow(
                         food     = food,
                         onClick  = { selectedFood = food },
+                        onCorrect = { correctFood = food },
                         leading  = {
                             Icon(
                                 Icons.Default.Star, null,
@@ -679,6 +682,7 @@ internal fun SearchTab(
                 FoodResultRow(
                     food     = food,
                     onClick  = { selectedFood = food },
+                    onCorrect = { correctFood = food },
                     trailingAction = {
                         IconButton(
                             onClick = { vm.toggleFavorite(food) },
@@ -696,6 +700,18 @@ internal fun SearchTab(
                 )
                 HorizontalDivider()
             }
+        }
+
+        correctFood?.let { target ->
+            CorrectNutritionDialog(
+                food = target,
+                onDismiss = { correctFood = null },
+                onSave = { updated ->
+                    correctFood = null
+                    // Korrigierte Werte sofort in der Liste sehen.
+                    vm.saveCorrectedFood(updated) { vm.searchFood(query) }
+                }
+            )
         }
     } else {
         val food  = selectedFood!!
@@ -872,11 +888,21 @@ internal fun SearchTab(
                     Text("B ${fiberG.toInt()}g", fontSize = NutriFont.Body, color = NutriColors.fiber)
                 }
             }
-            TextButton(onClick = { showCorrection = true }) {
-                Icon(Icons.Default.Edit, null, Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Nährwerte stimmen nicht?", fontSize = NutriFont.Small)
-            }
+        }
+        Spacer(Modifier.height(NutriSpacing.xs))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "pro 100 g:",
+                fontSize = NutriFont.Small,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.width(NutriSpacing.sm))
+            MacroGlance(food)
+        }
+        TextButton(onClick = { showCorrection = true }) {
+            Icon(Icons.Default.Edit, null, Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Nährwerte korrigieren", fontSize = NutriFont.Small)
         }
         if (showCorrection) {
             CorrectNutritionDialog(
@@ -999,10 +1025,39 @@ internal fun ServingSizeGuideDialog(
     )
 }
 
+/**
+ * Makros pro 100 g auf einen Blick. Unbekannte Werte erscheinen als "–",
+ * fehlende Ballaststoffe zusätzlich in Warnfarbe – bei Katalog-Produkten ist
+ * genau das der häufigste Grund für zu niedrige Tageswerte.
+ */
+@Composable
+internal fun MacroGlance(food: FoodItem, modifier: Modifier = Modifier) {
+    fun fmt(v: Float?): String = when {
+        v == null -> "–"
+        v >= 10f -> v.roundToInt().toString()
+        v <= 0f -> "0"
+        else -> "%.1f".format(v).trimEnd('0').trimEnd('.', ',')
+    }
+    val fiberValue = food.fiber
+    val fiberMissing = fiberValue == null || fiberValue <= 0f
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(NutriSpacing.sm)) {
+        Text("E ${fmt(food.protein)}", fontSize = NutriFont.Small, color = NutriColors.protein)
+        Text("K ${fmt(food.carbs)}", fontSize = NutriFont.Small, color = NutriColors.carbs)
+        Text("F ${fmt(food.fat)}", fontSize = NutriFont.Small, color = NutriColors.fat)
+        Text(
+            "B ${fmt(fiberValue)}",
+            fontSize = NutriFont.Small,
+            color = if (fiberMissing) NutriColors.warning else NutriColors.fiber,
+            fontWeight = if (fiberMissing) FontWeight.SemiBold else FontWeight.Normal
+        )
+    }
+}
+
 @Composable
 internal fun FoodResultRow(
     food: FoodItem,
     onClick: () -> Unit,
+    onCorrect: (() -> Unit)? = null,
     leading: @Composable () -> Unit = {
         val url = food.imageUrl
         if (!url.isNullOrBlank()) {
@@ -1056,6 +1111,7 @@ internal fun FoodResultRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+            MacroGlance(food, Modifier.padding(top = 2.dp))
         }
         Spacer(Modifier.width(NutriSpacing.sm))
         Text(
@@ -1064,6 +1120,16 @@ internal fun FoodResultRow(
             fontWeight = FontWeight.SemiBold,
             color = NutriColors.calories
         )
+        if (onCorrect != null) {
+            IconButton(onClick = onCorrect, modifier = Modifier.size(36.dp)) {
+                Icon(
+                    Icons.Default.Edit,
+                    "Nährwerte korrigieren",
+                    Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
         trailingAction?.invoke()
     }
 }

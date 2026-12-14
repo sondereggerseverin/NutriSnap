@@ -608,7 +608,16 @@ internal fun CorrectNutritionDialog(
     var prot   by remember { mutableStateOf(show(food.protein)) }
     var carbs  by remember { mutableStateOf(show(food.carbs)) }
     var fat    by remember { mutableStateOf(show(food.fat)) }
-    var fiber  by remember { mutableStateOf(show(food.fiber)) }
+    // Katalog-Produkte liefern fast nie Ballaststoffe. Statt ein leeres Feld zu zeigen,
+    // den Referenzwert zum Produktnamen vorschlagen – korrigierbar wie jeder andere Wert.
+    val fiberEstimate: Float? = remember(food.name) {
+        if ((food.fiber ?: 0f) > 0f) null
+        else ch.nutrisnap.app.domain.IngredientNutritionDatabase
+            .lookup(food.name)?.fiber?.takeIf { it > 0f }
+    }
+    var fiber  by remember {
+        mutableStateOf(if (fiberEstimate != null) show(fiberEstimate) else show(food.fiber))
+    }
     var sugar  by remember { mutableStateOf(show(food.sugar)) }
     var salt   by remember { mutableStateOf(show(food.salt)) }
 
@@ -649,6 +658,13 @@ internal fun CorrectNutritionDialog(
                 Row(horizontalArrangement = Arrangement.spacedBy(NutriSpacing.sm)) {
                     NutriNumberField(sugar, { sugar = it }, "Zucker (g)", Modifier.weight(1f))
                     NutriNumberField(fiber, { fiber = it }, "Ballaststoffe (g)", Modifier.weight(1f))
+                }
+                if (fiberEstimate != null) {
+                    Text(
+                        "Ballaststoffe geschätzt (${show(fiberEstimate)} g aus der Referenzliste) – bitte prüfen.",
+                        fontSize = NutriFont.Small,
+                        color = NutriColors.warning
+                    )
                 }
                 NutriNumberField(salt, { salt = it }, "Salz (g)", Modifier.fillMaxWidth())
                 if (inconsistent) {
