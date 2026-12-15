@@ -69,7 +69,8 @@ object NutriTouchTarget {
  */
 object NutriElevation {
     val flat = 0.dp
-    val card = 1.dp
+    /** MeinHealth-Look: Karten flach, Trennung nur über Farbe (weiss auf grau). */
+    val card = 0.dp
     val raised = 3.dp
 }
 
@@ -256,6 +257,37 @@ object UiPrefsBootstrap {
     var initial: Preferences? = null
 }
 
+// ── Neutrale Flächen (aus der MeinHealth-App) ────────────────────────────────
+
+/** Grautöne für Hintergrund, Karten, Linien und Text – unabhängig vom Akzent-Theme. */
+@Immutable
+data class NeutralSet(
+    val background: Color,
+    val card: Color,
+    val text: Color,
+    val textSecondary: Color,
+    val grid: Color,
+    val track: Color
+)
+
+val NeutralLight = NeutralSet(
+    background    = Color(0xFFF4F4F7),
+    card          = Color(0xFFFFFFFF),
+    text          = Color(0xFF191919),
+    textSecondary = Color(0xFF5E5E63),
+    grid          = Color(0xFFE6E6EA),
+    track         = Color(0xFFEDEDF0)
+)
+
+val NeutralDark = NeutralSet(
+    background    = Color(0xFF0F0F11),
+    card          = Color(0xFF1C1C1E),
+    text          = Color(0xFFEFEFEF),
+    textSecondary = Color(0xFF9C9C9C),
+    grid          = Color(0xFF2C2C30),
+    track         = Color(0xFF2A2A2E)
+)
+
 // ── Theme Definitions ─────────────────────────────────────────────────────────
 
 enum class AppTheme(
@@ -270,6 +302,16 @@ enum class AppTheme(
     /** Nur kuratierte Themes im Picker; Rest bleibt für DataStore-Kompatibilität. */
     val showInPicker: Boolean = true
 ) {
+    // ── Standard: Look der MeinHealth-App (Teal-Akzent auf neutralem Grau) ──
+    HEALTH_TEAL(
+        label = "Health", emoji = "🩺",
+        primary      = Color(0xFF00A884),
+        primaryDark  = Color(0xFF00745C),
+        primaryLight = Color(0xFFD6F3EC),
+        accent       = Color(0xFF257DE0),
+        accentLight  = Color(0xFFDCEBFB),
+        background   = Color(0xFFF4F4F7)
+    ),
     // ── Picker-Themes: bewusst stark unterschiedliche Primärfarben (Herz-Palette) ──
     CHERRY_RED(
         label = "Rot", emoji = "❤️",
@@ -394,22 +436,28 @@ enum class AppTheme(
         onSecondary        = contrastSafeOnColor(accent),
         secondaryContainer = accentLight,
         onSecondaryContainer = primaryDark,
-        background         = background,
-        onBackground       = Color(0xFF0F172A),
-        surface            = Color.White,
-        onSurface          = Color(0xFF0F172A),
-        surfaceVariant     = Color(0xFFF1F5F9),
-        // Vorher #64748B (slate-500) = 4.3:1 auf Weiß – knapp unter WCAG AA für
-        // den Sekundärtext, der in der App überall verwendet wird.
-        onSurfaceVariant   = Color(0xFF52627A),
-        outline            = Color(0xFFCBD5E1),
-        outlineVariant     = Color(0xFFE2E8F0),
+        // MeinHealth-Design: neutrales Grau als Fläche, weisse Karten darauf.
+        // Die Themes färben nur noch Akzente, nicht mehr den Hintergrund.
+        background         = NeutralLight.background,
+        onBackground       = NeutralLight.text,
+        surface            = NeutralLight.card,
+        onSurface          = NeutralLight.text,
+        surfaceVariant     = NeutralLight.track,
+        // #5E5E63 = 6.2:1 auf Weiss (WCAG AA für Sekundärtext).
+        onSurfaceVariant   = NeutralLight.textSecondary,
+        outline            = Color(0xFFD1D1D6),
+        outlineVariant     = NeutralLight.grid,
+        surfaceContainerLowest  = NeutralLight.card,
+        surfaceContainerLow     = NeutralLight.card,
+        surfaceContainer        = NeutralLight.card,
+        surfaceContainerHigh    = NeutralLight.card,
+        surfaceContainerHighest = NeutralLight.track,
         error              = Color(0xFFDC2626),
         onError            = Color.White,
         errorContainer     = Color(0xFFFEE2E2),
         onErrorContainer   = Color(0xFF991B1B),
-        inverseSurface     = Color(0xFF1E293B),
-        inverseOnSurface   = Color(0xFFF1F5F9),
+        inverseSurface     = Color(0xFF1C1C1E),
+        inverseOnSurface   = Color(0xFFEFEFEF),
         surfaceTint        = primary
     )
 
@@ -428,26 +476,30 @@ enum class AppTheme(
         onTertiary         = contrastSafeOnColor(accent),
         tertiaryContainer  = primaryDark,
         onTertiaryContainer = primaryLight,
-        background         = Color(0xFF0F172A),
-        onBackground       = Color(0xFFE2E8F0),
-        surface            = Color(0xFF1E293B),
-        onSurface          = Color(0xFFE2E8F0),
-        surfaceVariant     = Color(0xFF334155),
-        // Vorher #94A3B8 – jetzt eine Stufe heller für 7:1 auf `surface`.
-        onSurfaceVariant   = Color(0xFFA9B6C8),
-        outline            = Color(0xFF475569),
-        outlineVariant     = Color(0xFF334155),
+        background         = NeutralDark.background,
+        onBackground       = NeutralDark.text,
+        surface            = NeutralDark.card,
+        onSurface          = NeutralDark.text,
+        surfaceVariant     = NeutralDark.track,
+        onSurfaceVariant   = NeutralDark.textSecondary,
+        outline            = Color(0xFF48484A),
+        outlineVariant     = NeutralDark.grid,
+        surfaceContainerLowest  = NeutralDark.background,
+        surfaceContainerLow     = NeutralDark.card,
+        surfaceContainer        = NeutralDark.card,
+        surfaceContainerHigh    = Color(0xFF242427),
+        surfaceContainerHighest = NeutralDark.track,
         error              = Color(0xFFFCA5A5),
         onError            = Color(0xFF7F1D1D),
         errorContainer     = Color(0xFF991B1B),
         onErrorContainer   = Color(0xFFFEE2E2),
-        inverseSurface     = Color(0xFFE2E8F0),
-        inverseOnSurface   = Color(0xFF1E293B),
+        inverseSurface     = Color(0xFFEFEFEF),
+        inverseOnSurface   = Color(0xFF1C1C1E),
         surfaceTint        = primary
     )
 }
 
-val LocalAppTheme = staticCompositionLocalOf { AppTheme.FOREST_GREEN }
+val LocalAppTheme = staticCompositionLocalOf { AppTheme.HEALTH_TEAL }
 
 val KEY_APP_THEME = stringPreferencesKey("app_theme")
 val KEY_MEAL_ORDER = stringPreferencesKey("meal_order")
@@ -528,8 +580,8 @@ fun NutriSnapTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current
     val prefs by context.notifDataStore.data
         .collectAsStateWithLifecycle(initialValue = UiPrefsBootstrap.initial)
-    val themeName = prefs?.get(KEY_APP_THEME) ?: AppTheme.FOREST_GREEN.name
-    val theme = runCatching { AppTheme.valueOf(themeName) }.getOrDefault(AppTheme.FOREST_GREEN)
+    val themeName = prefs?.get(KEY_APP_THEME) ?: AppTheme.HEALTH_TEAL.name
+    val theme = runCatching { AppTheme.valueOf(themeName) }.getOrDefault(AppTheme.HEALTH_TEAL)
     val useDarkColors = isSystemInDarkTheme()
 
     CompositionLocalProvider(

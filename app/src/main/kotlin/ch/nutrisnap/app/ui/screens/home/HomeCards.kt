@@ -173,6 +173,10 @@ internal fun HealthStatItem(icon: String, value: String, label: String) {
  * Kompakter Header: gleiche ungefähre Höhe wie vor dem Redesign,
  * damit Ring + alle 4 Mahlzeiten wieder ohne Scrollen auf den Screen passen.
  */
+/** Vordergrund im Home-Header (liegt seit dem MeinHealth-Design auf `surface`). */
+private val headerFg: Color
+    @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.onSurface
+
 @Composable
 internal fun HomeHeader(
     state: HomeUiState,
@@ -180,22 +184,21 @@ internal fun HomeHeader(
     onShowToday: () -> Unit = {},
     onEditActivity: () -> Unit = {}
 ) {
-    val appTheme = LocalAppTheme.current
     val macros = rememberMacroColors()
     val overGoal = state.totalCalories > state.adjustedGoal && state.adjustedGoal > 0f
 
     Column(
         Modifier
             .fillMaxWidth()
-            .background(
-                Brush.verticalGradient(
-                    listOf(appTheme.primary, appTheme.primaryDark)
-                ),
-                shape = RoundedCornerShape(bottomStart = NutriRadius.xl, bottomEnd = NutriRadius.xl)
-            )
             .statusBarsPadding()
+            // MeinHealth-Look: weisse/dunkle Karte auf neutral-grauem Hintergrund
+            // statt farbigem Gradient-Header.
             .padding(horizontal = 12.dp)
-            .padding(top = 4.dp, bottom = 6.dp)
+            .padding(top = 8.dp, bottom = 4.dp)
+            .clip(RoundedCornerShape(NutriRadius.xl))
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(horizontal = 14.dp)
+            .padding(top = 12.dp, bottom = 12.dp)
     ) {
         // Top-Zeile: Begrüßung + Heute/Gestern-Chip + Streak (keine Extra-Höhe)
         Row(
@@ -207,15 +210,15 @@ internal fun HomeHeader(
                 Text(
                     state.greeting,
                     fontSize = NutriFont.Caption,
-                    color = Color.White.copy(alpha = 0.75f),
+                    color = headerFg.copy(alpha = 0.75f),
                     fontWeight = FontWeight.Medium
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         if (state.isViewingToday) "Heute" else "Gestern",
-                        fontSize = NutriFont.Title,
+                        fontSize = NutriFont.HeadlineLarge,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White
+                        color = headerFg
                     )
                     Spacer(Modifier.width(8.dp))
                     Surface(
@@ -223,13 +226,13 @@ internal fun HomeHeader(
                             if (state.isViewingToday) onShowYesterday() else onShowToday()
                         },
                         shape = NutriPillShape,
-                        color = Color.White.copy(alpha = 0.18f)
+                        color = headerFg.copy(alpha = 0.18f)
                     ) {
                         Text(
                             if (state.isViewingToday) "Gestern" else "Heute",
                             fontSize = NutriFont.Caption,
                             fontWeight = FontWeight.SemiBold,
-                            color = Color.White,
+                            color = headerFg,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
@@ -238,7 +241,7 @@ internal fun HomeHeader(
                         Text(
                             "Adaptiv · ${state.tdeeConfidence}%",
                             fontSize = NutriFont.Caption,
-                            color = Color.White.copy(alpha = 0.7f)
+                            color = headerFg.copy(alpha = 0.7f)
                         )
                     }
                 }
@@ -258,11 +261,9 @@ internal fun HomeHeader(
                 goal = state.adjustedGoal,
                 size = 100.dp,
                 strokeWidth = 9.dp,
-                trackColor = Color.White.copy(alpha = 0.18f),
-                progressColor = Color.White,
-                // Feste Werte: der Header liegt immer auf dem Primärfarb-Gradienten,
-                // nicht auf surface – das Hell/Dunkel-Set würde hier falsch aufgelöst.
-                overflowColor = Color(0xFFFFD67A)
+                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                progressColor = MaterialTheme.colorScheme.primary,
+                overflowColor = NutriColors.warning
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
@@ -273,15 +274,13 @@ internal fun HomeHeader(
                         },
                         fontSize = NutriFont.Headline,
                         fontWeight = FontWeight.Bold,
-                        // Auf dem orangen Header ist reines Grün kaum lesbar -> stark
-                        // aufgehellter Grünton (Hervorhebung bleibt, Kontrast passt).
-                        color = if (overGoal) Color(0xFFFFF3C4) else lerp(macros.calories, Color.White, 0.8f)
+                        color = if (overGoal) NutriColors.warning else macros.calories
                     )
                     Text(
                         if (overGoal) "über" else "übrig",
                         fontSize = NutriFont.Caption,
-                        color = if (overGoal) Color.White.copy(alpha = 0.75f)
-                                else lerp(macros.calories, Color.White, 0.8f).copy(alpha = 0.9f)
+                        color = if (overGoal) headerFg.copy(alpha = 0.75f)
+                                else macros.calories.copy(alpha = 0.9f)
                     )
                 }
             }
@@ -290,7 +289,7 @@ internal fun HomeHeader(
 
             // Glas-Karte: 2-Spalten-Grid, damit die Breite für Inhalt statt Luft genutzt wird
             val headerStats = buildList {
-                add(Triple("Gegessen", "${state.totalCalories.toInt()} kcal", Color.White))
+                add(Triple("Gegessen", "${state.totalCalories.toInt()} kcal", headerFg))
                 // Immer anzeigen — Tap öffnet Korrektur (HC + manueller Zusatz)
                 val aktivLabel = when {
                     state.manualActivityKcal != null && state.manualActivityKcal!! > 0f ->
@@ -299,8 +298,8 @@ internal fun HomeHeader(
                         "+${state.burnedKcal.toInt()} kcal"
                     else -> "anpassen"
                 }
-                add(Triple("Aktiv", aktivLabel, Color(0xFFFFF3C4)))
-                add(Triple("Ziel", "${state.adjustedGoal.toInt()} kcal", Color.White))
+                add(Triple("Aktiv", aktivLabel, NutriColors.activity))
+                add(Triple("Ziel", "${state.adjustedGoal.toInt()} kcal", headerFg))
                 state.lastWeightKg?.let { kg ->
                     // Bevorzugt Wochentrend (Regression über ~3 Wochen): sagt etwas über das Tempo.
                     // Fallback: Differenz zur vorletzten Messung (kann beliebig lange her sein).
@@ -313,14 +312,14 @@ internal fun HomeHeader(
                         delta < -0.05f -> " · ${"%.1f".format(delta)} kg"
                         else -> " · ±0"
                     }
-                    add(Triple("Gewicht", "${"%.1f".format(kg)} kg${deltaText ?: ""}", Color.White))
+                    add(Triple("Gewicht", "${"%.1f".format(kg)} kg${deltaText ?: ""}", headerFg))
                 }
             }
             Column(
                 Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(NutriRadius.md))
-                    .background(Color.White.copy(alpha = 0.14f))
+                    .background(headerFg.copy(alpha = 0.14f))
                     .padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
@@ -351,7 +350,7 @@ internal fun HomeHeader(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(NutriRadius.md))
-                .background(Color.White.copy(alpha = 0.12f))
+                .background(headerFg.copy(alpha = 0.12f))
                 .padding(horizontal = 4.dp, vertical = 5.dp),
             horizontalArrangement = Arrangement.spacedBy(2.dp)
         ) {
@@ -367,7 +366,7 @@ internal fun HomeHeader(
 internal fun HeaderStatCell(
     label: String,
     value: String,
-    valueColor: Color = Color.White,
+    valueColor: Color = headerFg,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null
 ) {
@@ -379,7 +378,7 @@ internal fun HeaderStatCell(
         Text(
             label,
             fontSize = NutriFont.Caption,
-            color = Color.White.copy(alpha = 0.65f),
+            color = headerFg.copy(alpha = 0.65f),
             maxLines = 1
         )
         Text(
@@ -426,21 +425,21 @@ internal fun MacroColumn(
                 valueText,
                 fontSize = NutriFont.Small,
                 fontWeight = FontWeight.Bold,
-                color = Color.White,
+                color = headerFg,
                 maxLines = 1
             )
             // Ziel sichtbar machen: "33/120g" statt nur "33g"
             Text(
                 "/${goalText}g",
                 fontSize = NutriFont.Caption,
-                color = Color.White.copy(alpha = 0.75f),
+                color = headerFg.copy(alpha = 0.75f),
                 maxLines = 1
             )
         }
         Text(
             label,
             fontSize = NutriFont.Caption,
-            color = Color.White.copy(alpha = 0.85f),
+            color = headerFg.copy(alpha = 0.85f),
             maxLines = 1
         )
         Spacer(Modifier.height(3.dp))
@@ -449,7 +448,7 @@ internal fun MacroColumn(
                 .fillMaxWidth()
                 .height(3.dp)
                 .clip(RoundedCornerShape(NutriRadius.xs))
-                .background(Color.White.copy(alpha = 0.18f))
+                .background(headerFg.copy(alpha = 0.18f))
         ) {
             Box(
                 Modifier
@@ -468,7 +467,7 @@ internal fun StreakBadge(streak: Int) {
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .clip(RoundedCornerShape(NutriRadius.xxl))
-            .background(Color.White.copy(alpha = 0.16f))
+            .background(headerFg.copy(alpha = 0.16f))
             .padding(horizontal = NutriSpacing.md, vertical = NutriSpacing.xs)
     ) {
         Text("\uD83D\uDD25", fontSize = NutriFont.BodyLarge)
@@ -477,7 +476,7 @@ internal fun StreakBadge(streak: Int) {
             "$streak",
             fontSize = NutriFont.Body,
             fontWeight = FontWeight.Bold,
-            color = Color.White
+            color = headerFg
         )
     }
 }

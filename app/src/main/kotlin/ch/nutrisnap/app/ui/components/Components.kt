@@ -42,7 +42,7 @@ fun rememberNutriButtonStyle(): NutriButtonStyle = NutriButtonStyleDefault
 @Composable
 fun NutriCard(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(NutriRadius.lg),
+    shape: Shape = RoundedCornerShape(NutriRadius.xl),
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {

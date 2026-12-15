@@ -297,28 +297,25 @@ fun MainScaffold(
     val context = androidx.compose.ui.platform.LocalContext.current
 
     Scaffold(bottomBar = {
-        // Schwebende Nav-Leiste: Ecken bewusst eckiger (16dp statt 28dp), damit
-        // rechte Labels („Einstellung“) nicht in der Rundung verschwinden.
-        val navShape = RoundedCornerShape(NutriRadius.lg)
+        // MeinHealth-Look: flache Leiste in Kartenfarbe über die volle Breite,
+        // aktiver Tab mit Akzent-Pille.
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(start = 10.dp, end = 10.dp, top = 4.dp, bottom = 10.dp)
+            modifier = Modifier.fillMaxWidth()
         ) {
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .shadow(elevation = 14.dp, shape = navShape, clip = false),
-                shape = navShape,
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                tonalElevation = 3.dp
+                    .shadow(elevation = 8.dp, clip = false),
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 0.dp
             ) {
                 NavigationBar(
                     containerColor = Color.Transparent,
                     tonalElevation = 0.dp,
                     windowInsets = WindowInsets(0, 0, 0, 0),
-                    modifier = Modifier.height(68.dp)
+                    modifier = Modifier
+                        .windowInsetsPadding(WindowInsets.navigationBars)
+                        .height(68.dp)
                 ) {
                     bottomNavItems.forEach { screen ->
                         val label = screen.label
@@ -332,6 +329,13 @@ fun MainScaffold(
                                 }
                             },
                             icon = { Icon(screen.icon, contentDescription = label) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = MaterialTheme.colorScheme.primary,
+                                selectedTextColor = MaterialTheme.colorScheme.primary,
+                                indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            ),
                             label = {
                                 Text(
                                     label,
