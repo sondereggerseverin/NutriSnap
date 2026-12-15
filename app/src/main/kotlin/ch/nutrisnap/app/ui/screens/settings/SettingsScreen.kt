@@ -166,8 +166,8 @@ fun SettingsScreen(
     val prefs = ch.nutrisnap.app.ui.theme.LocalUiPrefs.current
     val waterGoalPref = prefs?.get(KEY_WATER_GOAL_ML) ?: ch.nutrisnap.app.ui.screens.home.DEFAULT_WATER_GOAL_ML
     var waterGoalText by remember(waterGoalPref) { mutableStateOf(waterGoalPref.toString()) }
-    val currentThemeName = prefs?.get(ch.nutrisnap.app.ui.theme.KEY_APP_THEME) ?: AppTheme.FOREST_GREEN.name
-    val currentTheme = runCatching { AppTheme.valueOf(currentThemeName) }.getOrDefault(AppTheme.FOREST_GREEN)
+    val currentThemeName = prefs?.get(ch.nutrisnap.app.ui.theme.KEY_APP_THEME) ?: AppTheme.HEALTH_TEAL.name
+    val currentTheme = runCatching { AppTheme.valueOf(currentThemeName) }.getOrDefault(AppTheme.HEALTH_TEAL)
 
     fun applyGoal() {
         val w = weightText.toFloatOrNull() ?: return
