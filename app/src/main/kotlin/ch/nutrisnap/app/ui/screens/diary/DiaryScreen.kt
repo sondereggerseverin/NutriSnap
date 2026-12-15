@@ -10,6 +10,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -278,12 +279,9 @@ fun DiaryScreen(
     // einzelne Einträge der Liste sind und dort kein eigener Speicher möglich ist.
     val drag = remember { EntryDragState() }
     val rowHeightPx = with(LocalDensity.current) { DIARY_ROW_HEIGHT_DP.dp.toPx() }
-    val quickAddFavorites by vm.favorites.collectAsStateWithLifecycle()
     val learnedMealSplit by vm.learnedMealSplit.collectAsStateWithLifecycle()
     val autopilotTemplates by vm.autopilotTemplates.collectAsStateWithLifecycle()
     val mealPatterns by vm.mealPatterns.collectAsStateWithLifecycle()
-    val recipesVm: ch.nutrisnap.app.ui.screens.recipes.RecipesViewModel = viewModel()
-    val recipesState by recipesVm.uiState.collectAsStateWithLifecycle()
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -434,7 +432,8 @@ fun DiaryScreen(
                                         if (mealTarget > 0) "$mealKcal / $mealTarget kcal" else "$mealKcal kcal",
                                         fontSize = NutriFont.Body,
                                         fontWeight = FontWeight.Medium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = if (mealTarget > 0 && mealKcal > mealTarget) NutriColors.warning
+                                                else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     // Kopieren und Vorlage liegen hinter einem Menü: drei
                                     // gleichwertige Icons pro Mahlzeit haben die Kopfzeile
@@ -536,10 +535,12 @@ fun DiaryScreen(
                         if (drag.mealType == meal && drag.order.size == mealEntries.size)
                             drag.order.mapNotNull { id -> mealEntries.firstOrNull { it.id == id } }
                         else mealEntries
-                    items(displayEntries, key = { "entry_${it.id}" }) { entry ->
+                    itemsIndexed(displayEntries, key = { _, it -> "entry_${it.id}" }) { index, entry ->
                         val isDragging = entry.id == drag.entryId
                         DiaryEntryRow(
                             entry    = entry,
+                            isFirst  = index == 0,
+                            isLast   = index == displayEntries.lastIndex,
                             onEdit   = { detailEntry = entry; vm.loadEntryDetail(entry) },
                             onDelete = {
                                 vm.deleteEntry(entry)
@@ -579,48 +580,6 @@ fun DiaryScreen(
                             }
                         )
                     }
-                }
-            }
-            // Schnellzugriffe zum Hinzufügen stehen bewusst unter dem Tagebuch: wer die
-            // App öffnet, will primär sehen was schon erfasst ist, nicht erst an
-            // Vorschlägen vorbeiscrollen.
-            if (quickAddFavorites.isNotEmpty()) {
-                item {
-                    QuickAddBar(
-                        favorites = quickAddFavorites,
-                        onQuickAdd = { food ->
-                            val grams = FoodPortionPresets.forFood(food).firstOrNull()?.grams
-                                ?: food.servingSize.takeIf { it > 0f } ?: 100f
-                            val meal = defaultMealForNow()
-                            vm.quickAddFavorite(food, grams, meal) { entry ->
-                                scope.launch {
-                                    val result = snackbarHostState.showSnackbar(
-                                        message = "\"${food.name}\" (${grams.toInt()} g) hinzugefügt",
-                                        actionLabel = "Rückgängig",
-                                        duration = SnackbarDuration.Short
-                                    )
-                                    if (result == SnackbarResult.ActionPerformed) vm.deleteEntry(entry)
-                                }
-                            }
-                        }
-                    )
-                }
-            }
-            if (recipesState.recipes.isNotEmpty()) {
-                item {
-                    RecipeQuickAddBar(
-                        recipes = recipesState.recipes,
-                        onQuickAdd = { recipe ->
-                            val meal = defaultMealForNow()
-                            vm.addRecipeAsMeal(recipe, 1f, meal)
-                            scope.launch {
-                                snackbarHostState.showSnackbar(
-                                    message = "\"${recipe.title}\" hinzugefügt",
-                                    duration = SnackbarDuration.Short
-                                )
-                            }
-                        }
-                    )
                 }
             }
         }
@@ -744,103 +703,6 @@ fun DiaryScreen(
             onDelete = { vm.deleteEntry(entry); editEntry = null },
             onDismiss = { editEntry = null }
         )
-    }
-}
-
-@Composable
-private fun RecipeQuickAddBar(recipes: List<Recipe>, onQuickAdd: (Recipe) -> Unit) {
-    Column(Modifier.padding(top = NutriSpacing.xs, bottom = NutriSpacing.xs)) {
-        Text(
-            "\uD83C\uDF73 Rezepte",
-            fontWeight = FontWeight.SemiBold,
-            fontSize = NutriFont.Body,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier
-                .padding(horizontal = NutriSpacing.lg)
-                .padding(bottom = NutriSpacing.sm)
-        )
-        Row(
-            Modifier
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = NutriSpacing.lg),
-            horizontalArrangement = Arrangement.spacedBy(NutriSpacing.sm)
-        ) {
-            recipes.take(10).forEach { recipe ->
-                Column(
-                    Modifier
-                        .clip(RoundedCornerShape(NutriRadius.md))
-                        .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f))
-                        .clickable { onQuickAdd(recipe) }
-                        .padding(horizontal = NutriSpacing.md, vertical = NutriSpacing.sm)
-                        .widthIn(max = 110.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        recipe.title,
-                        fontSize = NutriFont.Small,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
-                    recipe.totalCalories?.let { total ->
-                        val per = (total / recipe.servings.coerceAtLeast(1)).toInt()
-                        Text(
-                            "$per kcal/Port.",
-                            fontSize = NutriFont.Caption,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun QuickAddBar(favorites: List<FoodItem>, onQuickAdd: (FoodItem) -> Unit) {
-    Column(Modifier.padding(top = NutriSpacing.xs, bottom = NutriSpacing.xs)) {
-        Text(
-            "\u26A1 Schnell hinzufügen",
-            fontWeight = FontWeight.SemiBold,
-            fontSize = NutriFont.Body,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier
-                .padding(horizontal = NutriSpacing.lg)
-                .padding(bottom = NutriSpacing.sm)
-        )
-        Row(
-            Modifier
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = NutriSpacing.lg),
-            horizontalArrangement = Arrangement.spacedBy(NutriSpacing.sm)
-        ) {
-            favorites.take(10).forEach { food ->
-                Column(
-                    Modifier
-                        .clip(RoundedCornerShape(NutriRadius.md))
-                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f))
-                        .clickable { onQuickAdd(food) }
-                        .padding(horizontal = NutriSpacing.md, vertical = NutriSpacing.sm)
-                        .widthIn(max = 110.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        food.name,
-                        fontSize = NutriFont.Small,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                    Text(
-                        "${food.calories?.toInt() ?: "–"} kcal/100g",
-                        fontSize = NutriFont.Caption,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
-                    )
-                }
-            }
-        }
     }
 }
 
@@ -1029,8 +891,18 @@ private fun DiaryEntryRow(
     onSchedule: () -> Unit = {},
     onSaveTemplate: () -> Unit = {},
     modifier: Modifier = Modifier,
-    dragHandleModifier: Modifier? = null
+    dragHandleModifier: Modifier? = null,
+    isFirst: Boolean = true,
+    isLast: Boolean = true
 ) {
+    // MeinHealth-Look: alle Einträge einer Mahlzeit bilden zusammen eine Karte
+    // (oben/unten gerundet, dazwischen feine Trennlinien) statt vieler Einzelkarten.
+    val rowShape = RoundedCornerShape(
+        topStart = if (isFirst) NutriRadius.xl else 0.dp,
+        topEnd = if (isFirst) NutriRadius.xl else 0.dp,
+        bottomStart = if (isLast) NutriRadius.xl else 0.dp,
+        bottomEnd = if (isLast) NutriRadius.xl else 0.dp
+    )
     var showConfirm by remember { mutableStateOf(false) }
     var showActions by remember { mutableStateOf(false) }
 
@@ -1059,14 +931,15 @@ private fun DiaryEntryRow(
         state = dismissState,
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = NutriSpacing.lg, vertical = 3.dp),
+            .padding(horizontal = NutriSpacing.lg)
+            .padding(bottom = if (isLast) NutriSpacing.sm else 0.dp),
         backgroundContent = {
             // Links wischen = löschen, rechts wischen = Aktionen. Beide Symbole liegen
             // fest im Hintergrund, damit kein Zustand der Wischrichtung nötig ist.
             Row(
                 Modifier
                     .fillMaxSize()
-                    .clip(RoundedCornerShape(NutriRadius.md))
+                    .clip(rowShape)
                     .background(MaterialTheme.colorScheme.surfaceVariant)
                     .padding(horizontal = NutriSpacing.lg),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1089,14 +962,21 @@ private fun DiaryEntryRow(
                 .heightIn(min = NutriTouchTarget.min)
                 .then(dragHandleModifier ?: Modifier)
                 .clickable { onEdit() },
-            shape  = RoundedCornerShape(NutriRadius.md),
+            shape  = rowShape,
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             elevation = CardDefaults.cardElevation(NutriElevation.flat)
         ) {
+            if (!isFirst) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(start = 58.dp, end = NutriSpacing.md),
+                    thickness = 1.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant
+                )
+            }
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = NutriSpacing.sm, vertical = NutriSpacing.xs),
+                    .padding(horizontal = NutriSpacing.md, vertical = NutriSpacing.sm),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 EntryThumb(entry)
@@ -1119,10 +999,16 @@ private fun DiaryEntryRow(
                 Spacer(Modifier.width(NutriSpacing.sm))
                 // Nährwerte stehen im Detail-Sheet; in der Liste zählt die Kalorienzahl.
                 Text(
-                    "${entry.calories.toInt()} kcal",
+                    "${entry.calories.toInt()}",
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = NutriFont.Body,
-                    color = NutriColors.calories,
+                    fontSize = NutriFont.BodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1
+                )
+                Text(
+                    " kcal",
+                    fontSize = NutriFont.Small,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1
                 )
             }
