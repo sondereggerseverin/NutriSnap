@@ -32,6 +32,7 @@ import ch.nutrisnap.app.data.model.Recipe
 import ch.nutrisnap.app.domain.CookSuggestMode
 import ch.nutrisnap.app.domain.MacroRemaining
 import ch.nutrisnap.app.domain.RecipeCookSuggester
+import ch.nutrisnap.app.domain.RecipeKind
 import ch.nutrisnap.app.ui.components.RecipeGridCard
 
 private val SHELF_MODES = listOf(
@@ -64,10 +65,11 @@ internal fun CookTodayShelf(
     onMore: () -> Unit
 ) {
     var mode by rememberSaveable { mutableStateOf(CookSuggestMode.SMART) }
+    var kind by rememberSaveable { mutableStateOf(RecipeKind.ALL) }
     var seed by rememberSaveable { mutableLongStateOf(System.currentTimeMillis()) }
-    val suggestions = remember(recipes, remaining, inventoryNames, mode, seed) {
+    val suggestions = remember(recipes, remaining, inventoryNames, mode, seed, kind) {
         RecipeCookSuggester.suggest(
-            recipes = recipes,
+            recipes = recipes.filter { kind.matches(it) },
             remaining = remaining,
             mode = mode,
             maxResults = 8,
@@ -91,6 +93,17 @@ internal fun CookTodayShelf(
             TextButton(onClick = { seed = System.currentTimeMillis() }) { Text("🎲 Würfeln") }
             TextButton(onClick = onMore) { Text("Mehr") }
         }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            RecipeKind.entries.forEach { k ->
+                FilterChip(
+                    selected = kind == k,
+                    onClick = { kind = k },
+                    label = { Text(k.label, fontSize = 12.sp) },
+                    modifier = Modifier.height(30.dp)
+                )
+            }
+        }
+        Spacer(Modifier.height(4.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(SHELF_MODES, key = { it.first.name }) { (m, label) ->
                 FilterChip(
