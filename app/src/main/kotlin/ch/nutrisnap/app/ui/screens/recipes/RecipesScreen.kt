@@ -29,6 +29,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -779,6 +780,16 @@ fun RecipesScreen(
                 }
                 val hPad = if (window.isTablet) 16.dp else if (gridColumns >= 3) 10.dp else 10.dp
 
+                val showCookShelf = state.query.isBlank() && !hasActiveFilters && !favoritesOnly
+                val shelfDiary by diaryVm.uiState.collectAsStateWithLifecycle()
+                val shelfInventory by vm.inventoryNames.collectAsStateWithLifecycle()
+                val shelfRemaining = ch.nutrisnap.app.domain.MacroRemaining(
+                    kcal = (shelfDiary.calorieGoal - shelfDiary.totalCalories).coerceAtLeast(0f),
+                    protein = (shelfDiary.proteinGoal - shelfDiary.totalProtein).coerceAtLeast(0f),
+                    carbs = (shelfDiary.carbsGoal - shelfDiary.totalCarbs).coerceAtLeast(0f),
+                    fat = (shelfDiary.fatGoal - shelfDiary.totalFat).coerceAtLeast(0f)
+                ).takeIf { it.hasMeaningfulGap }
+
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(gridColumns),
                     contentPadding = PaddingValues(
@@ -791,6 +802,25 @@ fun RecipesScreen(
                     verticalArrangement = Arrangement.spacedBy(gap),
                     modifier = Modifier.weight(1f).fillMaxWidth()
                 ) {
+                    // „Was koche ich heute?“-Regal: nur in der ungefilterten Hauptansicht,
+                    // scrollt mit weg und macht die 700+ Rezepte überschaubar.
+                    if (showCookShelf) {
+                        item(key = "cook_today_shelf", span = { GridItemSpan(maxLineSpan) }) {
+                            CookTodayShelf(
+                                recipes = allRecipes,
+                                remaining = shelfRemaining,
+                                inventoryNames = shelfInventory,
+                                totalCount = displayedRecipes.size,
+                                onOpenRecipe = { selectedRecipe = it },
+                                onAddToDiary = { addToDiaryRecipe = it },
+                                onEdit = { editRecipe = it },
+                                onDelete = { vm.deleteRecipe(it) },
+                                onDuplicate = { vm.duplicateRecipe(it) },
+                                onToggleFavorite = { vm.toggleFavorite(it) },
+                                onMore = { showCookSheet = true }
+                            )
+                        }
+                    }
                     gridItems(displayedRecipes, key = { it.id }) { recipe ->
                         RecipeGridCard(
                             recipe = recipe,
