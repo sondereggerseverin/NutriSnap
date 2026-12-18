@@ -62,7 +62,10 @@ internal fun CookTodayShelf(
     onDelete: (Recipe) -> Unit,
     onDuplicate: (Recipe) -> Unit,
     onToggleFavorite: (Recipe) -> Unit,
-    onMore: () -> Unit
+    onMore: () -> Unit,
+    /** Anzahl noch nie gesichteter, nie gekochter Rezepte (0 = Button ausblenden). */
+    tidyUpCount: Int = 0,
+    onTidyUp: () -> Unit = {}
 ) {
     var mode by rememberSaveable { mutableStateOf(CookSuggestMode.SMART) }
     var kind by rememberSaveable { mutableStateOf(RecipeKind.ALL) }
@@ -154,11 +157,17 @@ internal fun CookTodayShelf(
             }
         }
         Spacer(Modifier.height(14.dp))
-        Text(
-            "Alle Rezepte · $totalCount",
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 14.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "Alle Rezepte · $totalCount",
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 14.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
+            if (tidyUpCount > 0) {
+                TextButton(onClick = onTidyUp) { Text("🧹 Aufräumen · $tidyUpCount") }
+            }
+        }
     }
 }

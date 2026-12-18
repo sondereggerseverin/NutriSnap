@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Unarchive
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
@@ -60,6 +62,8 @@ fun RecipeGridCard(
     onDelete: () -> Unit,
     onDuplicate: () -> Unit = {},
     onToggleFavorite: () -> Unit = {},
+    /** null = kein Archiv-Eintrag im Menü. */
+    onToggleArchive: (() -> Unit)? = null,
     /** Grössere Kacheln mit mehr Abstand/Schrift (Einstellungen) vs. kompakt (Standard). */
     density: Int = 6,
     /** Spaltenzahl des Grids – bei ≥3 engere Typo, damit Name + kcal noch lesbar bleiben. */
@@ -203,6 +207,22 @@ fun RecipeGridCard(
                                     Icon(Icons.Filled.ContentCopy, null, Modifier.size(18.dp))
                                 }
                             )
+                            onToggleArchive?.let { toggle ->
+                                DropdownMenuItem(
+                                    text = { Text(if (recipe.isArchived) "Aus Archiv zurückholen" else "Archivieren") },
+                                    onClick = {
+                                        menuOpen = false
+                                        toggle()
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            if (recipe.isArchived) Icons.Filled.Unarchive else Icons.Filled.Archive,
+                                            null,
+                                            Modifier.size(18.dp)
+                                        )
+                                    }
+                                )
+                            }
                             DropdownMenuItem(
                                 text = { Text("Löschen", color = MaterialTheme.colorScheme.error) },
                                 onClick = {

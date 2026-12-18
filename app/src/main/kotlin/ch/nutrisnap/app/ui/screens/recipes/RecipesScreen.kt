@@ -148,6 +148,7 @@ fun RecipesScreen(
     var collectionFilterId by remember { mutableStateOf<Long?>(null) }
     var showBatchSheet    by rememberSaveable { mutableStateOf(false) }
     var showCookSheet     by remember { mutableStateOf(false) }
+    var showTidyUp        by remember { mutableStateOf(false) }
     LaunchedEffect(openCookSheet) {
         if (openCookSheet) showCookSheet = true
     }
@@ -781,6 +782,7 @@ fun RecipesScreen(
                 val hPad = if (window.isTablet) 16.dp else if (gridColumns >= 3) 10.dp else 10.dp
 
                 val showCookShelf = state.query.isBlank() && !hasActiveFilters && !favoritesOnly
+                val tidyCount = remember(allRecipes) { tidyUpQueue(allRecipes).size }
                 val shelfDiary by diaryVm.uiState.collectAsStateWithLifecycle()
                 val shelfInventory by vm.inventoryNames.collectAsStateWithLifecycle()
                 val shelfRemaining = ch.nutrisnap.app.domain.MacroRemaining(
@@ -817,7 +819,9 @@ fun RecipesScreen(
                                 onDelete = { vm.deleteRecipe(it) },
                                 onDuplicate = { vm.duplicateRecipe(it) },
                                 onToggleFavorite = { vm.toggleFavorite(it) },
-                                onMore = { showCookSheet = true }
+                                onMore = { showCookSheet = true },
+                                tidyUpCount = tidyCount,
+                                onTidyUp = { showTidyUp = true }
                             )
                         }
                     }
@@ -830,6 +834,7 @@ fun RecipesScreen(
                             onDelete = { vm.deleteRecipe(recipe) },
                             onDuplicate = { vm.duplicateRecipe(recipe) },
                             onToggleFavorite = { vm.toggleFavorite(recipe) },
+                            onToggleArchive = { vm.setArchived(recipe, !recipe.isArchived) },
                             density = gridDensity,
                             columns = gridColumns
                         )
@@ -878,6 +883,17 @@ fun RecipesScreen(
                 vm.clearInstagramBlocked()
                 vm.clearNeedsScreenshot()
             }
+        )
+    }
+
+    if (showTidyUp) {
+        RecipeTidyUpDialog(
+            recipes = allRecipes,
+            onKeep = { vm.markReviewed(it) },
+            onFavorite = { vm.markReviewed(it, favorite = true) },
+            onArchive = { vm.setArchived(it, true) },
+            onUndo = { vm.restoreRecipeState(it) },
+            onDismiss = { showTidyUp = false }
         )
     }
 

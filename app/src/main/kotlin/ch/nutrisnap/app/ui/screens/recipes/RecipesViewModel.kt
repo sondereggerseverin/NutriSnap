@@ -1018,6 +1018,32 @@ class RecipesViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Archivieren = aus Liste & Vorschlägen ausblenden, nie löschen. Zählt als gesichtet. */
+    fun setArchived(recipe: Recipe, archived: Boolean) {
+        viewModelScope.launch {
+            repo.updateRecipe(
+                recipe.copy(
+                    isArchived = archived,
+                    reviewedAt = recipe.reviewedAt ?: System.currentTimeMillis()
+                )
+            )
+        }
+    }
+
+    /** Im Aufräum-Modus „behalten“: als gesichtet markieren, damit es nicht erneut kommt. */
+    fun markReviewed(recipe: Recipe, favorite: Boolean = recipe.isFavorite) {
+        viewModelScope.launch {
+            repo.updateRecipe(
+                recipe.copy(reviewedAt = System.currentTimeMillis(), isFavorite = favorite)
+            )
+        }
+    }
+
+    /** Rückgängig im Aufräum-Modus: ursprünglichen Zustand exakt wiederherstellen. */
+    fun restoreRecipeState(original: Recipe) {
+        viewModelScope.launch { repo.updateRecipe(original) }
+    }
+
     /** Nach Tagebuch-Eintrag: Koch-Zähler + Zeitstempel erhöhen (auch ohne Bewertung). */
     fun recordRecipeCooked(recipe: Recipe) {
         viewModelScope.launch {
