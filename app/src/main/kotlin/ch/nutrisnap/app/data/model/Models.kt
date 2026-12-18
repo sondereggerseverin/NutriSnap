@@ -470,14 +470,19 @@ private val socialLeadingJunk = listOf(
     Regex("""^pov\s*[:\-]\s*""", RegexOption.IGNORE_CASE),
     Regex("""^(recipe|rezept)\s*(alert|idea)?\s*[:\-!?]+\s*""", RegexOption.IGNORE_CASE),
     // "You found a high-protein …" / "I found the perfect …" – reiner Engagement-Klickbait
-    Regex("""^(you|i)\s+found\s+(a|the|this)\s+""", RegexOption.IGNORE_CASE)
+    Regex("""^(you|i)\s+found\s+(a|the|this)\s+""", RegexOption.IGNORE_CASE),
+    // „@fayn. code XENIA 🤑 in …“ – Creator-Handle + Rabattcode vorne
+    Regex("""^@[\w.]+\s*(code\s+\S+)?[\s\p{So}\p{Cn}:|\-–—]*(in\s+)?""", RegexOption.IGNORE_CASE),
+    // „Zum Rezept ⬇️ Saftig …“ / „Rezept unten 👇“
+    Regex("""^(zum\s+rezept|rezept\s+(unten|in\s+der\s+caption))[\s\p{So}\p{Cn}:!\-–—⬇️👇]*""", RegexOption.IGNORE_CASE)
 )
 private val socialTrailingJunk = listOf(
     Regex("""[!.,\s]*recipe\??\s*(is\s*|it'?s\s*)?(in|at)\s*(the\s*)?(comments?|end|bio|caption)\.?$""", RegexOption.IGNORE_CASE),
     Regex("""[!.,\s]*(full\s*)?recipe\s*(below|down below)\.?$""", RegexOption.IGNORE_CASE),
     Regex("""[!.,\s]*swipe\s*(up|for\s*recipe)?\.?$""", RegexOption.IGNORE_CASE),
     Regex("""[!.,\s]*(follow|save this)\s*(me|for more)?\.?$""", RegexOption.IGNORE_CASE),
-    Regex("""[!.,\s]*link\s*in\s*bio\.?$""", RegexOption.IGNORE_CASE)
+    Regex("""[!.,\s]*link\s*in\s*bio\.?$""", RegexOption.IGNORE_CASE),
+    Regex("""[!.,\s]*rezept\s*(in\s*(der\s*)?(caption|beschreibung|kommentaren)|unten)\.?$""", RegexOption.IGNORE_CASE)
 )
 /** Ganze Titel, die nur Social-Boilerplate sind → Anzeige „Rezept“. */
 private val socialEntireJunk = listOf(
