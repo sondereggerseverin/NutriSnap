@@ -1018,6 +1018,38 @@ class RecipesViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ── Von Claude kuratierte Aufräumung (assets/recipe_cleanup_v1.json) ──────────
+    private val cleanupPrefs = app.getSharedPreferences("recipe_cleanup", android.content.Context.MODE_PRIVATE)
+    private val cleanupPlan: ch.nutrisnap.app.domain.RecipeCleanupPlan? = runCatching {
+        app.assets.open("recipe_cleanup_v1.json").bufferedReader().use { it.readText() }
+            .let { ch.nutrisnap.app.domain.RecipeCleanupPlan.parse(it) }
+    }.getOrNull()
+    private val _cleanupDismissed = MutableStateFlow(
+        cleanupPlan == null || cleanupPrefs.getBoolean("done_v${cleanupPlan.version}", false)
+    )
+
+    /** Anzahl Rezepte, die die Aufräumung ändern würde; 0 = kein Hinweis anzeigen. */
+    val cleanupPendingCount: StateFlow<Int> = combine(repo.getAll(), _cleanupDismissed) { list, dismissed ->
+        if (dismissed) 0 else cleanupPlan?.pendingCount(list) ?: 0
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+    fun applyCleanup(onDone: (Int) -> Unit = {}) {
+        val plan = cleanupPlan ?: return
+        viewModelScope.launch {
+            val changed = plan.applyTo(repo.getAll().first())
+            changed.forEach { repo.updateRecipe(it) }
+            cleanupPrefs.edit().putBoolean("done_v${plan.version}", true).apply()
+            _cleanupDismissed.value = true
+            onDone(changed.size)
+        }
+    }
+
+    fun dismissCleanup() {
+        val plan = cleanupPlan ?: return
+        cleanupPrefs.edit().putBoolean("done_v${plan.version}", true).apply()
+        _cleanupDismissed.value = true
+    }
+
     /** Archivieren = aus Liste & Vorschlägen ausblenden, nie löschen. Zählt als gesichtet. */
     fun setArchived(recipe: Recipe, archived: Boolean) {
         viewModelScope.launch {

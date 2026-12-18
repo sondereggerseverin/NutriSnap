@@ -781,6 +781,7 @@ fun RecipesScreen(
                 }
                 val hPad = if (window.isTablet) 16.dp else if (gridColumns >= 3) 10.dp else 10.dp
 
+                val cleanupPending by vm.cleanupPendingCount.collectAsStateWithLifecycle()
                 val showCookShelf = state.query.isBlank() && !hasActiveFilters && !favoritesOnly
                 val tidyCount = remember(allRecipes) { tidyUpQueue(allRecipes).size }
                 val shelfDiary by diaryVm.uiState.collectAsStateWithLifecycle()
@@ -806,6 +807,32 @@ fun RecipesScreen(
                 ) {
                     // „Was koche ich heute?“-Regal: nur in der ungefilterten Hauptansicht,
                     // scrollt mit weg und macht die 700+ Rezepte überschaubar.
+                    if (cleanupPending > 0) {
+                        item(key = "claude_cleanup_banner", span = { GridItemSpan(maxLineSpan) }) {
+                            Card(
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer
+                                ),
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)
+                            ) {
+                                Column(Modifier.padding(14.dp)) {
+                                    Text("✨ Aufräumung bereit", fontWeight = FontWeight.Bold)
+                                    Text(
+                                        "$cleanupPending Rezepte bekommen saubere Namen statt Instagram-Captions, " +
+                                            "leere Fehlimporte werden archiviert (jederzeit zurückholbar).",
+                                        fontSize = NutriFont.Small
+                                    )
+                                    Row(
+                                        Modifier.fillMaxWidth().padding(top = 6.dp),
+                                        horizontalArrangement = Arrangement.End
+                                    ) {
+                                        TextButton(onClick = { vm.dismissCleanup() }) { Text("Nein danke") }
+                                        Button(onClick = { vm.applyCleanup() }) { Text("Anwenden") }
+                                    }
+                                }
+                            }
+                        }
+                    }
                     if (showCookShelf) {
                         item(key = "cook_today_shelf", span = { GridItemSpan(maxLineSpan) }) {
                             CookTodayShelf(
