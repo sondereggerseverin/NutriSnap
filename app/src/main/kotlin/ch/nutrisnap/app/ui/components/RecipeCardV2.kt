@@ -350,7 +350,7 @@ fun RecipeGridCard(
 /** „⏱ 25 Min · 🍳 3×“ – leer (ein Leerzeichen) wenn nichts bekannt, damit die Höhe gleich bleibt. */
 internal fun recipeMetaLine(recipe: Recipe): String {
     val parts = buildList {
-        recipe.prepTimeMinutes?.takeIf { it > 0 }?.let { add("⏱ $it Min") }
+        ch.nutrisnap.app.domain.RecipePrepTimeEstimator.estimate(recipe)?.let { add("⏱ ${it.label()}") }
         if (recipe.timesCooked > 0) add("🍳 ${recipe.timesCooked}× gekocht")
         else add("Noch nie gekocht")
     }

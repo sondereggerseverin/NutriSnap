@@ -782,6 +782,8 @@ fun RecipesScreen(
                 val hPad = if (window.isTablet) 16.dp else if (gridColumns >= 3) 10.dp else 10.dp
 
                 val cleanupPending by vm.cleanupPendingCount.collectAsStateWithLifecycle()
+                val missingNutrition by vm.missingNutritionCount.collectAsStateWithLifecycle()
+                val batchNutrition by vm.batchNutrition.collectAsStateWithLifecycle()
                 val showCookShelf = state.query.isBlank() && !hasActiveFilters && !favoritesOnly
                 val tidyCount = remember(allRecipes) { tidyUpQueue(allRecipes).size }
                 val shelfDiary by diaryVm.uiState.collectAsStateWithLifecycle()
@@ -807,6 +809,60 @@ fun RecipesScreen(
                 ) {
                     // „Was koche ich heute?“-Regal: nur in der ungefilterten Hauptansicht,
                     // scrollt mit weg und macht die 700+ Rezepte überschaubar.
+                    if ((missingNutrition > 0 || batchNutrition.running || batchNutrition.finished) && cleanupPending == 0) {
+                        item(key = "batch_nutrition_banner", span = { GridItemSpan(maxLineSpan) }) {
+                            Card(
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.secondaryContainer
+                                ),
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)
+                            ) {
+                                Column(Modifier.padding(14.dp)) {
+                                    val b = batchNutrition
+                                    when {
+                                        b.running -> {
+                                            Text("🧮 Nährwerte werden berechnet … ${b.done} / ${b.total}", fontWeight = FontWeight.Bold)
+                                            LinearProgressIndicator(
+                                                progress = { if (b.total == 0) 0f else b.done.toFloat() / b.total },
+                                                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)
+                                            )
+                                            Text(
+                                                "Läuft, solange die App offen ist. Du kannst normal weiterscrollen.",
+                                                fontSize = NutriFont.Small
+                                            )
+                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                                TextButton(onClick = { vm.stopBatchNutrition() }) { Text("Pausieren") }
+                                            }
+                                        }
+                                        b.finished -> {
+                                            Text(
+                                                "✅ ${b.total - b.failed} Rezepte haben jetzt Nährwerte" +
+                                                    if (b.failed > 0) " · ${b.failed} nicht berechenbar" else "",
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                                TextButton(onClick = { vm.dismissNutritionBanner() }) { Text("OK") }
+                                            }
+                                        }
+                                        else -> {
+                                            Text("🧮 $missingNutrition Rezepte ohne Nährwerte", fontWeight = FontWeight.Bold)
+                                            Text(
+                                                "Ich rechne kcal und Makros aus den Zutaten nach – wie „Nährwerte analysieren“, nur für alle auf einmal.",
+                                                fontSize = NutriFont.Small
+                                            )
+                                            Row(
+                                                Modifier.fillMaxWidth().padding(top = 6.dp),
+                                                horizontalArrangement = Arrangement.End
+                                            ) {
+                                                TextButton(onClick = { vm.dismissNutritionBanner() }) { Text("Später") }
+                                                Button(onClick = { vm.startBatchNutrition() }) { Text("Berechnen") }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                     if (cleanupPending > 0) {
                         item(key = "claude_cleanup_banner", span = { GridItemSpan(maxLineSpan) }) {
                             Card(

@@ -1050,6 +1050,61 @@ class RecipesViewModel(app: Application) : AndroidViewModel(app) {
         _cleanupDismissed.value = true
     }
 
+    // ── Nährwerte gesammelt nachrechnen (Rezepte ohne kcal) ──────────────────────
+    data class BatchNutritionState(
+        val running: Boolean = false,
+        val done: Int = 0,
+        val total: Int = 0,
+        val failed: Int = 0,
+        val finished: Boolean = false
+    )
+    private val _batchNutrition = MutableStateFlow(BatchNutritionState())
+    val batchNutrition: StateFlow<BatchNutritionState> = _batchNutrition
+    private var batchNutritionJob: kotlinx.coroutines.Job? = null
+    private val _nutritionBannerDismissed = MutableStateFlow(
+        cleanupPrefs.getBoolean("nutrition_banner_dismissed", false)
+    )
+
+    /** Rezepte, die gerechnet werden können: aktiv, ohne kcal, mit Zutaten. */
+    private fun missingNutrition(list: List<Recipe>) = list.filter {
+        !it.isArchived && it.totalCalories == null &&
+            it.ingredients.lines().count { l -> l.isNotBlank() } >= 2
+    }
+
+    val missingNutritionCount: StateFlow<Int> = combine(repo.getAll(), _nutritionBannerDismissed) { list, dismissed ->
+        if (dismissed) 0 else missingNutrition(list).size
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+    fun startBatchNutrition() {
+        if (batchNutritionJob?.isActive == true) return
+        batchNutritionJob = viewModelScope.launch {
+            val todo = missingNutrition(repo.getAll().first())
+            _batchNutrition.value = BatchNutritionState(running = true, total = todo.size)
+            var failed = 0
+            todo.forEachIndexed { i, r ->
+                // Frischen Stand holen – Nutzer könnte parallel bearbeitet haben
+                val current = repo.getById(r.id)
+                val ok = current != null && current.totalCalories == null &&
+                    runCatching { repo.analyzeAndPersistNutrition(current) }.getOrNull() != null
+                if (!ok) failed++
+                _batchNutrition.value = _batchNutrition.value.copy(done = i + 1, failed = failed)
+                kotlinx.coroutines.delay(300) // API-Limits schonen
+            }
+            _batchNutrition.value = _batchNutrition.value.copy(running = false, finished = true)
+        }
+    }
+
+    fun stopBatchNutrition() {
+        batchNutritionJob?.cancel()
+        _batchNutrition.value = _batchNutrition.value.copy(running = false)
+    }
+
+    fun dismissNutritionBanner() {
+        cleanupPrefs.edit().putBoolean("nutrition_banner_dismissed", true).apply()
+        _nutritionBannerDismissed.value = true
+        _batchNutrition.value = BatchNutritionState()
+    }
+
     /** Archivieren = aus Liste & Vorschlägen ausblenden, nie löschen. Zählt als gesichtet. */
     fun setArchived(recipe: Recipe, archived: Boolean) {
         viewModelScope.launch {
