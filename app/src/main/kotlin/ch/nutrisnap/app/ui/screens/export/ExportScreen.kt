@@ -193,6 +193,20 @@ class ExportViewModel(app: Application) : AndroidViewModel(app) {
                 put("sodium", e.sodium.toDouble())
                 e.snapshotBrand?.let { put("brand", it) }
                 e.snapshotBarcode?.let { put("barcode", it) }
+                // Ohne diese Angaben stünde nach dem Einlesen «0.8 Portionen» statt «180 g»,
+                // die Reihenfolge wäre weg und Korrekturen liessen sich nicht mehr aufheben.
+                if (e.sortOrder != 0) put("sortOrder", e.sortOrder)
+                e.matchedRecipeId?.let { put("matchedRecipeId", it) }
+                if (e.isGloballyOverridden) put("overridden", true)
+                e.snapshotSource?.let { put("source", it) }
+                e.snapshotImageUrl?.let { put("imageUrl", it) }
+                mapOf(
+                    "recipeGrams" to e.recipeGrams,
+                    "originalCalories" to e.originalCalories, "originalProtein" to e.originalProtein,
+                    "originalCarbs" to e.originalCarbs, "originalFat" to e.originalFat, "originalFiber" to e.originalFiber,
+                    "caloriesPer100g" to e.snapshotCaloriesPer100g, "proteinPer100g" to e.snapshotProteinPer100g,
+                    "carbsPer100g" to e.snapshotCarbsPer100g, "fatPer100g" to e.snapshotFatPer100g
+                ).forEach { (key, value) -> value?.let { put(key, it.toDouble()) } }
             })
         }
         root.put("diary", diaryArr)
@@ -297,6 +311,7 @@ class ExportViewModel(app: Application) : AndroidViewModel(app) {
             val meal = runCatching {
                 ch.nutrisnap.app.data.model.MealType.valueOf(o.getString("meal"))
             }.getOrDefault(ch.nutrisnap.app.data.model.MealType.LUNCH)
+            fun number(key: String): Float? = o.optDouble(key).toFloat().takeUnless { it.isNaN() }
             val entry = ch.nutrisnap.app.data.model.DiaryEntry(
                 foodItemId = o.optInt("foodItemId", -999).let { old ->
                     val mapped = if (old < 0 && old != ch.nutrisnap.app.data.model.MANUAL_FOOD_ITEM_ID) recipeIds[-old.toLong()] else null
@@ -316,7 +331,22 @@ class ExportViewModel(app: Application) : AndroidViewModel(app) {
                 salt = o.optDouble("salt", 0.0).toFloat(),
                 sodium = o.optDouble("sodium", 0.0).toFloat(),
                 snapshotBrand = o.optString("brand").takeIf { it.isNotBlank() },
-                snapshotBarcode = o.optString("barcode").takeIf { it.isNotBlank() }
+                snapshotBarcode = o.optString("barcode").takeIf { it.isNotBlank() },
+                sortOrder = o.optInt("sortOrder", 0),
+                matchedRecipeId = o.optLong("matchedRecipeId").takeIf { it > 0L }?.let { recipeIds[it] },
+                recipeGrams = number("recipeGrams"),
+                isGloballyOverridden = o.optBoolean("overridden", false),
+                originalCalories = number("originalCalories"),
+                originalProtein = number("originalProtein"),
+                originalCarbs = number("originalCarbs"),
+                originalFat = number("originalFat"),
+                originalFiber = number("originalFiber"),
+                snapshotCaloriesPer100g = number("caloriesPer100g"),
+                snapshotProteinPer100g = number("proteinPer100g"),
+                snapshotCarbsPer100g = number("carbsPer100g"),
+                snapshotFatPer100g = number("fatPer100g"),
+                snapshotSource = o.optString("source").takeIf { it.isNotBlank() },
+                snapshotImageUrl = o.optString("imageUrl").takeIf { it.isNotBlank() }
             )
             if (listOf(entry.dateStr, entry.mealType.name, entry.foodName, entry.calories.toInt()) in existingDiary) continue
             newEntries += entry
