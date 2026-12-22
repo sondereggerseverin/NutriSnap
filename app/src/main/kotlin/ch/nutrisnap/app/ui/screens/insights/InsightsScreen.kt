@@ -28,7 +28,7 @@ import ch.nutrisnap.app.ui.theme.NutriSpacing
 fun InsightsContent(vm: InsightsViewModel = viewModel()) {
     val insights by vm.insights.collectAsStateWithLifecycle()
 
-        if (insights.isEmpty()) {
+    if (insights.isEmpty()) {
             Column(
                 Modifier.fillMaxSize().padding(NutriSpacing.lg),
                 horizontalAlignment = Alignment.CenterHorizontally,

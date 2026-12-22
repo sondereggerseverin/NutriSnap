@@ -34,7 +34,7 @@ fun DeficiencyTrendContent(vm: NutrientDeficiencyViewModel = viewModel()) {
     val result by vm.result.collectAsStateWithLifecycle()
     val isLoading by vm.isLoading.collectAsStateWithLifecycle()
 
-        when {
+    when {
             isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }

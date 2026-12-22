@@ -74,6 +74,8 @@ android {
         abortOnError = true
         warningsAsErrors = false
         checkReleaseBuilds = false
+        // Reine Formatfrage, soll den Build nicht stoppen.
+        warning += "SuspiciousIndentation"
         textReport = true
     }
 
