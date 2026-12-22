@@ -62,7 +62,7 @@ data class UserProfile(
     val targetWeightKg:      Float?  = null,
     /** null = kein eigenes Wochenziel gesetzt, Standard 0.5 kg/Woche wird verwendet. */
     val weeklyTargetLossKg:  Float?  = null,
-    /** ISO-Datum (yyyy-MM-dd) der zuletzt berechneten Prognose, für "X Tage früher/später". */
+    /** Unbenutzt; die Spalte bleibt nur, weil ihr Entfernen eine Migration bräuchte. */
     val lastPrognosisDateStr: String? = null,
     /** Körperfett in %; gesetzt, rechnet der Grundumsatz nach Katch-McArdle. Nur lokal. */
     val bodyFatPercent: Float? = null,

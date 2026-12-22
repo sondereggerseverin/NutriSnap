@@ -38,8 +38,6 @@ data class GoalPrognosis(
     val targetWeeklyRateKg: Double,
     val isOnTrack: Boolean,
     val suggestedKcalAdjustment: Int,
-    val previousEstimatedDate: LocalDate?,
-    val daysEarlierOrLater: Long,      // positiv = früher, negativ = später
     /** Gewicht steht still oder läuft vom Ziel weg; das Datum gilt dann fürs Wunschtempo. */
     val isStalled: Boolean = false
 )
@@ -109,16 +107,6 @@ class GoalPrognosisCalculator(
 
         val estimatedDate = LocalDate.now().plusDays(pace.daysRemaining)
 
-        val previousPrognosis = profile.lastPrognosisDateStr?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-        val daysEarlierOrLater = previousPrognosis?.let {
-            ChronoUnit.DAYS.between(estimatedDate, it)
-        } ?: 0L
-
-        // Nur bei Änderung schreiben: die Prognose beobachtet das Profil und würde sich sonst selbst auslösen.
-        if (profile.lastPrognosisDateStr != estimatedDate.toString()) {
-            userProfileRepository.update(profile.copy(lastPrognosisDateStr = estimatedDate.toString()))
-        }
-
         return GoalPrognosis(
             estimatedGoalDate = estimatedDate,
             daysRemaining = ChronoUnit.DAYS.between(LocalDate.now(), estimatedDate),
@@ -126,8 +114,6 @@ class GoalPrognosisCalculator(
             targetWeeklyRateKg = pace.targetRateKg,
             isOnTrack = pace.isOnTrack,
             suggestedKcalAdjustment = pace.kcalAdjustment,
-            previousEstimatedDate = previousPrognosis,
-            daysEarlierOrLater = daysEarlierOrLater,
             isStalled = pace.isStalled
         )
     }
