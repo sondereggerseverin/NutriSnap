@@ -2,7 +2,6 @@ package ch.nutrisnap.app.ui.screens.ingredientdefaults
 
 import ch.nutrisnap.app.ui.theme.NutriFont
 import android.app.Application
-import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -30,7 +29,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -44,6 +42,8 @@ import ch.nutrisnap.app.data.repository.GlobalIngredientDictionary
 import ch.nutrisnap.app.ui.screens.barcode.BarcodeScannerScreen
 import ch.nutrisnap.app.ui.theme.NutriRadius
 import ch.nutrisnap.app.ui.theme.NutriSpacing
+import ch.nutrisnap.app.utils.shareDir
+import ch.nutrisnap.app.utils.shareFileIntent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -349,19 +349,9 @@ fun IngredientDefaultsScreen(
                             runCatching { vm.buildExportJson() }
                                 .onSuccess { json ->
                                     // Als echte .json-Datei teilen (Text war für Zwischenablage/Chat zu lang)
-                                    val dir = java.io.File(context.cacheDir, "exports").apply { mkdirs() }
-                                    val file = java.io.File(dir, "NutriSnap-Zutaten-Standards.json")
+                                    val file = java.io.File(shareDir(context), "NutriSnap-Zutaten-Standards.json")
                                     file.writeText(json, Charsets.UTF_8)
-                                    val uri = FileProvider.getUriForFile(
-                                        context, "${context.packageName}.fileprovider", file
-                                    )
-                                    val intent = Intent(Intent.ACTION_SEND).apply {
-                                        type = "application/json"
-                                        putExtra(Intent.EXTRA_STREAM, uri)
-                                        putExtra(Intent.EXTRA_SUBJECT, "NutriSnap-Zutaten-Standards.json")
-                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                    }
-                                    context.startActivity(Intent.createChooser(intent, "Standards exportieren"))
+                                    context.startActivity(shareFileIntent(context, file, "application/json"))
                                 }
                                 .onFailure {
                                     Toast.makeText(context, "Export fehlgeschlagen: ${it.message}", Toast.LENGTH_LONG).show()
