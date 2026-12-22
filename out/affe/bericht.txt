@@ -1,0 +1,40 @@
+0) Altes Handy mit alter App, 24 000 Einträgen und gleichem Stand in der Cloud
+   alte App: ['Success']
+   lokal: ok 23956 Einträge
+   ok     Ausgangslage: Tagebuch gleich (Handy 23956, Cloud 23956)
+   ok     Ausgangslage: Rezepte gleich (Handy 745, Cloud 745)
+   ok     Ausgangslage: Eigene Lebensmittel gleich (Handy 40, Cloud 40)
+   ok     Ausgangslage: Gewicht gleich (Handy 60, Cloud 60)
+   ok     Ausgangslage: Profil gleich (Handy 1, Cloud 1)
+   ok     Ausgangslage: fremdes Konto unberührt 300|96188
+   ok     Ausgangslage: Warteschlange leer 0
+0 (1,): 0 Abstürze · // Monkey finished
+1 (2, 'Testrezept 744'): 0 Abstürze · // Monkey finished
+2 (2, 'Inventar'): 0 Abstürze · // Monkey finished
+3 (2, 'Gefrierer') (ohne Netz): 0 Abstürze · // Monkey finished
+4 (2, 'KI-Koch'): 0 Abstürze · // Monkey finished
+5 (4, 'Auswertung'): 0 Abstürze · // Monkey finished
+6 (4, 'Profil & Ziele'): 0 Abstürze · // Monkey finished
+7 (4, 'Darstellung'): 0 Abstürze · // Monkey finished
+8 (4, 'Daten & Sicherheit', 'Lebensmittel') (ohne Netz): 0 Abstürze · // Monkey finished
+9 (4, 'Daten & Sicherheit', 'Vorlagen'): 0 Abstürze · // Monkey finished
+10 (4, 'Daten & Sicherheit', 'Supplements'): 0 Abstürze · // Monkey finished
+11 (4, 'Daten & Sicherheit', 'Zutaten-Standards (Barcode)'): 0 Abstürze · // Monkey finished
+12 (4, 'Daten & Sicherheit', 'Backup & Export'): 0 Abstürze · // Monkey finished
+13 (0, 'Was koche ich?') (ohne Netz): 0 Abstürze · // Monkey finished
+14 (3,): 0 Abstürze · // Monkey finished
+15 (1, 'Eintrag hinzufügen'): 0 Abstürze · // Monkey finished
+16 (4, 'KI & Import'): 0 Abstürze · // Monkey finished
+17 (4, 'Erinnerungen'): 0 Abstürze · // Monkey finished
+18 (4, 'Einkauf') (ohne Netz): 0 Abstürze · // Monkey finished
+   gesamt: 221 Anfragen, 1204 KB, davon hochgeladen 42 KB
+   abgelehnt: 9 ['POST /functions/v1/ai-proxy/gemini/v1beta/models/gemini-3.6-flash:generateContent 404 {"code":"PGRST125","details":null,"hint":null,"message":"Invalid path specified in request URL"}', 'POST /functions/v1/ai-proxy/gemini/v1beta/models/gemini-3.6-flash:generateContent 404 {"code":"PGRST125","details":null,"hint":null,"message":"Invalid path specified in request URL"}', 'POST /functions/v1/ai-proxy/gemini/v1beta/models/gemini-3.6-flash:generateContent 404 {"code":"PGRST125","details":null,"hint":null,"message":"Invalid path specified in request URL"}']
+   ok     Nach dem Zufallstest: Tagebuch gleich (Handy 23994, Cloud 23994)
+   ok     Nach dem Zufallstest: Rezepte gleich (Handy 745, Cloud 745)
+   ok     Nach dem Zufallstest: Eigene Lebensmittel gleich (Handy 40, Cloud 40)
+   ok     Nach dem Zufallstest: Gewicht gleich (Handy 60, Cloud 60)
+   ok     Nach dem Zufallstest: Profil gleich (Handy 1, Cloud 1)
+   ok     Nach dem Zufallstest: fremdes Konto unberührt 300|96188
+   ok     Nach dem Zufallstest: Warteschlange leer 0
+
+ALLES OK []
