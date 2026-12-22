@@ -29,6 +29,9 @@ object SyncOutbox {
     private const val BACKOFF_MAX_MS = 6 * 60 * 60 * 1000L
     private const val DRAIN_LIMIT = 100
 
+    /** Der Worker startet oft in einem frischen Prozess, dort wird das Token erst erneuert. */
+    private const val SESSION_WAIT_MS = 10_000L
+
     /** Löschungen pro Anfrage. */
     private const val DELETE_BLOCK = 200
 
@@ -105,12 +108,15 @@ object SyncOutbox {
     /** @return Anzahl der Einträge, die danach noch in der Queue stehen. */
     suspend fun drain(db: NutriDatabase): Int {
         val dao = db.syncQueueDao()
+        val pending = dao.pendingCountOnce()
+        // Ohne gültige Anmeldung (Token abgelaufen, kein Netz) gar nicht erst versuchen: Jeder
+        // Fehlschlag verlängert die Wartezeit des Eintrags, bis zu sechs Stunden.
+        if (pending == 0 || SupabaseSync.awaitUserId(SESSION_WAIT_MS) == null) return pending
         // Scheitert ein Bündel, versucht es der Durchlauf unten einzeln, mit Wartezeit je Eintrag.
         runCatching { drainDiaryDeletes(dao) }
             .onFailure { Log.w(TAG, "Outbox: gebündeltes Löschen fehlgeschlagen: ${it.message}") }
         val now = System.currentTimeMillis()
         val due = dao.due(now, DRAIN_LIMIT)
-        if (due.isEmpty()) return dao.pendingCountOnce()
 
         for (item in due) {
             val entity = runCatching { SyncEntity.valueOf(item.entity) }.getOrNull()
