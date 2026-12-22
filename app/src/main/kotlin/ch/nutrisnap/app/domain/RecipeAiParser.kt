@@ -1,5 +1,6 @@
 package ch.nutrisnap.app.domain
 
+import ch.nutrisnap.app.data.api.withServerKeys
 import ch.nutrisnap.app.data.model.Recipe
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -28,6 +29,7 @@ import java.util.concurrent.TimeUnit
 object RecipeAiParser {
 
     private val client = OkHttpClient.Builder()
+        .withServerKeys()
         .connectTimeout(6, TimeUnit.SECONDS)
         .readTimeout(10, TimeUnit.SECONDS)
         .callTimeout(12, TimeUnit.SECONDS)

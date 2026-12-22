@@ -1,5 +1,6 @@
 package ch.nutrisnap.app.domain
 
+import ch.nutrisnap.app.data.api.withServerKeys
 import ch.nutrisnap.app.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -18,6 +19,7 @@ import java.util.concurrent.TimeUnit
 object VideoTranscriptService {
 
     private val client = OkHttpClient.Builder()
+        .withServerKeys()
         .connectTimeout(8, TimeUnit.SECONDS)
         .readTimeout(14, TimeUnit.SECONDS)
         .writeTimeout(14, TimeUnit.SECONDS)

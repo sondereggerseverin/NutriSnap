@@ -3,6 +3,7 @@ package ch.nutrisnap.app.ui.screens.export
 import ch.nutrisnap.app.ui.theme.NutriFont
 import android.app.Application
 import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -13,6 +14,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -29,12 +31,15 @@ import ch.nutrisnap.app.data.db.NutriDatabase
 import ch.nutrisnap.app.data.api.WebDavClient
 import ch.nutrisnap.app.data.repository.PdfReportGenerator
 import ch.nutrisnap.app.data.supabase.SyncManager
+import ch.nutrisnap.app.utils.shareDir
+import ch.nutrisnap.app.utils.shareFileIntent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.util.Locale
 
 private fun fmt(v: Float): String = String.format(Locale.US, "%.1f", v)
@@ -44,21 +49,50 @@ private fun csvEscape(s: String): String =
         "\"" + s.replace("\"", "\"\"") + "\""
     else s
 
+/** Was sich exportieren lässt. Der Typ muss zur Endung passen, sonst hängt Android eine zweite an («.json.csv»). */
+enum class ExportFile(val fileName: String, val mimeType: String) {
+    DIARY_CSV("nutrisnap_tagebuch.csv", CSV),
+    DIARY_JSON("nutrisnap_tagebuch.json", JSON),
+    WEIGHT_CSV("nutrisnap_gewicht.csv", CSV),
+    INVENTORY_CSV("nutrisnap_inventar.csv", CSV),
+    FULL_BACKUP("nutrisnap_backup.json", JSON)
+}
+
+private const val CSV = "text/csv"
+private const val JSON = "application/json"
+
 class ExportViewModel(app: Application) : AndroidViewModel(app) {
     private val db = NutriDatabase.getInstance(app)
     private val pdfReportGenerator = PdfReportGenerator(app, db)
 
-    suspend fun generateAndShareWeeklyReport() = withContext(Dispatchers.IO) {
-        val file = pdfReportGenerator.generateWeeklyReport()
-        withContext(Dispatchers.Main) { pdfReportGenerator.shareReport(file) }
+    suspend fun reportIntent(monthly: Boolean): Intent = withContext(Dispatchers.IO) {
+        val file = if (monthly) pdfReportGenerator.generateMonthlyReport() else pdfReportGenerator.generateWeeklyReport()
+        shareFileIntent(getApplication(), file, "application/pdf")
     }
 
-    suspend fun generateAndShareMonthlyReport() = withContext(Dispatchers.IO) {
-        val file = pdfReportGenerator.generateMonthlyReport()
-        withContext(Dispatchers.Main) { pdfReportGenerator.shareReport(file) }
+    private suspend fun build(file: ExportFile): String = when (file) {
+        ExportFile.DIARY_CSV -> buildDiaryCsv()
+        ExportFile.DIARY_JSON -> buildDiaryJson()
+        ExportFile.WEIGHT_CSV -> buildWeightCsv()
+        ExportFile.INVENTORY_CSV -> buildInventoryCsv()
+        ExportFile.FULL_BACKUP -> buildFullBackupJson()
     }
 
-    suspend fun buildDiaryCsv(): String = withContext(Dispatchers.IO) {
+    suspend fun save(file: ExportFile, target: Uri) = withContext(Dispatchers.IO) {
+        val bytes = build(file).toByteArray()
+        val resolver = getApplication<Application>().contentResolver
+        // «wt» kürzt eine bestehende Datei; sonst bliebe beim Überschreiben ein alter Rest stehen.
+        val out = runCatching { resolver.openOutputStream(target, "wt") }.getOrNull() ?: resolver.openOutputStream(target)
+        (out ?: error("Ziel nicht beschreibbar")).use { it.write(bytes) }
+    }
+
+    suspend fun shareIntent(file: ExportFile): Intent = withContext(Dispatchers.IO) {
+        val shared = File(shareDir(getApplication()), file.fileName)
+        shared.writeText(build(file))
+        shareFileIntent(getApplication(), shared, file.mimeType)
+    }
+
+    private suspend fun buildDiaryCsv(): String = withContext(Dispatchers.IO) {
         val entries = db.diaryDao().getAllOnce()
         buildString {
             appendLine("Datum,Mahlzeit,Lebensmittel,Menge_g,Kalorien,Protein_g,Kohlenhydrate_g,Fett_g")
@@ -75,7 +109,7 @@ class ExportViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** JSON-Export analog OpenNutriTracker (stabile Schema-Felder). */
-    suspend fun buildDiaryJson(): String = withContext(Dispatchers.IO) {
+    private suspend fun buildDiaryJson(): String = withContext(Dispatchers.IO) {
         val entries = db.diaryDao().getAllOnce()
         buildString {
             append("{\n  \"format\": \"nutrisnap-diary-v1\",\n  \"entries\": [\n")
@@ -85,22 +119,22 @@ class ExportViewModel(app: Application) : AndroidViewModel(app) {
                 append("\"id\":").append(e.id).append(",")
                 append("\"date\":\"").append(e.dateStr).append("\",")
                 append("\"meal\":\"").append(e.mealType.name).append("\",")
-                append("\"name\":\"").append(e.foodName.replace("\\", "\\\\").replace("\"", "\\\"")).append("\",")
+                append("\"name\":").append(JSONObject.quote(e.foodName)).append(",")
                 append("\"amountGrams\":").append(e.amountGrams).append(",")
                 append("\"calories\":").append(e.calories).append(",")
                 append("\"protein\":").append(e.protein).append(",")
                 append("\"carbs\":").append(e.carbs).append(",")
                 append("\"fat\":").append(e.fat).append(",")
                 append("\"fiber\":").append(e.fiber)
-                e.snapshotBrand?.let { append(",\"brand\":\"").append(it.replace("\"", "'")).append("\"") }
-                e.snapshotBarcode?.let { append(",\"barcode\":\"").append(it).append("\"") }
+                e.snapshotBrand?.let { append(",\"brand\":").append(JSONObject.quote(it)) }
+                e.snapshotBarcode?.let { append(",\"barcode\":").append(JSONObject.quote(it)) }
                 append("}")
             }
             append("\n  ]\n}")
         }
     }
 
-    suspend fun buildWeightCsv(): String = withContext(Dispatchers.IO) {
+    private suspend fun buildWeightCsv(): String = withContext(Dispatchers.IO) {
         val rows = db.weightDao().getAllOnce()
         buildString {
             appendLine("Datum,Gewicht_kg")
@@ -108,7 +142,7 @@ class ExportViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    suspend fun buildInventoryCsv(): String = withContext(Dispatchers.IO) {
+    private suspend fun buildInventoryCsv(): String = withContext(Dispatchers.IO) {
         val rows = db.inventoryDao().getAllOnce()
         buildString {
             appendLine("Name,Menge,Einheit,Ort,Notizen,Barcode,Ablaufdatum")
@@ -355,22 +389,35 @@ fun ExportScreen(
         inventoryCount = vm.inventoryCount()
     }
 
-    var pendingContent by remember { mutableStateOf<String?>(null) }
-    val saveLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("text/csv")
-    ) { uri ->
-        val content = pendingContent
-        if (uri != null && content != null) {
-            scope.launch {
-                runCatching {
-                    withContext(Dispatchers.IO) {
-                        context.contentResolver.openOutputStream(uri)?.use { it.write(content.toByteArray()) }
-                    }
-                }.onSuccess { snackbar.showSnackbar("✓ Datei gespeichert") }
-                    .onFailure { snackbar.showSnackbar("Speichern fehlgeschlagen") }
-            }
+    // Nur die Art merken, nicht den Inhalt: Der kann mehrere MB gross sein und ginge verloren,
+    // wenn Android die App schliesst, während die Dateiauswahl offen ist.
+    var pending by rememberSaveable { mutableStateOf<ExportFile?>(null) }
+    // Bei einem grossen Tagebuch dauert das Zusammenstellen einen Moment.
+    var busy by remember { mutableStateOf(false) }
+    fun work(failure: String, block: suspend () -> Unit) {
+        if (busy) return
+        scope.launch {
+            busy = true
+            val result = runCatching { block() }
+            busy = false
+            if (result.isFailure) snackbar.showSnackbar(failure)
         }
     }
+    val onTarget: (Uri?) -> Unit = { uri ->
+        val file = pending
+        if (uri != null && file != null) work("Speichern fehlgeschlagen") {
+            vm.save(file, uri)
+            scope.launch { snackbar.showSnackbar("✓ Datei gespeichert") }
+        }
+    }
+    val saveCsv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(CSV), onTarget)
+    val saveJson = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(JSON), onTarget)
+    fun save(file: ExportFile) {
+        pending = file
+        (if (file.mimeType == CSV) saveCsv else saveJson).launch(file.fileName)
+    }
+
+    fun share(file: ExportFile) = work("Teilen fehlgeschlagen") { context.startActivity(vm.shareIntent(file)) }
 
     val openBackupLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -395,14 +442,6 @@ fun ExportScreen(
         }
     }
 
-    fun share(content: String) {
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "text/csv"
-            putExtra(Intent.EXTRA_TEXT, content)
-        }
-        context.startActivity(Intent.createChooser(intent, "Daten teilen"))
-    }
-
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
@@ -416,6 +455,7 @@ fun ExportScreen(
             )
         }
     ) { padding ->
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(padding))
         Column(
             Modifier
                 .fillMaxSize()
@@ -434,83 +474,40 @@ fun ExportScreen(
                 title = "Ernährungstagebuch (CSV)",
                 subtitle = "$diaryCount Einträge",
                 icon = Icons.Default.MenuBook,
-                onSave = {
-                    scope.launch {
-                        pendingContent = vm.buildDiaryCsv()
-                        saveLauncher.launch("nutrisnap_tagebuch.csv")
-                    }
-                },
-                onShare = { scope.launch { share(vm.buildDiaryCsv()) } }
+                onSave = { save(ExportFile.DIARY_CSV) },
+                onShare = { share(ExportFile.DIARY_CSV) }
             )
 
             ExportCard(
                 title = "Ernährungstagebuch (JSON)",
                 subtitle = "nutrisnap-diary-v1 · inkl. Snapshot-Felder",
                 icon = Icons.Default.Code,
-                onSave = {
-                    scope.launch {
-                        pendingContent = vm.buildDiaryJson()
-                        saveLauncher.launch("nutrisnap_tagebuch.json")
-                    }
-                },
-                onShare = {
-                    scope.launch {
-                        val json = vm.buildDiaryJson()
-                        val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                            type = "application/json"
-                            putExtra(android.content.Intent.EXTRA_TEXT, json)
-                        }
-                        context.startActivity(android.content.Intent.createChooser(intent, "JSON teilen"))
-                    }
-                }
+                onSave = { save(ExportFile.DIARY_JSON) },
+                onShare = { share(ExportFile.DIARY_JSON) }
             )
 
             ExportCard(
                 title = "Gewichtsverlauf",
                 subtitle = "$weightCount Einträge",
                 icon = Icons.Default.MonitorWeight,
-                onSave = {
-                    scope.launch {
-                        pendingContent = vm.buildWeightCsv()
-                        saveLauncher.launch("nutrisnap_gewicht.csv")
-                    }
-                },
-                onShare = { scope.launch { share(vm.buildWeightCsv()) } }
+                onSave = { save(ExportFile.WEIGHT_CSV) },
+                onShare = { share(ExportFile.WEIGHT_CSV) }
             )
 
             ExportCard(
                 title = "Inventar (CSV)",
                 subtitle = "$inventoryCount Einträge · mit Ablaufdatum",
                 icon = Icons.Default.Kitchen,
-                onSave = {
-                    scope.launch {
-                        pendingContent = vm.buildInventoryCsv()
-                        saveLauncher.launch("nutrisnap_inventar.csv")
-                    }
-                },
-                onShare = { scope.launch { share(vm.buildInventoryCsv()) } }
+                onSave = { save(ExportFile.INVENTORY_CSV) },
+                onShare = { share(ExportFile.INVENTORY_CSV) }
             )
 
             ExportCard(
                 title = "Vollbackup (JSON)",
                 subtitle = "Tagebuch, Gewicht, Inventar, Rezepte und Profil",
                 icon = Icons.Default.Backup,
-                onSave = {
-                    scope.launch {
-                        pendingContent = vm.buildFullBackupJson()
-                        saveLauncher.launch("nutrisnap_backup.json")
-                    }
-                },
-                onShare = {
-                    scope.launch {
-                        val json = vm.buildFullBackupJson()
-                        val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                            type = "application/json"
-                            putExtra(android.content.Intent.EXTRA_TEXT, json)
-                        }
-                        context.startActivity(android.content.Intent.createChooser(intent, "Backup teilen"))
-                    }
-                }
+                onSave = { save(ExportFile.FULL_BACKUP) },
+                onShare = { share(ExportFile.FULL_BACKUP) }
             )
 
             Card(Modifier.fillMaxWidth(), elevation = CardDefaults.cardElevation(2.dp)) {
@@ -695,21 +692,11 @@ fun ExportScreen(
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(
-                            onClick = {
-                                scope.launch {
-                                    runCatching { vm.generateAndShareWeeklyReport() }
-                                        .onFailure { snackbar.showSnackbar("Report fehlgeschlagen") }
-                                }
-                            },
+                            onClick = { work("Report fehlgeschlagen") { context.startActivity(vm.reportIntent(monthly = false)) } },
                             modifier = Modifier.weight(1f)
                         ) { Text("Wochenreport", fontSize = NutriFont.Body) }
                         OutlinedButton(
-                            onClick = {
-                                scope.launch {
-                                    runCatching { vm.generateAndShareMonthlyReport() }
-                                        .onFailure { snackbar.showSnackbar("Report fehlgeschlagen") }
-                                }
-                            },
+                            onClick = { work("Report fehlgeschlagen") { context.startActivity(vm.reportIntent(monthly = true)) } },
                             modifier = Modifier.weight(1f)
                         ) { Text("Monatsbericht", fontSize = NutriFont.Body) }
                     }

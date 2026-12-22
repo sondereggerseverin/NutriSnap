@@ -5,9 +5,13 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import ch.nutrisnap.app.MainActivity
+import ch.nutrisnap.app.R
+import ch.nutrisnap.app.data.model.MealType
+import ch.nutrisnap.app.domain.SharedContent
 
 object NotificationHelper {
 
@@ -30,19 +34,27 @@ object NotificationHelper {
         context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
     )
 
-    fun showMealReminder(context: Context, mealName: String, id: Int = 100) {
-        val intent = openAppIntent(context)
+    /** Antippen öffnet direkt das Hinzufügen für diese Mahlzeit. */
+    fun showMealReminder(context: Context, meal: MealType, mealName: String, id: Int) {
+        val add = Intent(Intent.ACTION_VIEW, Uri.parse(SharedContent.quickAddLink(meal)), context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         notify(context, id, CHANNEL_REMINDERS,
             "Zeit für $mealName!",
             "Noch nichts erfasst – kurz eintragen?",
-            intent)
+            PendingIntent.getActivity(context, id, add, PendingIntent.FLAG_IMMUTABLE))
     }
 
-    fun showDailyRecap(context: Context, calories: Int, goal: Int, protein: Float) {
-        val ok = calories <= goal
+    fun showDailyRecap(context: Context, calories: Int, goal: Int, protein: Int, isToday: Boolean) {
+        // Lob nur, wenn das Ziel getroffen ist: «Super gemacht» kam früher auch bei 0 erfassten kcal.
+        val onTarget = goal > 0 && calories in (goal * 9 / 10)..(goal * 11 / 10)
         notify(context, 200, CHANNEL_DAILY,
-            if (ok) "Super gemacht heute!" else "Dein Tagesrückblick",
-            "Kalorien: $calories / $goal kcal | Protein: ${protein.toInt()}g",
+            when {
+                !isToday -> "Rückblick auf gestern"
+                onTarget -> "Tagesziel getroffen"
+                else     -> "Dein Tagesrückblick"
+            },
+            if (calories <= 0) "Noch nichts erfasst. Kurz nachtragen?"
+            else "$calories von $goal kcal · $protein g Protein",
             openAppIntent(context))
     }
 
@@ -57,7 +69,7 @@ object NotificationHelper {
         pendingIntent: PendingIntent? = null
     ) {
         val builder = NotificationCompat.Builder(context, channel)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(text)
             .setAutoCancel(true)

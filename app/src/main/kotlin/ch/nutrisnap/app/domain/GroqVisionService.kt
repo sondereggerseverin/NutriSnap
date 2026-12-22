@@ -1,5 +1,6 @@
 package ch.nutrisnap.app.domain
 
+import ch.nutrisnap.app.data.api.withServerKeys
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.ColorMatrix
@@ -120,6 +121,7 @@ data class RecipesFromImageResult(
  */
 class GroqVisionService {
     private val client = OkHttpClient.Builder()
+        .withServerKeys()
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
         .build()

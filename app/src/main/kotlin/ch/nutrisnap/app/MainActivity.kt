@@ -328,7 +328,7 @@ fun MainScaffold(
     LaunchedEffect(shared) {
         when {
             shared.openQuickAdd -> {
-                navController.navigate("diary?open=true") {
+                navController.navigate(shared.meal?.let { "diary?meal=${it.name}&open=true" } ?: "diary?open=true") {
                     popUpTo(navController.graph.findStartDestination().id) { saveState = true }
                     launchSingleTop = true
                 }

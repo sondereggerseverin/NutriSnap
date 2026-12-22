@@ -1127,10 +1127,10 @@ class FoodItemRepository(db: NutriDatabase) {
      */
     private val remoteRepo = FoodSearchRepository(
         foodItemDao         = dao,
-        usdaApi             = UsdaFoodApi(apiKey = BuildConfig.USDA_API_KEY),
+        usdaApi             = UsdaFoodApi(apiKey = ch.nutrisnap.app.data.api.ServerKeys.usda),
         nutritionixApi      = NutritionixApi(
-            appId  = BuildConfig.NUTRITIONIX_APP_ID,
-            apiKey = BuildConfig.NUTRITIONIX_API_KEY
+            appId  = ch.nutrisnap.app.data.api.ServerKeys.nutritionixApp,
+            apiKey = ch.nutrisnap.app.data.api.ServerKeys.nutritionixKey
         ),
         openFoodFactsSearch = { query -> OpenFoodFactsApi.search(query) }
     )

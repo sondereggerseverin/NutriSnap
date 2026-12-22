@@ -32,6 +32,7 @@ object GroqFoodEstimatorApi {
     private const val TAG = "GroqFoodEstimatorApi"
 
     private val client = OkHttpClient.Builder()
+        .withServerKeys()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .build()

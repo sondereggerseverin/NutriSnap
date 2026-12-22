@@ -1,5 +1,7 @@
 package ch.nutrisnap.app.domain
 
+import ch.nutrisnap.app.data.api.ServerKeys
+import ch.nutrisnap.app.data.api.withServerKeys
 import ch.nutrisnap.app.BuildConfig
 import ch.nutrisnap.app.data.db.FoodCatalog
 import ch.nutrisnap.app.data.model.FoodItem
@@ -155,6 +157,7 @@ object RecipeNutritionAnalyzer {
         .build()
 
     private val aiClient = OkHttpClient.Builder()
+        .withServerKeys()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(25, TimeUnit.SECONDS)
         .build()
@@ -524,7 +527,7 @@ object RecipeNutritionAnalyzer {
     }
 
     private suspend fun searchUsdaBest(query: String): FoodItem? {
-        val key = BuildConfig.USDA_API_KEY
+        val key = ServerKeys.usda
         if (key.isBlank()) return null
         return runCatching {
             val api = ch.nutrisnap.app.data.api.UsdaFoodApi(key)

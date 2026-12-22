@@ -3,3 +3,7 @@
 
 [functions.recipe-normalize]
 verify_jwt = false
+
+# Vermittler für KI-Dienste, hält die API-Keys. Prüft die Anmeldung selbst (siehe index.ts).
+[functions.ai-proxy]
+verify_jwt = false

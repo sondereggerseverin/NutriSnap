@@ -1,5 +1,6 @@
 package ch.nutrisnap.app.domain
 
+import ch.nutrisnap.app.data.api.withServerKeys
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -88,6 +89,7 @@ private fun isUrl(input: String): Boolean {
 
 class GroqRecipeGeneratorService {
     private val client = OkHttpClient.Builder()
+        .withServerKeys()
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(90, TimeUnit.SECONDS)
         .build()

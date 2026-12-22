@@ -37,11 +37,11 @@ object GroqApiKey {
         }
     }
 
-    /** Effektiver Key: Nutzer-Override oder gebündelter BuildConfig-Key. */
+    /** Effektiver Key: eigener Key, sonst Key aus dem Build, sonst über den Server ([ServerKeys]). */
     fun get(): String {
         val user = cachedUserKey
         if (!user.isNullOrBlank()) return user
-        return runCatching { BuildConfig.GROQ_API_KEY }.getOrElse { "" }
+        return ServerKeys.orServer(BuildConfig.GROQ_API_KEY)
     }
 
     fun hasUserKey(): Boolean = !cachedUserKey.isNullOrBlank()

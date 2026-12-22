@@ -38,8 +38,10 @@ object WidgetUpdater {
 
     private const val MIDNIGHT_ALARM_CODE = 20
 
-    /** Plant einen täglichen exakten Alarm um Mitternacht, damit das Widget auch dann
-     *  ein neues (adaptives) Tagesziel zeigt, wenn die App gerade nicht offen ist. */
+    /** Aktualisiert das Widget kurz nach Mitternacht, auch wenn die App nicht offen ist: neuer Tag,
+     *  neues Tagesziel. Jeder Alarm plant den nächsten; setRepeating dürfte Android um bis zu
+     *  18 Stunden verschieben, und das Widget zeigte den halben Tag die Werte von gestern.
+     *  Ohne Aufwecken: Schläft das Handy, genügt es, sobald der Bildschirm wieder angeht. */
     fun scheduleMidnightRefresh(context: Context) {
         val intent = Intent(context, MidnightRefreshReceiver::class.java)
         val pi = PendingIntent.getBroadcast(
@@ -51,12 +53,13 @@ object WidgetUpdater {
             set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 5)
         }
         (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager)
-            .setRepeating(AlarmManager.RTC_WAKEUP, cal.timeInMillis, AlarmManager.INTERVAL_DAY, pi)
+            .setWindow(AlarmManager.RTC, cal.timeInMillis, 10 * 60_000L, pi)
     }
 }
 
 class MidnightRefreshReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        WidgetUpdater.scheduleMidnightRefresh(context)
         WidgetUpdater.requestUpdate(context)
     }
 }

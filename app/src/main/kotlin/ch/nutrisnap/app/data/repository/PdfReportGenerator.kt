@@ -1,9 +1,9 @@
 package ch.nutrisnap.app.data.repository
 
 import android.content.Context
-import android.content.Intent
-import androidx.core.content.FileProvider
 import ch.nutrisnap.app.data.db.NutriDatabase
+import ch.nutrisnap.app.domain.AdaptiveTdeeCalculator
+import ch.nutrisnap.app.utils.shareDir
 import com.itextpdf.kernel.colors.ColorConstants
 import com.itextpdf.kernel.colors.DeviceRgb
 import com.itextpdf.kernel.geom.PageSize
@@ -21,29 +21,10 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-// ============================================================
-// FEATURE 6: PDF-Report (Wochen-/Monatsbericht)
-//
-// Dependency in app/build.gradle.kts bereits ergänzt:
-//   implementation("com.itextpdf:itext7-core:7.2.5") { exclude(group = "org.bouncycastle") }
-// FileProvider in AndroidManifest.xml + res/xml/file_paths.xml bereits ergänzt.
-//
-// Integration:
-//  1. PdfReportGenerator(context, db) dort instanziieren, wo Export ausgelöst wird
-//     (z.B. neuer Export-Screen/ViewModel, manuell wie HomeViewModel — kein Hilt im Projekt).
-//  2. generateWeeklyReport()/generateMonthlyReport() aus einem Coroutine-Scope aufrufen,
-//     danach shareReport(file).
-//
-// Abweichungen vom ursprünglichen Entwurf (Original referenzierte nicht existierende APIs):
-//  - Tagesdaten kommen aus DiaryRepository.getSummaryBetween() (liefert kcal+Makros pro Tag
-//    in einem Rutsch) statt aus StatsRepository.getDailyKcalHistory()/getDailyMacrosHistory(),
-//    die es nicht gibt.
-//  - Kalorienziel kommt pro Tag aus DailyTargetRepository, wie überall in der App.
-//  - Die "TDEE"-Spalte der Tabelle war im Entwurf ohnehin nie befüllt (immer "–") und wurde
-//    ersatzlos entfernt statt als Attrappe stehen zu lassen.
-//  - Kein Nutzername im Header, da UserProfile kein Namensfeld hat.
-// ============================================================
-
+/**
+ * Wochen- und Monatsbericht als PDF. Tagesdaten aus [DiaryRepository], das Ziel pro Tag aus
+ * [DailyTargetRepository] – wie überall in der App.
+ */
 class PdfReportGenerator(
     private val context: Context,
     db: NutriDatabase
@@ -67,15 +48,19 @@ class PdfReportGenerator(
         val weightByDate = weightRepository.getRecent(days).first()
             .associate { LocalDate.parse(it.dateStr) to it.weightKg }
         val targets = targetRepository.forRange(from, today)
-        // Ø-Ziel nur über geloggte Tage, damit es zum Ø der gegessenen Kalorien passt.
-        val goalKcal = dailySummaries.keys.mapNotNull { targets[it]?.kcal?.toDouble() }
+        // Gleiche Regel wie in der Auswertung: nur vollständige Tage, ersatzweise alle erfassten.
+        val complete = dailySummaries.filter { (date, day) ->
+            date.isBefore(today) && day.calories >= AdaptiveTdeeCalculator.MIN_COMPLETE_DAY_KCAL
+        }
+        val averaged = complete.ifEmpty { dailySummaries }
+        // Ø-Ziel über dieselben Tage, damit es zum Ø der gegessenen Kalorien passt.
+        val goalKcal = averaged.keys.mapNotNull { targets[it]?.kcal?.toDouble() }
             .ifEmpty { targets.values.map { it.kcal.toDouble() } }.average0().toInt()
 
         val startDateStr = from.format(dateFmt)
         val endDateStr = today.format(dateFmt)
 
-        val fileName = "NutriSnap_${label}_${startDateStr}_${endDateStr}.pdf".replace(".", "-")
-        val file = File(context.getExternalFilesDir(null), fileName)
+        val file = File(shareDir(context), "NutriSnap_${label}_${from}_$today.pdf")
 
         val pdfDoc = PdfDocument(PdfWriter(file))
         val doc = Document(pdfDoc, PageSize.A4)
@@ -88,10 +73,10 @@ class PdfReportGenerator(
         doc.add(Paragraph(" "))
 
         // Zusammenfassung
-        val avgKcal = dailySummaries.values.map { it.calories.toDouble() }.average0()
-        val avgProtein = dailySummaries.values.map { it.protein.toDouble() }.average0()
-        val avgCarbs = dailySummaries.values.map { it.carbs.toDouble() }.average0()
-        val avgFat = dailySummaries.values.map { it.fat.toDouble() }.average0()
+        val avgKcal = averaged.values.map { it.calories.toDouble() }.average0()
+        val avgProtein = averaged.values.map { it.protein.toDouble() }.average0()
+        val avgCarbs = averaged.values.map { it.carbs.toDouble() }.average0()
+        val avgFat = averaged.values.map { it.fat.toDouble() }.average0()
 
         doc.add(Paragraph("Zusammenfassung").setFontSize(14f).setBold())
         val sumTable = Table(UnitValue.createPercentArray(floatArrayOf(50f, 50f))).useAllAvailableWidth()
@@ -105,6 +90,12 @@ class PdfReportGenerator(
             sumTable.addCell(Cell().add(Paragraph("$k: $v").setFontSize(10f)).setBorder(null))
         }
         doc.add(sumTable)
+        val basis = when (complete.size) {
+            0 -> "Durchschnitt über alle erfassten Tage"
+            1 -> "Durchschnitt aus 1 vollständigen Tag"
+            else -> "Durchschnitt aus ${complete.size} vollständigen Tagen"
+        }
+        doc.add(Paragraph(basis).setFontSize(8f).setFontColor(ColorConstants.GRAY))
         doc.add(Paragraph(" "))
 
         // Tagesverlauf-Tabelle
@@ -126,9 +117,9 @@ class PdfReportGenerator(
                 listOf(
                     date.format(dateFmt),
                     summary?.calories?.toInt()?.toString() ?: "–",
-                    summary?.let { "${it.protein.toInt()}g" } ?: "–",
-                    summary?.let { "${it.carbs.toInt()}g" } ?: "–",
-                    summary?.let { "${it.fat.toInt()}g" } ?: "–",
+                    summary?.let { "${it.protein.toInt()} g" } ?: "–",
+                    summary?.let { "${it.carbs.toInt()} g" } ?: "–",
+                    summary?.let { "${it.fat.toInt()} g" } ?: "–",
                     weight?.let { String.format("%.1f kg", it) } ?: "–"
                 ).forEach { text ->
                     val cell = Cell().add(Paragraph(text).setFontSize(8f))
@@ -142,16 +133,6 @@ class PdfReportGenerator(
             .setFontSize(8f).setFontColor(ColorConstants.GRAY).setTextAlignment(TextAlignment.RIGHT))
         doc.close()
         return file
-    }
-
-    fun shareReport(file: File) {
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "application/pdf"
-            putExtra(Intent.EXTRA_STREAM, uri)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        context.startActivity(Intent.createChooser(intent, "Report teilen"))
     }
 }
 
