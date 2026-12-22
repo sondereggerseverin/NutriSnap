@@ -8,7 +8,20 @@ concurrency:
   group: starttest
   cancel-in-progress: true
 jobs:
+  # Stand vor den Optimierungen, zum Vergleich im selben Emulator.
+  alt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: dfac9640, fetch-depth: 0 }
+      - uses: actions/setup-java@v4
+        with: { java-version: '17', distribution: 'temurin' }
+      - run: chmod +x gradlew && ./gradlew assembleDebug -q 2>&1 | tail -5
+        env: { SUPABASE_URL: 'https://example.supabase.co', SUPABASE_ANON_KEY: 'test' }
+      - uses: actions/upload-artifact@v4
+        with: { name: alt, path: app/build/outputs/apk/debug/app-debug.apk, retention-days: 1 }
   emulator:
+    needs: alt
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -19,23 +32,28 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Emulator einrichten
         run: |
+          export ANDROID_AVD_HOME=$HOME/avd; mkdir -p $ANDROID_AVD_HOME
           SDK=$ANDROID_HOME/cmdline-tools/latest/bin
           yes | $SDK/sdkmanager --install "platform-tools" "emulator" "system-images;android-34;google_apis;x86_64" > /dev/null 2>&1 || true
           echo no | $SDK/avdmanager create avd -n t -k "system-images;android-34;google_apis;x86_64" --device pixel_6 --force
-          echo "hw.ramSize=4096" >> ~/.android/avd/t.avd/config.ini
-          echo "disk.dataPartition.size=6G" >> ~/.android/avd/t.avd/config.ini
+          echo "hw.ramSize=4096" >> $ANDROID_AVD_HOME/t.avd/config.ini
+          echo "disk.dataPartition.size=6G" >> $ANDROID_AVD_HOME/t.avd/config.ini
           nohup $ANDROID_HOME/emulator/emulator -avd t -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none > emulator.log 2>&1 &
           $ANDROID_HOME/platform-tools/adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
           $ANDROID_HOME/platform-tools/adb shell getprop ro.product.cpu.abilist
+      - uses: actions/download-artifact@v4
+        with: { name: alt, path: alt }
       - name: APK holen und testen
         run: |
           export PATH=$ANDROID_HOME/platform-tools:$PATH
           curl -sL -o new.apk https://github.com/sondereggerseverin/NutriSnap/releases/download/debug-latest/app-debug.apk
           ls -la new.apk
           python3 starttest/test.py new.apk neu
+          adb uninstall ch.nutrisnap.app
+          python3 starttest/test.py alt/app-debug.apk alt
       - name: Ergebnis ablegen
         if: always()
         run: |
           tail -50 emulator.log || true
           git config user.email "severin@nutrisnap.dev" && git config user.name "Severin Sonderegger"
-          git add -f out && git commit -qm "Starttest-Ergebnis ${{ github.run_number }}" && git push -q origin HEAD:starttest-ergebnis --force
+          mkdir -p out && date > out/zeit.txt && git add -f out && git commit -qm "Starttest-Ergebnis ${{ github.run_number }}" && git push -q origin HEAD:starttest-ergebnis --force
