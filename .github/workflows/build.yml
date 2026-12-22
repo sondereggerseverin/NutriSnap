@@ -30,7 +30,9 @@ jobs:
           cache-cleanup: on-success
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
-      - name: Unit Tests
+      # Ein Aufruf für alles: Dem früheren Lint-Schritt fehlten die Schlüssel, dadurch änderte sich
+      # BuildConfig zweimal und der gesamte Code wurde pro Lauf dreimal übersetzt.
+      - name: Tests, Lint und APK
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           GROK_API_KEY: ${{ secrets.GROK_API_KEY }}
@@ -43,23 +45,7 @@ jobs:
           NUTRITIONIX_API_KEY: ${{ secrets.NUTRITIONIX_API_KEY }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-        run: ./gradlew testDebugUnitTest --stacktrace 2>&1 | tee test_output.log; exit ${PIPESTATUS[0]}
-      - name: Android Lint
-        run: ./gradlew lintDebug --stacktrace 2>&1 | tee lint_output.log; exit ${PIPESTATUS[0]}
-      - name: Build Debug APK
-        env:
-          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          GROK_API_KEY: ${{ secrets.GROK_API_KEY }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          ZENMUX_API_KEY: ${{ secrets.ZENMUX_API_KEY }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          USDA_API_KEY: ${{ secrets.USDA_API_KEY }}
-          NUTRITIONIX_APP_ID: ${{ secrets.NUTRITIONIX_APP_ID }}
-          NUTRITIONIX_API_KEY: ${{ secrets.NUTRITIONIX_API_KEY }}
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-        run: ./gradlew assembleDebug --stacktrace 2>&1 | tee build_output.log; exit ${PIPESTATUS[0]}
+        run: ./gradlew testDebugUnitTest lintDebug assembleDebug --continue --stacktrace 2>&1 | tee build_output.log; exit ${PIPESTATUS[0]}
       - name: Sign APK with stable keystore
         if: success()
         env:
@@ -103,15 +89,7 @@ jobs:
               except FileNotFoundError:
                   return None
 
-          # WICHTIG: nicht nur build_output.log lesen. Wenn "Unit Tests" fehlschlaegt,
-          # wird "Build Debug APK" uebersprungen und build_output.log existiert nie -
-          # dann wuerde dieses Skript sonst mit FileNotFoundError abstuerzen, bevor
-          # es committen kann, und build_errors.txt bliebe auf einem alten Stand haengen.
-          sources = [
-              ('Unit Tests (test_output.log)', 'test_output.log'),
-              ('Android Lint (lint_output.log)', 'lint_output.log'),
-              ('Build Debug APK (build_output.log)', 'build_output.log'),
-          ]
+          sources = [('Tests, Lint und APK (build_output.log)', 'build_output.log')]
 
           parts = [f"# Build errors - run {run_num}\n\n"]
           any_log_found = False
