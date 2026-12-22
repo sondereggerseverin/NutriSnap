@@ -941,7 +941,7 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
             runCatching {
                 _learnedMealSplit.value = repo.learnedMealSplit(
                     from = LocalDate.now().minusDays(LEARNED_SPLIT_DAYS),
-                    minDayKcal = AdaptiveTdeeCalculator.MIN_COMPLETE_DAY_KCAL,
+                    minDayKcal = ch.nutrisnap.app.domain.AdaptiveTdeeCalculator.MIN_COMPLETE_DAY_KCAL,
                     minCompleteDays = LEARNED_SPLIT_MIN_DAYS
                 )
             }
