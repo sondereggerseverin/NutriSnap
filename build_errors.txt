@@ -1,4 +1,4 @@
-# Build errors - run 1341
+# Build errors - run 1342
 
 ## Unit Tests (test_output.log) - Error lines
 ```
@@ -23,9 +23,9 @@ Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
 > Task :app:preDebugUnitTestBuild UP-TO-DATE
+> Task :app:processDebugManifestForPackage
 > Task :app:javaPreCompileDebugUnitTest
 > Task :app:javaPreCompileDebug
-> Task :app:processDebugManifestForPackage
 > Task :app:processDebugResources
 
 > Task :app:kspDebugKotlin
@@ -116,9 +116,9 @@ w: file:///home/runner/work/NutriSnap/NutriSnap/app/src/main/kotlin/ch/nutrisnap
 > Task :app:processDebugUnitTestJavaRes
 > Task :app:transformDebugUnitTestClassesWithAsm
 > Task :app:testDebugUnitTest
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1797900224226.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1797900612176.json
 
-BUILD SUCCESSFUL in 2m 40s
+BUILD SUCCESSFUL in 2m 5s
 31 actionable tasks: 31 executed
 ```
 
@@ -157,7 +157,7 @@ BUILD SUCCESSFUL in 2m 40s
 /home/runner/work/NutriSnap/NutriSnap/app/src/main/AndroidManifest.xml:144: Warning: Expecting android:screenOrientation="unspecified" or "fullSensor" for this activity so the user can use the application in any orientation and provide a great experience on Chrome OS devices [LockedOrientationActivity]
   /home/runner/work/NutriSnap/NutriSnap/app/src/main/kotlin/ch/nutrisnap/app/ui/screens/deficiency/DeficiencyTrendScreen.kt:37: Error: Suspicious indentation: This is indented but is not continuing the previous expression (val isLoading by vm....) [SuspiciousIndentation]
 /home/runner/work/NutriSnap/NutriSnap/app/src/main/kotlin/ch/nutrisnap/app/ui/screens/deficiency/DeficiencyTrendScreen.kt:37: Error: Suspicious indentation: This is indented but is not continuing the previous expression (val isLoading by vm....) [SuspiciousIndentation]
-BUILD FAILED in 3m 3s
+BUILD FAILED in 2m 5s
 ```
 
 ## Android Lint (lint_output.log) - Last 150 lines
@@ -310,7 +310,7 @@ The full lint text report is located at:
 	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:48)
 
 
-BUILD FAILED in 3m 3s
+BUILD FAILED in 2m 5s
 31 actionable tasks: 15 executed, 16 up-to-date
 ```
 
