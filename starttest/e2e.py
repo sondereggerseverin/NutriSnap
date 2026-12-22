@@ -200,7 +200,8 @@ def update():
     local_sql('BEGIN;' + to_local([row(TODAY, 'LUNCH', 'Nur auf dem Handy', 100 + i, 50 + i, id=30000 + i) for i in range(37)]) + 'COMMIT;')
     to_cloud([row(TODAY, 'DINNER', 'Nur in der Cloud', 100 + i, 60 + i, id=40000 + i) for i in range(5)]); to_cloud([row(TODAY, 'SNACK', 'Web Birne', 120, 70, id=0)], link=False)
     n0 += 43
-    say('   Installation über die alte App:', adb('install', '-r', '-g', NEU, timeout=400).decode().strip().splitlines()[-1:]); stats(); login()
+    r = adb('install', '-r', '-g', NEU, timeout=400).decode().strip(); say('   Installation über die alte App:', r[-200:]); stats(); login()
+    if 'Success' not in r: say('FEHLER Abbruch'); sys.exit(0)
     say('   Start:', start(), 'ms'); time.sleep(4); later(); say('   ruhig nach', settle(5), 's'); traffic('erster Start nach dem Update'); compare('Update', n0); shot('2_update')
     say('   Start:', restart(), 'ms'); settle(1); n, b, bad, _ = traffic('zweiter Start'); check('zweiter Start: wenige Anfragen', 1 <= n <= 8, n); compare('Zweiter Start', n0)
 
@@ -220,10 +221,12 @@ def add(name, kcal, pic):
     if not find('Manuell hinzufügen'): sh('input swipe 540 1700 540 900 300'); time.sleep(1)
     return tap('Manuell hinzufügen', wait=2)
 def remove(name):
-    for _ in range(12):
+    for _ in range(3): sh('input swipe 540 600 540 2000 150')
+    time.sleep(1)
+    for _ in range(30):
         b = find(name)
         if b and b[3] < 2050: break
-        sh('input swipe 540 1500 540 900 300'); time.sleep(1)
+        sh('input swipe 540 1700 540 800 300'); time.sleep(0.8)
     if not b: say('   nicht im Tagebuch:', name); return False
     y = (b[1] + b[3]) // 2; sh(f'input swipe 900 {y} 120 {y} 250'); time.sleep(1.5); return tap('Löschen', wait=2)
 def cloud_has(name, n, secs=20):
@@ -273,7 +276,7 @@ def fresh():
 
 def big():
     """10) Neues Handy mit dem vollen, nicht aufgeräumten Konto"""
-    stop(); pg(f"DELETE FROM diary_entries WHERE user_id='{UID}'"); to_cloud(rows); sh(f'pm clear {PKG}'); start(); time.sleep(8); stop(); login(); stats(); start(); say('   ruhig nach', settle(5), 's'); later(); traffic('Neuinstallation, volles Konto'); compare('Volles Konto', len(rows))
+    stop(); pg(f"DELETE FROM diary_entries WHERE user_id='{UID}'"); to_cloud(rows); sh(f'pm clear {PKG}'); sh(f'pm grant {PKG} android.permission.POST_NOTIFICATIONS'); start(); time.sleep(8); stop(); login(); stats(); start(); say('   ruhig nach', settle(5), 's'); later(); traffic('Neuinstallation, volles Konto'); compare('Volles Konto', len(rows))
 
 def pictures():
     """11) Bilder der geänderten Bildschirme"""
@@ -291,7 +294,7 @@ def wipe():
 
 def yazio():
     """13) Mitgelieferte Yazio-Historie: zweimal importiert, nur einmal vorhanden (nur Zahlen, keine Inhalte)"""
-    n = []
+    n = []; start(); time.sleep(3); later()
     for i in range(2):
         tab(4); sh('input swipe 540 600 540 2000 200'); time.sleep(1); seek('Daten & Sicherheit'); tap('Daten & Sicherheit'); seek('Yazio-Daten importieren'); tap('Yazio-Daten importieren', wait=3); stats(); tap('Mitgelieferte Diary-Historie importieren', wait=5)
         t0 = time.time()
