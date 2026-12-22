@@ -134,28 +134,28 @@ data class NutriColorSet(
     val mealSnack: Color
 )
 
-private val LightColorSet = NutriColorSet(
+internal val LightColorSet = NutriColorSet(
     protein    = Color(0xFF2563EB),
-    carbs      = Color(0xFFD97706),
-    fat        = Color(0xFFDC2626),
-    calories   = Color(0xFF059669),
+    carbs      = Color(0xFFB45309),
+    fat        = Color(0xFFC81E1E),
+    calories   = Color(0xFF047857),
     fiber      = Color(0xFF7C3AED),
     good       = Color(0xFF15803D),
-    goodBright = Color(0xFF16A34A),
+    goodBright = Color(0xFF15803D),
     warning    = Color(0xFFB45309),
     bad        = Color(0xFFB91C1C),
     info       = Color(0xFF1D4ED8),
-    activity   = Color(0xFFEA580C),
+    activity   = Color(0xFFC2410C),
     weight     = Color(0xFF7E22CE),
     sleep      = Color(0xFF4338CA),
-    water      = Color(0xFF0284C7),
+    water      = Color(0xFF0369A1),
     mealBreakfast = Color(0xFFC2410C),
     mealLunch     = Color(0xFF1D4ED8),
     mealDinner    = Color(0xFF6D28D9),
     mealSnack     = Color(0xFF15803D)
 )
 
-private val DarkColorSet = NutriColorSet(
+internal val DarkColorSet = NutriColorSet(
     protein    = Color(0xFF60A5FA),
     carbs      = Color(0xFFFBBF24),
     fat        = Color(0xFFF87171),
@@ -236,15 +236,16 @@ object RecipeSourceColors {
 }
 
 /**
- * Statische Hell-Variante für Nicht-Compose-Kontexte (Glance-Widget, das kein
- * MaterialTheme sieht). Innerhalb der App immer `NutriColors` verwenden.
+ * Statische Variante für das Glance-Widget, das kein MaterialTheme sieht. Das Widget hat
+ * immer einen dunklen Hintergrund, deshalb das helle (Dark-Mode-)Set. Innerhalb der App
+ * immer `NutriColors` verwenden.
  */
 object MacroColors {
-    val protein = LightColorSet.protein
-    val carbs = LightColorSet.carbs
-    val fat = LightColorSet.fat
-    val calories = LightColorSet.calories
-    val fiber = LightColorSet.fiber
+    val protein = DarkColorSet.protein
+    val carbs = DarkColorSet.carbs
+    val fat = DarkColorSet.fat
+    val calories = DarkColorSet.calories
+    val fiber = DarkColorSet.fiber
 }
 
 @Composable
