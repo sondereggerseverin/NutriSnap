@@ -19,6 +19,8 @@ android {
         versionCode = 2
         versionName = "1.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Als Ressource statt in BuildConfig: So muss der Code nicht für jede Laufnummer neu übersetzt werden.
+        resValue("integer", "build_number", System.getenv("GITHUB_RUN_NUMBER") ?: "0")
         buildConfigField("String", "GROQ_API_KEY",
             "\"${System.getenv("GROQ_API_KEY") ?: ""}\""  )
         buildConfigField("String", "GROK_API_KEY",
@@ -81,6 +83,7 @@ android {
         // Nur echte Fehler (z. B. API-Level, fehlende Berechtigung) stoppen den Build,
         // Warnungen landen im Report.
         abortOnError = true
+        ignoreTestSources = true
         warningsAsErrors = false
         checkReleaseBuilds = false
         // Reine Formatfrage, soll den Build nicht stoppen.

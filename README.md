@@ -65,6 +65,7 @@ In Instagram/Browser auf "Teilen" tippen → NutriSnap auswählen → App öffne
 - Wasser-Tracker mit einstellbarem Tagesziel
 - Gewichtsverlauf, Health Connect, Einkaufsliste, Gefrierer/Inventar
 - Cloud-Sync über Supabase mit dauerhafter Outbox für Offline-Änderungen
+- Build-Nummer und Hinweis auf eine neuere Version unter «Mehr»
 
 ## Projektstruktur und CI
 

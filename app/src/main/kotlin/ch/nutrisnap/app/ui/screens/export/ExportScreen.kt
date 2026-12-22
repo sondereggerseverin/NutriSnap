@@ -331,7 +331,7 @@ class ExportViewModel(app: Application) : AndroidViewModel(app) {
         BackupImportResult(newEntries.size, weightsUpserted, inventoryAdded, newRecipeIds.size, profileRestored)
     }
 
-    suspend fun diaryCount(): Int = withContext(Dispatchers.IO) { db.diaryDao().getAllOnce().size }
+    suspend fun diaryCount(): Int = db.diaryDao().getAllIds().size
     suspend fun weightCount(): Int = withContext(Dispatchers.IO) { db.weightDao().getAllOnce().size }
     suspend fun inventoryCount(): Int = withContext(Dispatchers.IO) { db.inventoryDao().getAllOnce().size }
 }

@@ -233,6 +233,7 @@ fun SettingsScreen(
 
         when (section) {
             null -> {
+                AppUpdateCard()
                 // Auswertung hat bewusst keinen eigenen Tab und steht deshalb hier zuoberst.
                 Card(
                     onClick = onNavigateToAnalysis,
@@ -313,6 +314,7 @@ fun SettingsScreen(
                         Spacer(Modifier.weight(1f))
                 }
                 }
+                AppVersionLine()
             }
 
             SettingsHubSection.Appearance -> {
