@@ -228,7 +228,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                             // Overlay: nimmt keinen Layout-Platz, schwebt über dem Content
-                            SyncStatusBanner()
+                            if (isOnline) SyncStatusBanner()
                         }
                     }
                 }

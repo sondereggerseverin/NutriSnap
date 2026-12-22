@@ -11,10 +11,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ch.nutrisnap.app.data.supabase.SyncStatusHolder
 
 @Composable
 fun OfflineBanner(isOnline: Boolean) {
+    // Der Sync-Hinweis oben rechts läge genau auf diesem Balken, deshalb steht die Zahl hier.
+    val pending = SyncStatusHolder.status.collectAsStateWithLifecycle().value.pending
     AnimatedVisibility(
         visible = !isOnline,
         enter = slideInVertically() + fadeIn(),
@@ -30,7 +33,8 @@ fun OfflineBanner(isOnline: Boolean) {
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = "Kein Internet – Offline-Modus aktiv",
+                text = if (pending > 0) "Kein Internet · $pending warten auf Sync"
+                else "Kein Internet – Offline-Modus aktiv",
                 color = MaterialTheme.colorScheme.onError, fontSize = NutriFont.Body, fontWeight = FontWeight.Medium
             )
         }

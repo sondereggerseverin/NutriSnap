@@ -306,13 +306,10 @@ fun SettingsScreen(
                         Text("Einkauf", fontSize = NutriFont.Small)
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(NutriSpacing.sm)) {
-                    OutlinedButton(onClick = onNavigateToSupplements, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Default.Medication, null, Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Supplements", fontSize = NutriFont.Small)
-                        Spacer(Modifier.weight(1f))
-                }
+                OutlinedButton(onClick = onNavigateToSupplements, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.Medication, null, Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Supplements", fontSize = NutriFont.Small)
                 }
                 AppVersionLine()
             }

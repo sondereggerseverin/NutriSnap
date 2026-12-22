@@ -145,10 +145,9 @@ fun RecipeEditSheet(
     ModalBottomSheet(
         onDismissRequest = { if (!suppressDismiss) onDismiss() },
         sheetState = sheetState,
-        modifier = Modifier.fillMaxHeight(0.96f),
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) }
     ) {
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxWidth().fillMaxHeight(0.96f)) {
             // ── Header ──────────────────────────────────────────────────────
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -422,12 +421,12 @@ fun ManualRecipeCreateSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        modifier = Modifier.fillMaxHeight(0.96f),
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) }
     ) {
         Column(
             Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
+                .fillMaxHeight(0.96f)
                 .imePadding()
                 .navigationBarsPadding()
         ) {

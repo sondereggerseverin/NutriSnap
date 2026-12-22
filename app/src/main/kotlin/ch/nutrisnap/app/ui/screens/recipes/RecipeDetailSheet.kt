@@ -110,11 +110,12 @@ fun RecipeDetailSheet(
     }
     ModalBottomSheet(
         onDismissRequest = { requestDismiss() },
-        sheetState = sheetState,
-        modifier = Modifier.fillMaxHeight(0.94f)
+        sheetState = sheetState
     ) {
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            // Die Höhe gehört an den Inhalt. Am Blatt selbst schob sie es nach oben: Es begann in der
+            // Statusleiste, und unten schaute die Navigationsleiste hervor.
+            modifier = Modifier.fillMaxWidth().fillMaxHeight(0.94f),
             contentPadding = PaddingValues(bottom = 32.dp, start = 16.dp, end = 16.dp)
         ) {
             // ── Kompakter Kopf: Bild + Titel + Meta + 1-Zeilen-Makros ─────────

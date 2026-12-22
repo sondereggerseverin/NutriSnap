@@ -413,7 +413,7 @@ internal fun ManualEntryTab(
             )
             OutlinedTextField(
                 value = carbsText, onValueChange = { carbsText = it },
-                label = { Text("Kohlenhydrate g") },
+                label = { Text("KH g") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.weight(1f),
                 singleLine = true,
