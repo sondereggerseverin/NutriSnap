@@ -7,6 +7,11 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+# Pro Branch nur ein Lauf gleichzeitig. Auf main wird nie abgebrochen (jeder Stand soll
+# ein Ergebnis haben), in PRs ersetzt ein neuer Push den alten Lauf.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -67,7 +72,7 @@ jobs:
             $UNSIGNED
           echo "APK signed with stable keystore"
       - name: Upload errors to repo
-        if: failure()
+        if: failure() && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
@@ -164,8 +169,10 @@ jobs:
                   print(f"Upload fehlgeschlagen ({e.code}):", body)
                   break
           PYEOF
+      # Nur main: PR-Läufe überschrieben sonst den Release «debug-latest» mit ihrem
+      # eigenen Stand, und das installierte APK passte nicht mehr zu main.
       - name: Publish APK + log via GitHub Release
-        if: success()
+        if: success() && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -179,7 +186,7 @@ jobs:
             app/build/outputs/apk/debug/app-debug.apk \
             build_output.log
       - name: Clear stale build_errors.txt after green run
-        if: success()
+        if: success() && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}

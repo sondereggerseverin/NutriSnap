@@ -20,3 +20,6 @@ nutrisnap_code/
 raw_*.json
 yazio_*.json
 !docs/yazio_export.py
+
+__pycache__/
+*.pyc

@@ -12,7 +12,7 @@ Eine Android-App die **Kalorientracking** mit **Rezept-Import per Link** (Instag
 | 📅 Tages-Navigation | Vor/zurück blättern |
 | 🔗 Rezept-Import | URL aus Instagram, TikTok oder beliebigen Rezeptseiten einfügen |
 | 📤 Share-Target | In Instagram auf "Teilen" → NutriSnap öffnet sich direkt |
-| 🗃 Offline | Alle Daten lokal in Room-DB gespeichert |
+| 🗃 Offline | Alle Daten lokal in Room-DB gespeichert, Abgleich mit Supabase sobald online |
 
 ## Aufbau
 
@@ -47,7 +47,7 @@ app/src/main/kotlin/ch/nutrisnap/app/
 
 1. Dieses Repo auf GitHub pushen
 2. Unter **Actions → Build APK** siehst du den Build-Status
-3. Nach erfolgreichem Build: **Artifacts → NutriSnap-debug** → APK herunterladen
+3. Nach erfolgreichem Build auf `main`: **Releases → debug-latest** → `app-debug.apk` herunterladen
 4. APK auf das Handy übertragen und installieren (`Unbekannte Quellen` erlauben)
 
 ## Rezepte importieren
@@ -58,9 +58,18 @@ Rezepte-Tab → FAB (Link-Symbol) → URL einfügen → Importieren
 **Option 2: Share-Intent (bequemer)**  
 In Instagram/Browser auf "Teilen" tippen → NutriSnap auswählen → App öffnet sich mit vorausgefüllter URL
 
-## Nächste Schritte (optional)
+## Weitere Funktionen (vorhanden)
 
-- [ ] Barcode-Scanner mit `ml-kit barcode-scanning`
-- [ ] Wochenstatistik-Diagramm
-- [ ] Wassertrinken-Tracker
-- [ ] Eigene Rezept-Notizen / Fotos
+- Barcode-Scanner, Etikett-Scan und Foto-Schätzung (Mehr → Features → Scan)
+- Wochenstatistik und Analyse
+- Wasser-Tracker mit einstellbarem Tagesziel
+- Gewichtsverlauf, Health Connect, Einkaufsliste, Gefrierer/Inventar
+- Cloud-Sync über Supabase mit dauerhafter Outbox für Offline-Änderungen
+
+## Projektstruktur und CI
+
+- `app/` ist das einzige Gradle-Modul (siehe `settings.gradle.kts`).
+- `supabase/` enthält die Edge Functions, `scripts/` den Bau des OpenFoodFacts-Katalogs.
+- `build_errors.txt` schreibt das CI selbst: nach einem roten Lauf auf `main` stehen dort die
+  Fehlerzeilen, nach dem nächsten grünen Lauf nur noch «Build OK». Nicht löschen oder ignorieren.
+- PRs werden gebaut und getestet, veröffentlichen aber kein APK.
