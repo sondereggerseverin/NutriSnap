@@ -222,6 +222,20 @@ object NutriColors {
 }
 
 /**
+ * Verläufe für Rezept-Platzhalter je Quelle. Bewusst in Hell und Dunkel gleich: Es sind
+ * Bildflächen, darauf liegen nur weisse Icons und Texte. Nie als Text- oder
+ * Flächenfarbe in der übrigen Oberfläche verwenden – dafür gibt es [NutriColors].
+ */
+object RecipeSourceColors {
+    val instagram = listOf(Color(0xFFFEDA77), Color(0xFFDC2743), Color(0xFF962FBF))
+    val tiktok    = listOf(Color(0xFF25F4EE), Color(0xFF000000), Color(0xFFFE2C55))
+    val ai        = listOf(Color(0xFFFF9B45), Color(0xFFD9633B))
+    val photo     = listOf(Color(0xFF5B8DEF), Color(0xFF3A6BC7))
+    val manual    = listOf(Color(0xFF457B9D), Color(0xFF1D3557))
+    val default   = listOf(Color(0xFF2D6A4F), Color(0xFF40916C))
+}
+
+/**
  * Statische Hell-Variante für Nicht-Compose-Kontexte (Glance-Widget, das kein
  * MaterialTheme sieht). Innerhalb der App immer `NutriColors` verwenden.
  */
@@ -531,7 +545,7 @@ val KEY_RECIPE_GRID_COLUMNS = intPreferencesKey("recipe_grid_columns")
 /** Bei schwacher Caption Video via Groq-Whisper transkribieren (default aus). */
 val KEY_RECIPE_VIDEO_TRANSCRIPT = androidx.datastore.preferences.core.booleanPreferencesKey("recipe_video_transcript")
 
-// ── Experimentell: Ernährung / AI (Yazio-Vergleich) ───────────────────────────
+// ── KI-Funktionen ───────────────────────────
 /** Foto → Gesamtschätzung Gericht (Name + Makros), Yazio-ähnlich (default an). */
 val KEY_MEAL_PHOTO_SUMMARY = androidx.datastore.preferences.core.booleanPreferencesKey("meal_photo_summary")
 /** Bei Gerichtsnamen in „KI schätzen“ Meal-Summary statt Einzelzutaten-Fail (default an). */

@@ -53,12 +53,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import ch.nutrisnap.app.data.model.Recipe
 import ch.nutrisnap.app.ui.components.RecipeCardImage
 import ch.nutrisnap.app.ui.components.recipeMetaLine
+import ch.nutrisnap.app.ui.theme.NutriFont
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -125,11 +125,11 @@ internal fun RecipeTidyUpDialog(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("🧹 Aufräumen", fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                        Text("🧹 Aufräumen", fontWeight = FontWeight.Bold, fontSize = NutriFont.Headline)
                         Text(
                             "${index.coerceAtMost(queue.size)} / ${queue.size} · " +
                                 "$keptCount behalten · $archivedCount archiviert",
-                            fontSize = 13.sp,
+                            fontSize = NutriFont.Body,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -149,7 +149,7 @@ internal fun RecipeTidyUpDialog(
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     if (current == null) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("🎉", fontSize = 48.sp)
+                            Text("🎉", fontSize = NutriFont.Hero)
                             Text(
                                 if (queue.isEmpty()) "Nichts mehr aufzuräumen."
                                 else "Fertig! $keptCount behalten, $archivedCount archiviert.",
@@ -158,7 +158,7 @@ internal fun RecipeTidyUpDialog(
                             )
                             Text(
                                 "Archivierte Rezepte findest du unter Filter → Archiv.",
-                                fontSize = 13.sp,
+                                fontSize = NutriFont.Body,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.padding(top = 6.dp)
@@ -205,7 +205,7 @@ internal fun RecipeTidyUpDialog(
                     }
                     Text(
                         "Tipp: nach links wischen = archivieren, nach rechts = behalten",
-                        fontSize = 12.sp,
+                        fontSize = NutriFont.Small,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
@@ -273,7 +273,7 @@ private fun SwipeCard(
                     Text(
                         recipe.displayTitle(),
                         fontWeight = FontWeight.Bold,
-                        fontSize = 20.sp,
+                        fontSize = NutriFont.Headline,
                         maxLines = 3,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -291,13 +291,13 @@ private fun SwipeCard(
                     )
                     Text(
                         recipeMetaLine(recipe),
-                        fontSize = 13.sp,
+                        fontSize = NutriFont.Body,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
                         "Gespeichert am ${dateFmt.format(Date(recipe.savedAt))}" +
                             (recipe.platform?.let { " · $it" } ?: ""),
-                        fontSize = 12.sp,
+                        fontSize = NutriFont.Small,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -309,7 +309,7 @@ private fun SwipeCard(
                 Text(
                     if (keep) "BEHALTEN" else "ARCHIV",
                     fontWeight = FontWeight.Black,
-                    fontSize = 26.sp,
+                    fontSize = NutriFont.DisplayLarge,
                     color = (if (keep) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
                         .copy(alpha = progress),
                     modifier = Modifier

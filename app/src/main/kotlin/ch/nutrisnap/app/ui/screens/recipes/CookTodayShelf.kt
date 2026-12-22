@@ -27,13 +27,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import ch.nutrisnap.app.data.model.Recipe
 import ch.nutrisnap.app.domain.CookSuggestMode
 import ch.nutrisnap.app.domain.MacroRemaining
 import ch.nutrisnap.app.domain.RecipeCookSuggester
 import ch.nutrisnap.app.domain.RecipeKind
 import ch.nutrisnap.app.ui.components.RecipeGridCard
+import ch.nutrisnap.app.ui.theme.NutriFont
 
 private val SHELF_MODES = listOf(
     CookSuggestMode.SMART to "✨ Für dich",
@@ -90,7 +90,7 @@ internal fun CookTodayShelf(
             Text(
                 "Was koche ich heute?",
                 fontWeight = FontWeight.Bold,
-                fontSize = 17.sp,
+                fontSize = NutriFont.TitleLarge,
                 modifier = Modifier.weight(1f)
             )
             TextButton(onClick = { seed = System.currentTimeMillis() }) { Text("🎲 Würfeln") }
@@ -101,7 +101,7 @@ internal fun CookTodayShelf(
                 FilterChip(
                     selected = kind == k,
                     onClick = { kind = k },
-                    label = { Text(k.label, fontSize = 12.sp) },
+                    label = { Text(k.label, fontSize = NutriFont.Small) },
                     modifier = Modifier.height(30.dp)
                 )
             }
@@ -112,7 +112,7 @@ internal fun CookTodayShelf(
                 FilterChip(
                     selected = mode == m,
                     onClick = { mode = m },
-                    label = { Text(label, fontSize = 12.sp) },
+                    label = { Text(label, fontSize = NutriFont.Small) },
                     modifier = Modifier.height(30.dp)
                 )
             }
@@ -121,7 +121,7 @@ internal fun CookTodayShelf(
         if (suggestions.isEmpty()) {
             Text(
                 "Keine passenden Rezepte – probier eine andere Auswahl.",
-                fontSize = 13.sp,
+                fontSize = NutriFont.Body,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = 12.dp)
             )
@@ -145,7 +145,7 @@ internal fun CookTodayShelf(
                         s.reasons.firstOrNull()?.let {
                             Text(
                                 it,
-                                fontSize = 11.sp,
+                                fontSize = NutriFont.Caption,
                                 color = MaterialTheme.colorScheme.primary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -161,7 +161,7 @@ internal fun CookTodayShelf(
             Text(
                 "Alle Rezepte · $totalCount",
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 14.sp,
+                fontSize = NutriFont.Body,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f)
             )

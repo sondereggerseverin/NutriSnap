@@ -34,6 +34,7 @@ import ch.nutrisnap.app.data.model.Recipe
 import ch.nutrisnap.app.ui.theme.NutriTouchTarget
 import ch.nutrisnap.app.ui.theme.NutriColors
 import ch.nutrisnap.app.ui.theme.NutriRadius
+import ch.nutrisnap.app.ui.theme.RecipeSourceColors
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 
@@ -393,10 +394,7 @@ fun RecipeCardImage(recipe: Recipe, modifier: Modifier = Modifier) {
                     .fillMaxSize()
                     .background(
                         Brush.linearGradient(
-                            listOf(
-                                Color(0xFF2D6A4F).copy(alpha = 0.85f),
-                                Color(0xFF40916C).copy(alpha = 0.7f)
-                            )
+                            RecipeSourceColors.default
                         )
                     ),
                 contentAlignment = Alignment.Center

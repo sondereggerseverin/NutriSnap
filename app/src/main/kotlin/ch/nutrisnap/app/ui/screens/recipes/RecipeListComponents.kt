@@ -27,6 +27,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import java.io.File
 import ch.nutrisnap.app.ui.theme.NutriRadius
+import ch.nutrisnap.app.ui.theme.RecipeSourceColors
 
 /**
  * Recipe image with a graceful fallback. If [Recipe.imageUrl] is set, shows it
@@ -104,12 +105,12 @@ internal fun RecipeThumbnail(
 
 internal fun platformVisuals(platform: String?): Pair<List<Color>, androidx.compose.ui.graphics.vector.ImageVector> =
     when (platform?.lowercase()) {
-        "instagram" -> listOf(Color(0xFFFEDA77), Color(0xFFDC2743), Color(0xFF962FBF)) to Icons.Default.CameraAlt
-        "tiktok"    -> listOf(Color(0xFF25F4EE), Color(0xFF000000), Color(0xFFFE2C55)) to Icons.Default.VideoLibrary
-        "ki"        -> listOf(Color(0xFFFF9B45), Color(0xFFD9633B)) to Icons.Default.AutoAwesome
-        "bild"      -> listOf(Color(0xFF5B8DEF), Color(0xFF3A6BC7)) to Icons.Default.Photo
-        "manual"    -> listOf(Color(0xFF457B9D), Color(0xFF1D3557)) to Icons.Default.Edit
-        else        -> listOf(Color(0xFF2D6A4F), Color(0xFF40916C)) to Icons.Default.RestaurantMenu
+        "instagram" -> RecipeSourceColors.instagram to Icons.Default.CameraAlt
+        "tiktok"    -> RecipeSourceColors.tiktok to Icons.Default.VideoLibrary
+        "ki"        -> RecipeSourceColors.ai to Icons.Default.AutoAwesome
+        "bild"      -> RecipeSourceColors.photo to Icons.Default.Photo
+        "manual"    -> RecipeSourceColors.manual to Icons.Default.Edit
+        else        -> RecipeSourceColors.default to Icons.Default.RestaurantMenu
     }
 
 

@@ -95,6 +95,9 @@ private fun computeGoals(
     return Quadruple(g.calories, g.proteinG, g.fatG, g.carbsG)
 }
 
+/** Zulässiges Wasserziel, gleiche Grenzen wie auf Start und im Tagebuch. */
+private val WATER_GOAL_RANGE_ML = 500..6000
+
 /** Einfaches 4-Tupel ohne Extra-Dependency. */
 private data class Quadruple(
     val first: Int,
@@ -167,7 +170,9 @@ fun SettingsScreen(
     var latestWeightKg by remember { mutableStateOf<Float?>(null) }
     val prefs = ch.nutrisnap.app.ui.theme.LocalUiPrefs.current
     val waterGoalPref = prefs?.get(KEY_WATER_GOAL_ML) ?: ch.nutrisnap.app.ui.screens.home.DEFAULT_WATER_GOAL_ML
-    var waterGoalText by remember(waterGoalPref) { mutableStateOf(waterGoalPref.toString()) }
+    // null = unbearbeitet. Kein remember(waterGoalPref): der verzögert zurückkommende
+    // gespeicherte Wert würde sonst beim Tippen die Eingabe überschreiben.
+    var waterGoalInput by remember { mutableStateOf<String?>(null) }
     val currentThemeName = prefs?.get(ch.nutrisnap.app.ui.theme.KEY_APP_THEME) ?: AppTheme.HEALTH_TEAL.name
     val currentTheme = runCatching { AppTheme.valueOf(currentThemeName) }.getOrDefault(AppTheme.HEALTH_TEAL)
 
@@ -362,17 +367,17 @@ fun SettingsScreen(
                         }
                     )
                 }
-                // ── Experimentell: Ernährung / AI (Yazio-Vergleich) ──────────
-                SettingsCard(title = "Ernährung & AI (Experiment)", icon = Icons.Default.AutoFixHigh) {
+                // ── KI-Funktionen ──────────
+                SettingsCard(title = "KI-Funktionen", icon = Icons.Default.AutoFixHigh) {
                     Text(
-                        "Neue Funktionen zum Vergleich mit dem bisherigen Verhalten. Ausschalten = wie bisher.",
+                        "Standardmässig an und einzeln abschaltbar. Die Werte sind Schätzungen.",
                         fontSize = NutriFont.Small,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(NutriSpacing.sm))
                     DesignToggleRow(
-                        title = "Foto → Gericht-Summary",
-                        subtitle = "Yazio-ähnlich: Name + Makros aus Tellerfoto",
+                        title = "Gericht aus Foto schätzen",
+                        subtitle = "Name und Makros aus dem Tellerfoto",
                         key = KEY_MEAL_PHOTO_SUMMARY,
                         defaultOn = true,
                         prefs = prefs,
@@ -380,8 +385,8 @@ fun SettingsScreen(
                         context = context
                     )
                     DesignToggleRow(
-                        title = "Gerichtsname in KI schätzen",
-                        subtitle = "„Tagliatelle mit …“ als Gericht statt Fail",
+                        title = "Gericht aus Namen schätzen",
+                        subtitle = "z. B. „Tagliatelle mit …“ als ganzes Gericht",
                         key = KEY_DISH_NAME_AI_ESTIMATE,
                         defaultOn = true,
                         prefs = prefs,
@@ -389,8 +394,8 @@ fun SettingsScreen(
                         context = context
                     )
                     DesignToggleRow(
-                        title = "Mikronährstoffe stärker füllen",
-                        subtitle = "Fiber/Vitamine bei Label & Referenz",
+                        title = "Mikronährstoffe ergänzen",
+                        subtitle = "Ballaststoffe und Vitamine bei Etikett-Scan und Referenz",
                         key = KEY_MICRO_NUTRIENT_FILL,
                         defaultOn = true,
                         prefs = prefs,
@@ -637,7 +642,21 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 4.dp)
                     )
-                    GoalField("Wasserziel (ml)", waterGoalText, KeyboardType.Number) { waterGoalText = it }
+                    val waterGoalText = waterGoalInput ?: waterGoalPref.toString()
+                    GoalField("Wasserziel (ml)", waterGoalText, KeyboardType.Number) { input ->
+                        waterGoalInput = input
+                        // Wie die Schalter darunter: gültige Werte gelten sofort.
+                        input.trim().toIntOrNull()?.takeIf { it in WATER_GOAL_RANGE_ML }?.let { ml ->
+                            scope.launch { context.notifDataStore.edit { it[KEY_WATER_GOAL_ML] = ml } }
+                        }
+                    }
+                    if (waterGoalText.trim().toIntOrNull()?.let { it in WATER_GOAL_RANGE_ML } != true) {
+                        Text(
+                            "Bitte ${WATER_GOAL_RANGE_ML.first}–${WATER_GOAL_RANGE_ML.last} ml eingeben. Bis dahin gelten $waterGoalPref ml.",
+                            fontSize = NutriFont.Caption,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
                     val waterEnabled = prefs?.get(KEY_WATER_TRACKER_ENABLED) ?: true
                     Row(
                         Modifier.fillMaxWidth().padding(top = 8.dp),
@@ -774,11 +793,6 @@ fun SettingsScreen(
 
                 Button(
                     onClick = {
-                        scope.launch {
-                            context.notifDataStore.edit { p ->
-                                p[KEY_WATER_GOAL_ML] = (waterGoalText.toIntOrNull() ?: 2500).coerceIn(500, 6000)
-                            }
-                        }
                         vm.save(UserProfile(
                             // Ungültige Eingaben behalten den bisherigen Wert, statt ihn mit 0 zu überschreiben.
                             weightKg         = weightText.toDecimalOrNull()?.takeIf { it > 0f } ?: profile.weightKg,

@@ -1155,7 +1155,7 @@ internal fun NutrientSummaryStrip(recipe: Recipe) {
     ) {
         Text(
             "1 Portion enthält: ${parts.joinToString(", ")}",
-            fontSize = 12.5.sp,
+            fontSize = NutriFont.Small,
             lineHeight = 17.sp,
             fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
