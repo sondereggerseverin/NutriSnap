@@ -15,7 +15,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 
 data class HealthConnectUiState(
     val todayData: HealthConnectCache? = null,
@@ -42,6 +41,8 @@ class HealthConnectViewModel(app: Application) : AndroidViewModel(app) {
     private val manager = HealthConnectManager(app)
     private val profileRepo = UserProfileRepository(db)
     private val repository = HealthConnectRepository(manager, db.healthConnectDao(), profileRepo)
+
+    private val prefs = app.getSharedPreferences("health_connect", Application.MODE_PRIVATE)
 
     private val _uiState = MutableStateFlow(HealthConnectUiState())
     val uiState: StateFlow<HealthConnectUiState> = _uiState.asStateFlow()
@@ -150,14 +151,8 @@ class HealthConnectViewModel(app: Application) : AndroidViewModel(app) {
      */
     private fun pushHealthDaily(cache: HealthConnectCache) {
         viewModelScope.launch {
-            runCatching {
-                SupabaseSync.upsertHealthDaily(
-                    dateStr = cache.date.format(DateTimeFormatter.ISO_LOCAL_DATE),
-                    activeCaloriesKcal = cache.activeCaloriesKcal,
-                    steps = cache.steps,
-                    weightKg = cache.weightKg
-                )
-            }.onFailure { android.util.Log.w("HealthConnect", "Push health_daily fehlgeschlagen: ${it.message}") }
+            runCatching { SupabaseSync.upsertHealthDaily(listOf(cache)) }
+                .onFailure { android.util.Log.w("HealthConnect", "Push health_daily fehlgeschlagen: ${it.message}") }
         }
     }
 
@@ -165,25 +160,26 @@ class HealthConnectViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             runCatching {
                 val days = repository.getLast30Days().firstOrNull().orEmpty()
-                for (d in days) {
-                    if (d.activeCaloriesKcal != null || d.steps > 0 || d.weightKg != null) {
-                        SupabaseSync.upsertHealthDaily(
-                            dateStr = d.date.format(DateTimeFormatter.ISO_LOCAL_DATE),
-                            activeCaloriesKcal = d.activeCaloriesKcal,
-                            steps = d.steps,
-                            weightKg = d.weightKg
-                        )
-                    }
-                }
+                    .filter { it.activeCaloriesKcal != null || it.steps > 0 || it.weightKg != null }
+                if (days.isNotEmpty()) SupabaseSync.upsertHealthDaily(days)
             }.onFailure { android.util.Log.w("HealthConnect", "Push historical health_daily fehlgeschlagen: ${it.message}") }
         }
     }
 
+    /**
+     * Ein halbes Jahr nur einmal am Tag: Tage ganz ohne Uhr-Daten würden sonst bei jedem Start
+     * einzeln neu abgefragt. Dazwischen genügen die letzten Tage, für die noch Werte nachkommen.
+     */
     fun syncHistorical() {
         viewModelScope.launch {
             _uiState.update { it.copy(isHistoricalSyncing = true) }
-            repository.syncHistorical(180)
-                .onSuccess { pushHistoricalHealthDaily() }
+            val today = LocalDate.now().toString()
+            val scanned = prefs.getString(KEY_HISTORY_SCANNED, null) == today
+            repository.syncHistorical(if (scanned) HealthConnectRepository.RECENT_REFRESH_DAYS else HISTORY_DAYS)
+                .onSuccess {
+                    prefs.edit().putString(KEY_HISTORY_SCANNED, today).apply()
+                    pushHistoricalHealthDaily()
+                }
                 .onFailure { err ->
                     // Historical sync errors are silent (non-blocking)
                     android.util.Log.w("HealthConnect", "Historical sync failed: ${err.message}")
@@ -199,6 +195,8 @@ class HealthConnectViewModel(app: Application) : AndroidViewModel(app) {
             _uiState.update { it.copy(hasPermission = hasPerm) }
             if (hasPerm) {
                 syncNow()
+                // Vielleicht ist jetzt mehr freigegeben als beim letzten Durchlauf von heute.
+                prefs.edit().remove(KEY_HISTORY_SCANNED).apply()
                 syncHistorical()
             }
         }
@@ -209,5 +207,10 @@ class HealthConnectViewModel(app: Application) : AndroidViewModel(app) {
             _uiState.update { it.copy(syncError = null) }
             checkPermissionsAndSync()
         }
+    }
+
+    private companion object {
+        const val HISTORY_DAYS = 180
+        const val KEY_HISTORY_SCANNED = "history_scanned_on"
     }
 }

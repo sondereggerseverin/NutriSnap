@@ -41,7 +41,7 @@ class HealthConnectRepository(
 
     companion object {
         /** Wie viele der letzten Tage bei jedem Sync zwingend neu gelesen werden. */
-        private const val RECENT_REFRESH_DAYS = 7
+        const val RECENT_REFRESH_DAYS = 7
     }
 
     fun getTodayData(): Flow<HealthConnectCache?> = dao.getCacheForDate(LocalDate.now())
@@ -80,12 +80,13 @@ class HealthConnectRepository(
         var synced = 0
         for (date in missingDays) {
             val steps = runCatching { manager.getStepsForDay(date) }.getOrDefault(0L)
-            val calories = runCatching { estimateActiveKcal(date) }.getOrDefault(null)
+            val calories = runCatching { estimateActiveKcal(date, steps) }.getOrDefault(null)
             val sleep = runCatching { manager.getSleepForNight(date) }.getOrDefault(0L)
             val weight = weightMap[date] ?: cached[date]?.weightKg
 
             val prev = cached[date]
-            dao.insertOrUpdate(
+            storeIfChanged(
+                prev,
                 HealthConnectCache(
                     date = date,
                     steps = steps,
@@ -108,9 +109,8 @@ class HealthConnectRepository(
      * Schritte innerhalb eines Trainings zählen nur über dessen MET (keine Doppelzählung).
      * null = Garmin hat für den Tag nichts geschrieben; wirft, wenn Gewicht/Grösse im Profil fehlen.
      */
-    private suspend fun estimateActiveKcal(date: LocalDate): Double? {
+    private suspend fun estimateActiveKcal(date: LocalDate, steps: Long): Double? {
         val profile = profileRepo.get().first()
-        val steps = manager.getStepsForDay(date)
         val sessions = manager.getExerciseSessionsForDay(date)
         if (steps == 0L && sessions.isEmpty()) return null
 
@@ -134,7 +134,7 @@ class HealthConnectRepository(
                 runCatching { manager.getTodaysSteps().firstOrNull() ?: 0L }.getOrDefault(0L)
             }
             val calories = async {
-                runCatching { estimateActiveKcal(LocalDate.now()) }
+                runCatching { LocalDate.now().let { estimateActiveKcal(it, manager.getStepsForDay(it)) } }
                     .onFailure { Log.e(TAG, "syncToday: calories fetch failed", it) }
                     .getOrDefault(null)
             }
@@ -185,15 +185,16 @@ class HealthConnectRepository(
             manager.getWeightForRange(weightFrom, Instant.now())
         }.getOrDefault(emptyMap())
 
+        val cached = dao.getRangeOnce(today.minusDays(days.toLong()), today).associateBy { it.date }
         var synced = 0
         for (i in 1..days) {
             val date = today.minusDays(i.toLong())
-            val existing = dao.getCacheForDateOnce(date)
+            val existing = cached[date]
             // Nachträglich: auch Tage ohne Aktivitätskalorien oder aktuelle Tage neu laden
             if (!needsResync(existing, date, today)) continue
 
             val steps = runCatching { manager.getStepsForDay(date) }.getOrDefault(0L)
-            val calories = runCatching { estimateActiveKcal(date) }.getOrDefault(null)
+            val calories = runCatching { estimateActiveKcal(date, steps) }.getOrDefault(null)
             val sleep = runCatching { manager.getSleepForNight(date) }.getOrDefault(0L)
             val weight = weightMap[date] ?: existing?.weightKg
 
@@ -205,11 +206,16 @@ class HealthConnectRepository(
                 sleepMinutes = if (sleep > 0L) sleep else (existing?.sleepMinutes ?: 0L),
                 avgHeartRateBpm = existing?.avgHeartRateBpm
             )
-            dao.insertOrUpdate(cache)
+            storeIfChanged(existing, cache)
             synced++
         }
         Log.d(TAG, "syncHistorical($days): wrote $synced day(s)")
         synced
+    }
+
+    /** Jedes Schreiben lässt alle offenen Ansichten neu rechnen, meist hat sich an alten Tagen nichts geändert. */
+    private suspend fun storeIfChanged(old: HealthConnectCache?, new: HealthConnectCache) {
+        if (old == null || new.copy(lastUpdated = old.lastUpdated) != old) dao.insertOrUpdate(new)
     }
 
     suspend fun hasPermissions(): Boolean = manager.hasAllPermissions()

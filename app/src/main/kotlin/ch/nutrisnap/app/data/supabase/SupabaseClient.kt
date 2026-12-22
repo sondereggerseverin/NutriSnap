@@ -1,6 +1,7 @@
 package ch.nutrisnap.app.data.supabase
 
 import ch.nutrisnap.app.BuildConfig
+import io.github.jan.supabase.annotations.SupabaseExperimental
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
@@ -20,6 +21,7 @@ internal val cloudJson = Json {
     encodeDefaults = true
 }
 
+@OptIn(SupabaseExperimental::class)
 object SupabaseClient {
     val client = createSupabaseClient(
         supabaseUrl = BuildConfig.SUPABASE_URL,
@@ -31,8 +33,15 @@ object SupabaseClient {
             autoLoadFromStorage = true
             autoSaveToStorage = true
             alwaysAutoRefresh = true
+            // Sonst legt die Bibliothek die Session beim Verlassen der App ab. Ein Eintrag kurz davor
+            // blieb dann als «wartet auf Sync» liegen, und auch der Worker kam nicht durch.
+            enableLifecycleCallbacks = false
         }
-        install(Postgrest)
+        install(Postgrest) {
+            // Ohne Session nie mit dem öffentlichen Schlüssel anfragen: Das ergibt keinen Fehler,
+            // sondern eine leere Liste, und der Abgleich hielte die Cloud für leer.
+            requireValidSession = true
+        }
         install(Realtime)
     }
 }

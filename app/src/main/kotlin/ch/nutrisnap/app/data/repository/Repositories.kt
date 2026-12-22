@@ -65,10 +65,12 @@ internal fun humanizeSyncError(raw: String?): String {
     val lower = raw.lowercase()
     return when {
         isBenignSyncConflict(Exception(raw)) -> "Bereits synchronisiert"
-        "keine session" in lower || "not authenticated" in lower || "jwt" in lower ->
+        "keine session" in lower || "not authenticated" in lower || "logged in" in lower || "jwt" in lower ->
             "Nicht angemeldet"
         "timeout" in lower || "timed out" in lower -> "Netz-Timeout"
-        "unable to resolve host" in lower || "unknownhost" in lower ||
+        // «token has expired»: Es liess sich nicht erneuern, fast immer fehlt nur das Netz.
+        "keine verbindung" in lower || "token has expired" in lower ||
+            "unable to resolve host" in lower || "unknownhost" in lower ||
             "failed to connect" in lower || "network" in lower -> "Keine Verbindung"
         "permission" in lower || "rls" in lower || "row-level" in lower ->
             "Keine Cloud-Berechtigung"

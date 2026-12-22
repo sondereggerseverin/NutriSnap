@@ -39,6 +39,7 @@ object SyncManager {
 
     private const val TAG = "NutriSync"
     private const val PULL_MIN_INTERVAL_MS = 5 * 60_000L
+    private const val SESSION_WAIT_MS = 2 * 60_000L
 
     /** Zeilen pro Upload-Anfrage und pro Datenbank-Transaktion. */
     private const val BLOCK = 500
@@ -73,7 +74,8 @@ object SyncManager {
     }
 
     private suspend fun sync(db: NutriDatabase, schedule: SyncSchedule) {
-        val userId = SupabaseSync.awaitUserId() ?: return
+        // Beim Start wird das Token oft gerade erst erneuert, bei schwachem Netz dauert das.
+        val userId = SupabaseSync.awaitUserId(SESSION_WAIT_MS) ?: return
         val run = Run()
         run.step("sync_queue") { SyncOutbox.drain(db) }
         SyncStatusHolder.setPending(db.syncQueueDao().failedCountOnce())

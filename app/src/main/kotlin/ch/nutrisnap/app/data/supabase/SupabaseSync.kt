@@ -5,13 +5,17 @@ package ch.nutrisnap.app.data.supabase
 import ch.nutrisnap.app.data.db.UserProfileEntity
 import ch.nutrisnap.app.data.model.CustomFoodItem
 import ch.nutrisnap.app.data.model.DiaryEntry
+import ch.nutrisnap.app.data.model.HealthConnectCache
 import ch.nutrisnap.app.data.model.MealType
 import ch.nutrisnap.app.data.model.Recipe
 import ch.nutrisnap.app.data.model.WeightEntry
 import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.status.SessionStatus
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
@@ -151,6 +155,7 @@ data class HealthDailyDto(
 
 object SupabaseSync {
     private const val PAGE_SIZE = 1000
+    private const val SESSION_WAIT_MS = 3_000L
 
     /** So viele local_ids passen bequem in eine Adresszeile. */
     private const val ID_CHUNK = 200
@@ -159,22 +164,18 @@ object SupabaseSync {
     private const val BULK_FETCH_FROM = 2000
 
     private val sb get() = SupabaseClient.client
-    private fun userId() = sb.auth.currentUserOrNull()?.id
 
     /** Wartet kurz auf Session (nach Login oft noch null beim ersten Push). */
-    private suspend fun userIdReady(retries: Int = 8): String? {
-        repeat(retries) {
-            userId()?.let { return it }
-            kotlinx.coroutines.delay(250)
-        }
-        return userId()
-    }
-
     private suspend fun requireUserId(what: String): String =
-        userIdReady() ?: error("Keine Session – $what")
+        awaitUserId(SESSION_WAIT_MS)
+            // Angemeldet, aber das Token liess sich nicht erneuern: meist fehlt nur das Netz.
+            ?: error("${if (AuthRepository.hasStoredSession()) "Keine Verbindung" else "Keine Session"} – $what")
 
-    /** Angemeldeter Nutzer oder null, wenn auch nach kurzem Warten keine Session da ist. */
-    suspend fun awaitUserId(): String? = userIdReady()
+    /** Angemeldeter Nutzer, sobald das Token gültig ist; null, wenn das länger als [timeoutMs] dauert. */
+    suspend fun awaitUserId(timeoutMs: Long): String? = withTimeoutOrNull(timeoutMs) {
+        val status = sb.auth.sessionStatus.first { it is SessionStatus.Authenticated }
+        (status as SessionStatus.Authenticated).session.user?.id
+    }
 
     /**
      * Holt alle Zeilen des Nutzers seitenweise. PostgREST schneidet eine Antwort je nach
@@ -238,8 +239,7 @@ object SupabaseSync {
      * damit pushSafely retryen und den Fehler anzeigen kann.
      */
     suspend fun upsertDiaryEntry(entry: DiaryEntry) {
-        val uid = userIdReady(retries = 12)
-            ?: error("Keine Session – „${entry.foodName}“ nicht in Cloud gespeichert")
+        val uid = requireUserId("„${entry.foodName}“ nicht in Cloud gespeichert")
         sb.postgrest["diary_entries"].upsert(entry.toDto(uid)) { onConflict = "user_id,local_id" }
     }
 
@@ -273,8 +273,7 @@ object SupabaseSync {
     )
 
     suspend fun deleteDiaryEntry(localId: Long) {
-        val uid = userIdReady(retries = 8)
-            ?: error("Keine Session – Cloud-Löschung local_id=$localId übersprungen")
+        val uid = requireUserId("Cloud-Löschung local_id=$localId übersprungen")
         sb.postgrest["diary_entries"].delete {
             filter {
                 eq("user_id", uid)
@@ -478,22 +477,20 @@ object SupabaseSync {
     }
 
     // ── Health (Aktivkalorien / Schritte pro Tag) ─────────────────────────
-    suspend fun upsertHealthDaily(
-        dateStr: String,
-        activeCaloriesKcal: Double?,
-        steps: Long?,
-        weightKg: Double? = null
-    ) {
-        val uid = userId() ?: return
-        sb.postgrest["health_daily"].upsert(
+    suspend fun upsertHealthDaily(days: List<HealthConnectCache>) {
+        val uid = requireUserId("Health-Daten nicht gespeichert")
+        days.map {
             HealthDailyDto(
                 userId = uid,
-                dateStr = dateStr,
-                activeCaloriesKcal = activeCaloriesKcal,
-                steps = steps,
-                weightKg = weightKg
+                dateStr = it.date.toString(),
+                activeCaloriesKcal = it.activeCaloriesKcal,
+                steps = it.steps,
+                weightKg = it.weightKg
             )
-        ) { onConflict = "user_id,date_str" }
+        }
+            // Ein Block braucht in jeder Zeile dieselben Spalten, fehlende Werte werden weggelassen.
+            .groupBy { (it.activeCaloriesKcal == null) to (it.weightKg == null) }.values
+            .forEach { sb.postgrest["health_daily"].upsert(it) { onConflict = "user_id,date_str" } }
     }
 
     /** Verlinkt eine bestehende Remote-custom_food-Zeile mit der neu erzeugten lokalen ID.

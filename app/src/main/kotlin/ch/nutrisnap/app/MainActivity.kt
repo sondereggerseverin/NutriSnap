@@ -141,7 +141,7 @@ class MainActivity : ComponentActivity() {
 
                 when (isLoggedIn) {
                     null  -> Box(modifier = Modifier.fillMaxSize())
-                    false -> LoginScreen(onLoggedIn = { authVm.onLoggedIn() })
+                    false -> LoginScreen()
                     true  -> {
                         // Pull remote (web-created) rows on first composition AND every time
                         // the app comes back to the foreground. Previously this only ran once

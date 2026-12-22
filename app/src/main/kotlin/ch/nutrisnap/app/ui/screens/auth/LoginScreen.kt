@@ -22,7 +22,7 @@ import ch.nutrisnap.app.data.supabase.AuthRepository
 import kotlinx.coroutines.launch
 
 @Composable
-fun LoginScreen(onLoggedIn: () -> Unit) {
+fun LoginScreen() {
     val scope = rememberCoroutineScope()
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -103,7 +103,6 @@ fun LoginScreen(onLoggedIn: () -> Unit) {
                         } else {
                             AuthRepository.signIn(email.trim(), password)
                         }
-                        onLoggedIn()
                     } catch (e: Exception) {
                         errorMsg = when {
                             e.message?.contains("Invalid login") == true -> "E-Mail oder Passwort falsch"
