@@ -191,6 +191,7 @@ class DiaryRepository(db: NutriDatabase) {
         )
         val id = dao.insert(copy)
         dao.getById(id)?.let { e -> pushSafely(SyncEntity.DIARY, SyncOperation.UPSERT, e.id.toString()) { SupabaseSync.upsertDiaryEntry(e) } }
+        notifyWidget()
         return id
     }
 

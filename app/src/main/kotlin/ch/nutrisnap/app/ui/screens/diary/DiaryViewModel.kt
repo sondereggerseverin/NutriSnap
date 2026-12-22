@@ -286,6 +286,11 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Kopien gehören auch nach Health Connect, wie jeder andere neue Eintrag. */
+    private suspend fun duplicateTo(entry: DiaryEntry, target: java.time.LocalDate) {
+        syncEntryToHealthConnect(repo.duplicateEntryToDate(entry, target))
+    }
+
     fun copyYesterday(onDone: (Int) -> Unit = {}) {
         viewModelScope.launch {
             val target = _date.value
@@ -293,7 +298,7 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
             val entries = repo.getEntriesForDateOnce(source)
             var n = 0
             for (e in entries) {
-                repo.duplicateEntryToDate(e, target)
+                duplicateTo(e, target)
                 n++
             }
             onDone(n)
@@ -335,7 +340,7 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
                     continue
                 }
                 val base = if (meal != null) entry.copy(mealType = meal) else entry
-                repo.duplicateEntryToDate(base, d)
+                duplicateTo(base, d)
                 n++
             }
             onDone(n)
@@ -359,7 +364,7 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
                 val d = sourceDate.plusDays(i.toLong())
                 if (d == sourceDate) continue
                 for (e in entries) {
-                    repo.duplicateEntryToDate(e, d)
+                    duplicateTo(e, d)
                     n++
                 }
             }
@@ -785,6 +790,7 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
                     mealType = template.mealType,
                     date = _date.value,
                     fiber = item.fiber,
+                    amountGrams = item.quantityGrams,
                     snapshotImageUrl = item.imageUrl
                 )
                 repo.getById(id)?.let { entry ->
@@ -903,6 +909,7 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
                     mealType = meal,
                     date = _date.value,
                     fiber = item.fiber,
+                    amountGrams = item.quantityGrams,
                     snapshotImageUrl = item.imageUrl
                 )
                 repo.getById(id)?.let { entry ->
@@ -982,7 +989,7 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
             for (foodId in pattern.foodItemIds) {
                 val food = foodRepo.getById(foodId) ?: continue
                 val grams = food.servingSize.takeIf { it > 0f } ?: 100f
-                repo.addEntry(food, grams, pattern.mealType, _date.value)
+                syncEntryToHealthConnect(repo.addEntry(food, grams, pattern.mealType, _date.value))
                 n++
             }
             onDone(n)
