@@ -1,5 +1,7 @@
 package ch.nutrisnap.app.domain
 
+import ch.nutrisnap.app.data.api.ServerKeys
+import ch.nutrisnap.app.data.api.withServerKeys
 import android.util.Log
 import ch.nutrisnap.app.BuildConfig
 import kotlinx.coroutines.Dispatchers
@@ -33,6 +35,7 @@ object GeminiService {
     // Kurze Timeouts: Gemini soll bei Problemen schnell an Groq (Parallel-Race)
     // abgeben statt die UI 30s+ blockieren zu lassen.
     private val client = OkHttpClient.Builder()
+        .withServerKeys()
         .connectTimeout(5, TimeUnit.SECONDS)
         .readTimeout(9, TimeUnit.SECONDS)
         .callTimeout(10, TimeUnit.SECONDS)
@@ -51,7 +54,7 @@ object GeminiService {
     private var quotaBlockedUntilMs: Long = 0L
 
     /** Prüft ob ein Gemini API Key konfiguriert ist. */
-    fun isAvailable(): Boolean = BuildConfig.GEMINI_API_KEY.isNotBlank()
+    fun isAvailable(): Boolean = ServerKeys.gemini.isNotBlank()
 
     /** true wenn Key da ist und kein frisches Quota-Cooldown aktiv ist. */
     fun isUsable(): Boolean =
@@ -129,7 +132,7 @@ object GeminiService {
                 })
             }.toString()
 
-            val apiKey = BuildConfig.GEMINI_API_KEY
+            val apiKey = ServerKeys.gemini
             val url = "$BASE_URL/models/$TEXT_MODEL:generateContent?key=$apiKey"
 
             val request = Request.Builder()
@@ -218,7 +221,7 @@ object GeminiService {
                 })
             }.toString()
 
-            val apiKey = BuildConfig.GEMINI_API_KEY
+            val apiKey = ServerKeys.gemini
             val url = "$BASE_URL/models/$VISION_MODEL:generateContent?key=$apiKey"
 
             val request = Request.Builder()

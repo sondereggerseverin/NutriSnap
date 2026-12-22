@@ -1,5 +1,7 @@
 package ch.nutrisnap.app.domain
 
+import ch.nutrisnap.app.data.api.ServerKeys
+import ch.nutrisnap.app.data.api.withServerKeys
 import android.content.Context
 import android.util.Base64
 import android.util.Log
@@ -26,6 +28,7 @@ import java.util.concurrent.TimeUnit
  */
 class ZenMuxImageService(private val context: Context) {
     private val client = OkHttpClient.Builder()
+        .withServerKeys()
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(120, TimeUnit.SECONDS)
         .build()
@@ -41,7 +44,7 @@ class ZenMuxImageService(private val context: Context) {
             val errors = mutableListOf<String>()
 
             // 1) Grok Imagine (xAI) – Primary, wenn Key vorhanden
-            if (BuildConfig.GROK_API_KEY.isNotBlank()) {
+            if (ServerKeys.grok.isNotBlank()) {
                 generateViaGrok(prompt).fold(
                     onSuccess = { return@withContext Result.success(it) },
                     onFailure = { errors += "Grok: ${it.message}" }
@@ -49,7 +52,7 @@ class ZenMuxImageService(private val context: Context) {
             }
 
             // 2) Gemini Image – Free-Tier Fallback
-            if (BuildConfig.GEMINI_API_KEY.isNotBlank()) {
+            if (ServerKeys.gemini.isNotBlank()) {
                 generateViaGemini(prompt).fold(
                     onSuccess = { return@withContext Result.success(it) },
                     onFailure = { errors += "Gemini: ${it.message}" }
@@ -57,8 +60,8 @@ class ZenMuxImageService(private val context: Context) {
             }
 
             // 3) Cloudflare Workers AI – FLUX.1 schnell
-            if (BuildConfig.CLOUDFLARE_ACCOUNT_ID.isNotBlank() &&
-                BuildConfig.CLOUDFLARE_API_TOKEN.isNotBlank()
+            if (ServerKeys.cloudflareAccount.isNotBlank() &&
+                ServerKeys.cloudflareToken.isNotBlank()
             ) {
                 generateViaCloudflare(prompt).fold(
                     onSuccess = { return@withContext Result.success(it) },
@@ -73,7 +76,7 @@ class ZenMuxImageService(private val context: Context) {
             )
 
             // 5) ZenMux
-            if (BuildConfig.ZENMUX_API_KEY.isNotBlank()) {
+            if (ServerKeys.zenmux.isNotBlank()) {
                 generateViaZenMuxOpenAi(prompt).fold(
                     onSuccess = { return@withContext Result.success(it) },
                     onFailure = { errors += "ZenMux: ${it.message}" }
@@ -105,7 +108,7 @@ class ZenMuxImageService(private val context: Context) {
                 }.toString()
                 val request = Request.Builder()
                     .url("https://api.x.ai/v1/images/generations")
-                    .addHeader("Authorization", "Bearer ${BuildConfig.GROK_API_KEY}")
+                    .addHeader("Authorization", "Bearer ${ServerKeys.grok}")
                     .addHeader("Content-Type", "application/json")
                     .post(requestJson.toRequestBody("application/json".toMediaType()))
                     .build()
@@ -163,8 +166,8 @@ class ZenMuxImageService(private val context: Context) {
      */
     private fun generateViaCloudflare(prompt: String): Result<String> {
         return try {
-            val accountId = BuildConfig.CLOUDFLARE_ACCOUNT_ID
-            val token = BuildConfig.CLOUDFLARE_API_TOKEN
+            val accountId = ServerKeys.cloudflareAccount
+            val token = ServerKeys.cloudflareToken
             val model = "@cf/black-forest-labs/flux-1-schnell"
             val url =
                 "https://api.cloudflare.com/client/v4/accounts/$accountId/ai/run/$model"
@@ -208,7 +211,7 @@ class ZenMuxImageService(private val context: Context) {
 
     private fun generateViaGemini(prompt: String): Result<String> {
         return try {
-            val apiKey = BuildConfig.GEMINI_API_KEY
+            val apiKey = ServerKeys.gemini
             // Aktuelle Nano-Banana / Gemini-Image-Modelle (Stand 2026)
             val models = listOf(
                 "gemini-2.5-flash-image",
@@ -289,7 +292,7 @@ class ZenMuxImageService(private val context: Context) {
             }.toString()
             val request = Request.Builder()
                 .url("https://zenmux.ai/api/v1/images/generations")
-                .addHeader("Authorization", "Bearer ${BuildConfig.ZENMUX_API_KEY}")
+                .addHeader("Authorization", "Bearer ${ServerKeys.zenmux}")
                 .post(requestJson.toRequestBody("application/json".toMediaType()))
                 .build()
             val response = client.newCall(request).execute()
@@ -337,7 +340,7 @@ class ZenMuxImageService(private val context: Context) {
                 }.toString()
                 val request = Request.Builder()
                     .url(url)
-                    .addHeader("Authorization", "Bearer ${BuildConfig.ZENMUX_API_KEY}")
+                    .addHeader("Authorization", "Bearer ${ServerKeys.zenmux}")
                     .post(body.toRequestBody("application/json".toMediaType()))
                     .build()
                 val response = client.newCall(request).execute()

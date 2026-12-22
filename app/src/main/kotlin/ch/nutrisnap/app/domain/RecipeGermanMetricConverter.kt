@@ -1,5 +1,6 @@
 package ch.nutrisnap.app.domain
 
+import ch.nutrisnap.app.data.api.withServerKeys
 import ch.nutrisnap.app.BuildConfig
 import ch.nutrisnap.app.data.model.Recipe
 import kotlinx.coroutines.Deferred
@@ -25,6 +26,7 @@ object RecipeGermanMetricConverter {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true; coerceInputValues = true }
 
     private val client = OkHttpClient.Builder()
+        .withServerKeys()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(25, TimeUnit.SECONDS)
         .build()

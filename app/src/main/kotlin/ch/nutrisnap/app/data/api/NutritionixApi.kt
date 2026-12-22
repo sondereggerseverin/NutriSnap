@@ -37,7 +37,7 @@ class NutritionixApi(
     suspend fun parseNaturalLanguage(query: String): List<FoodItem> = withContext(Dispatchers.IO) {
         try {
             val url = URL("$BASE_URL/natural/nutrients")
-            val connection = url.openConnection() as HttpURLConnection
+            val connection = ServerKeys.open(url, apiKey)
             connection.apply {
                 requestMethod = "POST"
                 setRequestProperty("Content-Type", "application/json")
@@ -63,7 +63,7 @@ class NutritionixApi(
     suspend fun searchBranded(query: String): List<FoodItem> = withContext(Dispatchers.IO) {
         try {
             val url = URL("$BASE_URL/search/instant?query=${java.net.URLEncoder.encode(query, "UTF-8")}&branded=true&self=false")
-            val connection = url.openConnection() as HttpURLConnection
+            val connection = ServerKeys.open(url, apiKey)
             connection.apply {
                 requestMethod = "GET"
                 setRequestProperty("x-app-id", appId)

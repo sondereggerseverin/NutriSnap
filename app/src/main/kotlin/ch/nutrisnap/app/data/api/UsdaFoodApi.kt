@@ -34,7 +34,7 @@ class UsdaFoodApi(private val apiKey: String) {
         try {
             val encodedQuery = URLEncoder.encode(query, "UTF-8")
             val url = URL("$BASE_URL/foods/search?query=$encodedQuery&dataType=SR%20Legacy,Foundation&pageSize=25&api_key=$apiKey")
-            val connection = url.openConnection() as HttpURLConnection
+            val connection = ServerKeys.open(url, apiKey)
             connection.requestMethod = "GET"
             connection.setRequestProperty("Accept", "application/json")
             connection.connectTimeout = 5000
@@ -55,7 +55,7 @@ class UsdaFoodApi(private val apiKey: String) {
     suspend fun getById(fdcId: String): FoodItem? = withContext(Dispatchers.IO) {
         try {
             val url = URL("$BASE_URL/food/$fdcId?api_key=$apiKey")
-            val connection = url.openConnection() as HttpURLConnection
+            val connection = ServerKeys.open(url, apiKey)
             connection.requestMethod = "GET"
             connection.setRequestProperty("Accept", "application/json")
 

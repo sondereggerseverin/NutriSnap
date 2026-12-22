@@ -70,11 +70,11 @@ class IngredientDefaultsViewModel(app: Application) : AndroidViewModel(app) {
     private val foodRepo = FoodSearchRepository(
         foodItemDao = db.foodItemDao(),
         usdaApi = ch.nutrisnap.app.data.api.UsdaFoodApi(
-            apiKey = ch.nutrisnap.app.BuildConfig.USDA_API_KEY
+            apiKey = ch.nutrisnap.app.data.api.ServerKeys.usda
         ),
         nutritionixApi = ch.nutrisnap.app.data.api.NutritionixApi(
-            appId = ch.nutrisnap.app.BuildConfig.NUTRITIONIX_APP_ID,
-            apiKey = ch.nutrisnap.app.BuildConfig.NUTRITIONIX_API_KEY
+            appId = ch.nutrisnap.app.data.api.ServerKeys.nutritionixApp,
+            apiKey = ch.nutrisnap.app.data.api.ServerKeys.nutritionixKey
         ),
         openFoodFactsSearch = { q -> ch.nutrisnap.app.data.api.OpenFoodFactsApi.search(q) }
     )
