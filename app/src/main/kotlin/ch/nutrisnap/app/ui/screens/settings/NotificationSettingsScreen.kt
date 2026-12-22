@@ -33,7 +33,7 @@ fun NotificationSettingsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val scope   = rememberCoroutineScope()
 
-    val config by NotificationPrefs.flow(context)
+    val config by remember(context) { NotificationPrefs.flow(context) }
         .collectAsStateWithLifecycle(initialValue = NotificationPrefs.Config())
 
     // Jede Änderung (Schalter oder Zeit) plant die Alarme sofort neu.

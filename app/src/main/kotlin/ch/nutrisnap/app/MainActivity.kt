@@ -164,9 +164,10 @@ class MainActivity : ComponentActivity() {
                         }
                         val networkMonitor = remember { NetworkMonitor(this) }
                         val isOnline by networkMonitor.isOnline.collectAsStateWithLifecycle(initialValue = true)
-                        val biometricEnabled by notifDataStore.data
-                            .map<androidx.datastore.preferences.core.Preferences, Boolean?> { it[KEY_BIOMETRIC_LOCK] ?: false }
-                            .collectAsStateWithLifecycle(initialValue = null)
+                        val biometricEnabled by remember {
+                            notifDataStore.data
+                                .map<androidx.datastore.preferences.core.Preferences, Boolean?> { it[KEY_BIOMETRIC_LOCK] ?: false }
+                        }.collectAsStateWithLifecycle(initialValue = null)
                         // null = Einstellung noch nicht gelesen: nichts zeigen, statt kurz ungesperrt aufzublitzen.
                         var isUnlocked by remember { mutableStateOf<Boolean?>(null) }
                         val screenState = rememberSaveableStateHolder()

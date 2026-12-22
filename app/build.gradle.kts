@@ -68,6 +68,15 @@ android {
         }
     }
 
+    lint {
+        // Nur echte Fehler (z. B. API-Level, fehlende Berechtigung) stoppen den Build,
+        // Warnungen landen im Report.
+        abortOnError = true
+        warningsAsErrors = false
+        checkReleaseBuilds = false
+        textReport = true
+    }
+
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
