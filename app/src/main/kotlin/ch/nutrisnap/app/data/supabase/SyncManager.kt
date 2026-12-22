@@ -24,6 +24,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 
@@ -41,6 +42,7 @@ object SyncManager {
     private const val TAG = "NutriSync"
     private const val PULL_MIN_INTERVAL_MS = 5 * 60_000L
     private const val SESSION_WAIT_MS = 2 * 60_000L
+    private const val IMPORT_SESSION_WAIT_MS = 10_000L
 
     /** Zeilen pro Upload-Anfrage und pro Datenbank-Transaktion. */
     private const val BLOCK = 500
@@ -75,6 +77,26 @@ object SyncManager {
     fun requestFullSync(context: Context) {
         SyncSchedule(context).requestFullSync()
         requestSync(context)
+    }
+
+    /**
+     * Vor jedem Import: Auf einem neuen Handy zuerst holen, was schon in der Cloud liegt. Sonst
+     * erkennt der Import nicht, was es bereits gibt, und legt alles ein zweites Mal an.
+     *
+     * @throws IllegalStateException wenn der erste Abgleich noch aussteht und jetzt nicht möglich ist
+     */
+    suspend fun requireFirstSync(context: Context) {
+        val app = context.applicationContext
+        val schedule = SyncSchedule(app)
+        val userId = SupabaseSync.awaitUserId(IMPORT_SESSION_WAIT_MS)
+        if (schedule.hasSynced(userId)) return
+        if (userId != null && NetworkMonitor(app).isCurrentlyOnline()) {
+            // Läuft der erste Abgleich gerade, wartet das hier auf sein Ende.
+            mutex.withLock {
+                if (!schedule.hasSynced(userId)) sync(NutriDatabase.getInstance(app), schedule)
+            }
+        }
+        check(schedule.hasSynced(userId)) { "Erst mit dem Internet verbinden: Der erste Cloud-Abgleich steht noch aus." }
     }
 
     private suspend fun sync(db: NutriDatabase, schedule: SyncSchedule) {

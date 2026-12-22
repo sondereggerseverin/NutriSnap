@@ -30,6 +30,7 @@ import androidx.room.withTransaction
 import ch.nutrisnap.app.data.db.NutriDatabase
 import ch.nutrisnap.app.data.api.WebDavClient
 import ch.nutrisnap.app.data.repository.PdfReportGenerator
+import ch.nutrisnap.app.data.repository.RecipeRepository
 import ch.nutrisnap.app.data.supabase.SyncManager
 import ch.nutrisnap.app.utils.shareDir
 import ch.nutrisnap.app.utils.shareFileIntent
@@ -264,23 +265,29 @@ class ExportViewModel(app: Application) : AndroidViewModel(app) {
         val root = JSONObject(json)
         val format = root.optString("format")
         require(format == "nutrisnap-backup-v1") { "Unbekanntes Format: $format" }
+        SyncManager.requireFirstSync(getApplication<Application>())
 
         val gson = com.google.gson.Gson()
         // Rezepte zuerst: Tagebuch-Einträge verweisen über die ID darauf.
-        val recipeRepo = ch.nutrisnap.app.data.repository.RecipeRepository(db, getApplication<Application>())
         val recipeArr = root.optJSONArray("recipes") ?: JSONArray()
-        val knownIds = db.recipeDao().getAllOnce().map { it.id }.toMutableSet()
+        val existingRecipes = db.recipeDao().getAllOnce()
+        val knownIds = existingRecipes.mapTo(HashSet()) { it.id }
+        val idByContent = existingRecipes.associateTo(HashMap()) { RecipeRepository.contentFingerprint(it) to it.id }
         val recipeIds = HashMap<Long, Long>()
         val newRecipeIds = HashSet<Long>()
-        for (i in 0 until recipeArr.length()) {
-            val recipe = gson.fromJson(recipeArr.getJSONObject(i).toString(), ch.nutrisnap.app.data.model.Recipe::class.java)
-            // ID nur behalten, wenn sie frei ist – sonst würde ein anderes Rezept ersetzt.
-            // Sammlungen sind nicht Teil des Backups.
-            val newId = recipeRepo.saveRecipe(
-                recipe.copy(id = if (recipe.id in knownIds) 0L else recipe.id, collectionId = null)
-            )
-            recipeIds[recipe.id] = newId
-            if (knownIds.add(newId)) newRecipeIds.add(newId)
+        // Am Stück und ohne einzelne Uploads: Der Abgleich am Schluss schickt alle zusammen.
+        db.withTransaction {
+            for (i in 0 until recipeArr.length()) {
+                val recipe = gson.fromJson(recipeArr.getJSONObject(i).toString(), ch.nutrisnap.app.data.model.Recipe::class.java)
+                    .withoutNullArtifacts().withGuessedCategoryIfEmpty()
+                recipeIds[recipe.id] = idByContent.getOrPut(RecipeRepository.contentFingerprint(recipe)) {
+                    // ID nur behalten, wenn sie frei ist – sonst würde ein anderes Rezept ersetzt.
+                    // Sammlungen sind nicht Teil des Backups.
+                    db.recipeDao().insert(
+                        recipe.copy(id = if (recipe.id in knownIds) 0L else recipe.id, collectionId = null)
+                    ).also { knownIds.add(it); newRecipeIds.add(it) }
+                }
+            }
         }
         val componentArr = root.optJSONArray("recipeComponents") ?: JSONArray()
         val components = (0 until componentArr.length()).mapNotNull { i ->
@@ -356,12 +363,15 @@ class ExportViewModel(app: Application) : AndroidViewModel(app) {
 
         var weightsUpserted = 0
         val weightRepo = ch.nutrisnap.app.data.repository.WeightRepository(db)
+        val knownWeights = db.weightDao().getAllOnce().associate { it.dateStr to it.weightKg }
         val wArr = root.optJSONArray("weights") ?: JSONArray()
         for (i in 0 until wArr.length()) {
             val o = wArr.getJSONObject(i)
             val date = runCatching { java.time.LocalDate.parse(o.getString("date")) }.getOrNull() ?: continue
+            val kg = o.getDouble("weightKg").toFloat()
+            if (knownWeights[date.toString()] == kg) continue
             // Über das Repository: Sonst überschreibt der nächste Abgleich das Gewicht mit dem Cloud-Stand.
-            weightRepo.logWeight(date, o.getDouble("weightKg").toFloat())
+            weightRepo.logWeight(date, kg)
             weightsUpserted++
         }
 
@@ -452,23 +462,27 @@ fun ExportScreen(
     val openBackupLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
+        if (uri == null || busy) return@rememberLauncherForActivityResult
         scope.launch {
-            runCatching {
+            busy = true
+            val result = runCatching {
                 val text = withContext(Dispatchers.IO) {
                     context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
                         ?: error("Datei leer")
                 }
-                val result = vm.importFullBackupJson(text)
-                diaryCount = vm.diaryCount()
-                weightCount = vm.weightCount()
-                inventoryCount = vm.inventoryCount()
-                snackbar.showSnackbar(
-                    "Import: ${result.summary}"
-                )
-            }.onFailure { e ->
-                snackbar.showSnackbar("Import fehlgeschlagen: ${e.message?.take(80) ?: "unbekannt"}")
+                vm.importFullBackupJson(text).also {
+                    diaryCount = vm.diaryCount()
+                    weightCount = vm.weightCount()
+                    inventoryCount = vm.inventoryCount()
+                }
             }
+            busy = false
+            snackbar.showSnackbar(
+                result.fold(
+                    { "Import: ${it.summary}" },
+                    { "Import fehlgeschlagen: ${it.message?.take(80) ?: "unbekannt"}" }
+                )
+            )
         }
     }
 

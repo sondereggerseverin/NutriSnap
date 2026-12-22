@@ -8,6 +8,10 @@ internal class SyncSchedule(context: Context) {
 
     fun lastFullSync(userId: String): Long = prefs.getLong(KEY_PREFIX + userId, NEVER)
 
+    /** War dieses Handy schon einmal abgeglichen? Ohne [userId] (Token abgelaufen, kein Netz) zählt jedes Konto. */
+    fun hasSynced(userId: String?): Boolean =
+        if (userId != null) lastFullSync(userId) != NEVER else prefs.all.keys.any { it.startsWith(KEY_PREFIX) }
+
     /** @param seen Stand beim Start des Laufs. Kam unterwegs ein Import dazu, bleibt der Abgleich fällig. */
     fun markDone(userId: String, seen: Long, now: Long) {
         if (lastFullSync(userId) == seen) prefs.edit().putLong(KEY_PREFIX + userId, now).apply()

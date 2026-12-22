@@ -115,9 +115,15 @@ object SyncOutbox {
         // Scheitert ein Bündel, versucht es der Durchlauf unten einzeln, mit Wartezeit je Eintrag.
         runCatching { drainDiaryDeletes(dao) }
             .onFailure { Log.w(TAG, "Outbox: gebündeltes Löschen fehlgeschlagen: ${it.message}") }
-        val now = System.currentTimeMillis()
-        val due = dao.due(now, DRAIN_LIMIT)
+        // Bündel um Bündel, solange alles durchgeht: Nach einem Import warten schnell Hunderte.
+        while (sendDue(db, dao)) Unit
+        return dao.pendingCountOnce()
+    }
 
+    /** @return true, wenn ein volles Bündel ohne Fehler durchging und noch mehr warten dürfte */
+    private suspend fun sendDue(db: NutriDatabase, dao: SyncQueueDao): Boolean {
+        val due = dao.due(System.currentTimeMillis(), DRAIN_LIMIT)
+        var failed = false
         for (item in due) {
             val entity = runCatching { SyncEntity.valueOf(item.entity) }.getOrNull()
             val operation = runCatching { SyncOperation.valueOf(item.operation) }.getOrNull()
@@ -139,6 +145,7 @@ object SyncOutbox {
                     }
                     isBenignSyncConflict(result.exceptionOrNull()) -> dao.deleteById(item.id)
                     else -> {
+                        failed = true
                         val attempts = item.attempts + 1
                         val delay = (BACKOFF_BASE_MS shl (attempts - 1).coerceAtMost(10))
                             .coerceAtMost(BACKOFF_MAX_MS)
@@ -153,7 +160,7 @@ object SyncOutbox {
                 }
             }
         }
-        return dao.pendingCountOnce()
+        return due.size == DRAIN_LIMIT && !failed
     }
 
     private suspend fun drainDiaryDeletes(dao: SyncQueueDao) {
