@@ -41,8 +41,12 @@ import java.time.LocalDate
 
 enum class ChatRole { USER, ASSISTANT }
 
+private val nextMessageId = java.util.concurrent.atomic.AtomicLong()
+
 data class ChatMessage(
-    val id: Long = System.currentTimeMillis(),
+    /** Fortlaufend, nicht die Uhrzeit: Kam die Antwort sofort (kein Netz), trugen Frage und Antwort
+     *  dieselbe Millisekunde, und der Coach stürzte ab. */
+    val id: Long = nextMessageId.getAndIncrement(),
     val role: ChatRole,
     val content: String,
     val timestamp: Long = System.currentTimeMillis()
