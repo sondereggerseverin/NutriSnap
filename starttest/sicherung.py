@@ -61,7 +61,9 @@ def before():
 
 def after():
     """2) Neue App"""
-    r = adb('install', '-r', '-g', NEU, timeout=400).decode().strip(); say('   Installation:', r[-60:]); share('neu', 'neu_'); save('neu', 'neu_', list(CARDS))
+    r = adb('install', '-r', '-g', NEU, timeout=400).decode().strip(); say('   Installation:', r[-60:])
+    if 'Success' not in r: say('FEHLER: nicht installiert, Abbruch'); sys.exit(0)
+    share('neu', 'neu_'); save('neu', 'neu_', list(CARDS))
     names = sh('ls /sdcard/Download').split(); check('Dateinamen richtig', sorted(names) == sorted(CARDS.values()), names)
     sh(f'mkdir -p /sdcard/Download; cp /data/data/{PKG}/cache/exports/*.pdf /sdcard/')
     for f in names: adb('pull', f'/sdcard/Download/{f}', f)
@@ -80,22 +82,26 @@ def restore():
     stop(); sh(f'pm clear {PKG}'); sh(f'pm grant {PKG} android.permission.POST_NOTIFICATIONS'); start(); time.sleep(8); stop(); login(); online(False); start(); time.sleep(8); later(); say('   vorher:', q('SELECT count(*) FROM diary_entries'), 'Einträge')
     for i in range(2):
         open_export(); seek('Datei wählen', 10); tap('Datei wählen', wait=4); shot(f'wahl{i}')
-        if not find('nutrisnap_backup.json', False):
+        if not find('nutrisnap_backup.json'):
             tap('Show roots') or tap('Wurzelverzeichnisse anzeigen'); time.sleep(1); tap('Downloads'); time.sleep(2)
-        t0 = time.time(); tap('nutrisnap_backup.json', False, wait=0.5); msg = None
+        t0 = time.time(); tap('nutrisnap_backup.json', wait=0.5); msg = None
         while time.time() - t0 < 180 and not msg: msg = next((x for x in texts() if x.startswith('Import')), None)
         say(f'   Import {i+1}: nach {time.time()-t0:.0f} s ·', msg); shot(f'import{i}')
         n, s = int(q('SELECT count(*) FROM diary_entries')), float(q('SELECT coalesce(sum(calories),0) FROM diary_entries')); check('Tagebuch wiederhergestellt', n == keep['n'] and abs(s - keep['s']) < 5, (n, keep['n'], round(s), round(keep['s'])))
         check('Rezepte, Gewicht, Profil', (q('SELECT count(*) FROM recipes'), q('SELECT count(*) FROM weight_entries'), q('SELECT weightKg FROM user_profile')) == ('745', '60', '80.0'), (q('SELECT count(*) FROM recipes'), q('SELECT count(*) FROM weight_entries'), q('SELECT weightKg FROM user_profile')))
         if msg is None: break
-    say('   Mengen in Gramm (Rezepte):', q('SELECT count(*) FROM diary_entries WHERE recipeGrams IS NOT NULL'), '· Reihenfolge:', q('SELECT count(*) FROM diary_entries WHERE sortOrder<>0'), '· Rezeptbezug:', q('SELECT count(*) FROM diary_entries WHERE matchedRecipeId IS NOT NULL'), '· vorher Reihenfolge/Rezeptbezug:', keep['x'])
+    check('Mengen in Gramm, Reihenfolge, Rezeptbezug, Korrekturen erhalten', details() == keep['x'], (details(), keep['x']))
 
 def merge():
     """4) Danach wieder mit dem Netz verbunden: Cloud und Handy haben dasselbe, nichts doppelt"""
     stats(); online(True); time.sleep(3); start(); say('   ruhig nach', settle(5, quiet=12, timeout=500), 's'); traffic('nach dem Einlesen'); compare('Eingelesen und verbunden', keep['n'])
 
+def details(): return [q('SELECT count(*), round(sum(%s)) FROM diary_entries WHERE %s' % x) for x in (('recipeGrams', 'recipeGrams IS NOT NULL'), ('sortOrder', 'sortOrder<>0'), ('matchedRecipeId', 'matchedRecipeId IS NOT NULL'), ('originalCalories', 'isGloballyOverridden=1'), ('snapshotCaloriesPer100g', 'snapshotSource IS NOT NULL'))]
 keep = {}
-phase(setup)
-start(); time.sleep(8); later(); say('   ruhig nach', settle(5), 's'); stats(); keep['x'] = (q('SELECT count(*) FROM diary_entries WHERE sortOrder<>0'), q('SELECT count(*) FROM diary_entries WHERE matchedRecipeId IS NOT NULL'))
-for f in (before, after, restore, merge): phase(f)
-say('Abstürze am Schluss:', crashes()[:3]); say(f'\n{"ALLES OK" if not failures else "FEHLER: " + str(len(failures))}', failures)
+phase(setup); stop()
+local_sql("UPDATE diary_entries SET recipeGrams=180 WHERE id%50=0; UPDATE diary_entries SET isGloballyOverridden=1, originalCalories=calories+10 WHERE id%70=0; UPDATE diary_entries SET snapshotSource='OFF', snapshotCaloriesPer100g=250 WHERE id%30=0;"); pg('UPDATE diary_entries SET recipe_grams=180 WHERE local_id%50=0')
+start(); time.sleep(8); later(); say('   ruhig nach', settle(5), 's'); stats(); keep['x'] = details(); say('   Angaben:', keep['x'])
+only = sys.argv[3].split(',') if len(sys.argv) > 3 else None
+for f in (before, after, restore, merge):
+    if not only or f.__name__ in only: phase(f)
+say('Abstürze am Schluss:', [l for l in crashes() if 'FATAL' in l or 'ANR' in l][:3]); say(f'\n{"ALLES OK" if not failures else "FEHLER: " + str(len(failures))}', failures)
