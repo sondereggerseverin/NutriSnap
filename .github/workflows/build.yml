@@ -44,6 +44,8 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: ./gradlew testDebugUnitTest --stacktrace 2>&1 | tee test_output.log; exit ${PIPESTATUS[0]}
+      - name: Android Lint
+        run: ./gradlew lintDebug --stacktrace 2>&1 | tee lint_output.log; exit ${PIPESTATUS[0]}
       - name: Build Debug APK
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
@@ -90,7 +92,7 @@ jobs:
               'cannot find', 'FAILED', 'unresolved', 'not found',
               'None of the following', 'Overload resolution', 'Type mismatch',
               'Val cannot be reassigned', 'Expecting', 'Compilation error',
-              'is not defined', 'is not a member'
+              'is not defined', 'is not a member', 'Error: '
           ]
 
           def read_log(path):
@@ -106,6 +108,7 @@ jobs:
           # es committen kann, und build_errors.txt bliebe auf einem alten Stand haengen.
           sources = [
               ('Unit Tests (test_output.log)', 'test_output.log'),
+              ('Android Lint (lint_output.log)', 'lint_output.log'),
               ('Build Debug APK (build_output.log)', 'build_output.log'),
           ]
 
