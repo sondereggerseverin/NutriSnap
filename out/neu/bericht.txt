@@ -1,0 +1,18 @@
+Android 14 x86_64,arm64-v8a
+Installation: Success
+1) Erster Start: 856 ms
+   sichtbar: ['🥗 NutriSnap', 'Willkommen zurück', 'E-Mail', 'Passwort', 'Passwort anzeigen', 'Anmelden', 'Noch kein Konto? Registrieren']
+   Anmeldung erscheint: True
+2) Ohne Netz, Token vor 3 Tagen abgelaufen: 690 ms
+   sichtbar: ['Kein Internet – Offline-Modus aktiv', 'Guten Morgen', 'Heute', 'Gestern', '🔥', '0', '2000', 'übrig', 'Gegessen', '0 kcal', 'Aktiv', 'anpassen', 'Ziel', '2000 kcal']
+   App statt Anmeldung: True
+3) Ohne Netz, Token zu 85 % verbraucht: 818 ms
+   sichtbar: ['Kein Internet – Offline-Modus aktiv', 'Guten Morgen', 'Heute', 'Gestern', '🔥', '0', '2000', 'übrig', 'Gegessen', '0 kcal', 'Aktiv', 'anpassen', 'Ziel', '2000 kcal']
+   App statt Anmeldung: True
+Testdaten: 24000 745 1
+4) Mit 24 000 Einträgen: Kaltstart bis erstes Bild [509, 586, 637, 703, 716, 747] ms
+6) Rezeptliste scrollen: Total frames rendered: 108 | Janky frames: 106 (98.15%) | 50th percentile: 73ms | 90th percentile: 129ms | 99th percentile: 150ms
+7) Tagebuch scrollen: Total frames rendered: 57 | Janky frames: 44 (77.19%) | 50th percentile: 61ms | 90th percentile: 93ms | 99th percentile: 125ms
+8) Speicher: ['TOTAL PSS:   120405            TOTAL RSS:   251696      TOTAL SWAP (KB):        0']
+Abstürze/ANR: 0 []
+Prozess unverändert: True
