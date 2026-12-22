@@ -1,0 +1,635 @@
+12-22 11:12:31.551 D/AndroidRuntime( 5281): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:12:31.557 I/AndroidRuntime( 5281): Using default boot image
+12-22 11:12:31.557 I/AndroidRuntime( 5281): Leaving lock profiling enabled
+12-22 11:12:31.654 D/AndroidRuntime( 5281): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:12:33.603 D/AndroidRuntime( 5281): Shutting down VM
+12-22 11:12:34.603 D/AndroidRuntime( 5356): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:12:34.607 I/AndroidRuntime( 5356): Using default boot image
+12-22 11:12:34.607 I/AndroidRuntime( 5356): Leaving lock profiling enabled
+12-22 11:12:34.765 D/AndroidRuntime( 5356): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:12:36.708 D/AndroidRuntime( 5356): Shutting down VM
+12-22 11:13:29.371 D/AndroidRuntime( 6231): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:13:29.374 I/AndroidRuntime( 6231): Using default boot image
+12-22 11:13:29.374 I/AndroidRuntime( 6231): Leaving lock profiling enabled
+12-22 11:13:29.524 D/AndroidRuntime( 6231): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:13:29.553 I/NutriSync( 6126): Sync diary_entries: 37 fehlen der Cloud
+12-22 11:13:30.726 D/AndroidRuntime( 6231): Shutting down VM
+12-22 11:14:18.521 D/AndroidRuntime( 6685): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:14:18.523 I/AndroidRuntime( 6685): Using default boot image
+12-22 11:14:18.523 I/AndroidRuntime( 6685): Leaving lock profiling enabled
+12-22 11:14:18.588 D/AndroidRuntime( 6685): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:14:19.713 D/AndroidRuntime( 6685): Shutting down VM
+12-22 11:14:22.116 D/AndroidRuntime( 6713): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:14:22.119 I/AndroidRuntime( 6713): Using default boot image
+12-22 11:14:22.119 I/AndroidRuntime( 6713): Leaving lock profiling enabled
+12-22 11:14:22.183 D/AndroidRuntime( 6713): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:14:23.235 D/AndroidRuntime( 6713): Shutting down VM
+12-22 11:14:25.729 D/AndroidRuntime( 6739): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:14:25.732 I/AndroidRuntime( 6739): Using default boot image
+12-22 11:14:25.732 I/AndroidRuntime( 6739): Leaving lock profiling enabled
+12-22 11:14:25.796 D/AndroidRuntime( 6739): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:14:26.830 D/AndroidRuntime( 6739): Shutting down VM
+12-22 11:14:30.547 D/AndroidRuntime( 6807): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:14:30.552 I/AndroidRuntime( 6807): Using default boot image
+12-22 11:14:30.552 I/AndroidRuntime( 6807): Leaving lock profiling enabled
+12-22 11:14:30.773 D/AndroidRuntime( 6807): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:14:31.874 D/AndroidRuntime( 6807): Shutting down VM
+12-22 11:14:35.982 D/AndroidRuntime( 6853): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:14:35.985 I/AndroidRuntime( 6853): Using default boot image
+12-22 11:14:35.985 I/AndroidRuntime( 6853): Leaving lock profiling enabled
+12-22 11:14:36.052 D/AndroidRuntime( 6853): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:14:37.102 D/AndroidRuntime( 6853): Shutting down VM
+12-22 11:14:38.069 D/AndroidRuntime( 6871): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:14:38.072 I/AndroidRuntime( 6871): Using default boot image
+12-22 11:14:38.072 I/AndroidRuntime( 6871): Leaving lock profiling enabled
+12-22 11:14:38.137 D/AndroidRuntime( 6871): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:14:39.206 D/AndroidRuntime( 6871): Shutting down VM
+12-22 11:14:44.170 D/AndroidRuntime( 6926): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:14:44.173 I/AndroidRuntime( 6926): Using default boot image
+12-22 11:14:44.173 I/AndroidRuntime( 6926): Leaving lock profiling enabled
+12-22 11:14:44.239 D/AndroidRuntime( 6926): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:14:45.316 D/AndroidRuntime( 6926): Shutting down VM
+12-22 11:14:47.431 D/AndroidRuntime( 6951): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:14:47.434 I/AndroidRuntime( 6951): Using default boot image
+12-22 11:14:47.434 I/AndroidRuntime( 6951): Leaving lock profiling enabled
+12-22 11:14:47.499 D/AndroidRuntime( 6951): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:14:48.582 D/AndroidRuntime( 6951): Shutting down VM
+12-22 11:14:50.626 D/AndroidRuntime( 6975): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:14:50.629 I/AndroidRuntime( 6975): Using default boot image
+12-22 11:14:50.629 I/AndroidRuntime( 6975): Leaving lock profiling enabled
+12-22 11:14:50.705 D/AndroidRuntime( 6975): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:14:51.759 D/AndroidRuntime( 6975): Shutting down VM
+12-22 11:14:53.886 D/AndroidRuntime( 6999): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:14:53.889 I/AndroidRuntime( 6999): Using default boot image
+12-22 11:14:53.889 I/AndroidRuntime( 6999): Leaving lock profiling enabled
+12-22 11:14:53.953 D/AndroidRuntime( 6999): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:14:54.998 D/AndroidRuntime( 6999): Shutting down VM
+12-22 11:14:57.083 D/AndroidRuntime( 7022): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:14:57.086 I/AndroidRuntime( 7022): Using default boot image
+12-22 11:14:57.086 I/AndroidRuntime( 7022): Leaving lock profiling enabled
+12-22 11:14:57.152 D/AndroidRuntime( 7022): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:14:58.212 D/AndroidRuntime( 7022): Shutting down VM
+12-22 11:15:00.260 D/AndroidRuntime( 7048): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:15:00.263 I/AndroidRuntime( 7048): Using default boot image
+12-22 11:15:00.263 I/AndroidRuntime( 7048): Leaving lock profiling enabled
+12-22 11:15:00.328 D/AndroidRuntime( 7048): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:15:01.370 D/AndroidRuntime( 7048): Shutting down VM
+12-22 11:15:03.448 D/AndroidRuntime( 7071): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:15:03.451 I/AndroidRuntime( 7071): Using default boot image
+12-22 11:15:03.451 I/AndroidRuntime( 7071): Leaving lock profiling enabled
+12-22 11:15:03.517 D/AndroidRuntime( 7071): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:15:04.566 D/AndroidRuntime( 7071): Shutting down VM
+12-22 11:15:06.676 D/AndroidRuntime( 7094): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:15:06.679 I/AndroidRuntime( 7094): Using default boot image
+12-22 11:15:06.679 I/AndroidRuntime( 7094): Leaving lock profiling enabled
+12-22 11:15:06.744 D/AndroidRuntime( 7094): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:15:07.804 D/AndroidRuntime( 7094): Shutting down VM
+12-22 11:15:09.875 D/AndroidRuntime( 7118): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:15:09.878 I/AndroidRuntime( 7118): Using default boot image
+12-22 11:15:09.878 I/AndroidRuntime( 7118): Leaving lock profiling enabled
+12-22 11:15:09.942 D/AndroidRuntime( 7118): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:15:10.989 D/AndroidRuntime( 7118): Shutting down VM
+12-22 11:15:13.049 D/AndroidRuntime( 7143): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:15:13.052 I/AndroidRuntime( 7143): Using default boot image
+12-22 11:15:13.052 I/AndroidRuntime( 7143): Leaving lock profiling enabled
+12-22 11:15:13.120 D/AndroidRuntime( 7143): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:15:14.170 D/AndroidRuntime( 7143): Shutting down VM
+12-22 11:15:16.922 D/AndroidRuntime( 7168): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:15:16.925 I/AndroidRuntime( 7168): Using default boot image
+12-22 11:15:16.925 I/AndroidRuntime( 7168): Leaving lock profiling enabled
+12-22 11:15:16.989 D/AndroidRuntime( 7168): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:15:18.011 D/AndroidRuntime( 7168): Shutting down VM
+12-22 11:15:22.282 I/AndroidRuntime( 1023): VM exiting with result code 0, cleanup skipped.
+12-22 11:15:28.665 D/AndroidRuntime( 7267): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:15:28.667 I/AndroidRuntime( 7267): Using default boot image
+12-22 11:15:28.667 I/AndroidRuntime( 7267): Leaving lock profiling enabled
+12-22 11:15:28.728 D/AndroidRuntime( 7267): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:15:29.771 D/AndroidRuntime( 7267): Shutting down VM
+12-22 11:15:32.206 D/AndroidRuntime( 7292): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:15:32.209 I/AndroidRuntime( 7292): Using default boot image
+12-22 11:15:32.209 I/AndroidRuntime( 7292): Leaving lock profiling enabled
+12-22 11:15:32.273 D/AndroidRuntime( 7292): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:15:33.329 D/AndroidRuntime( 7292): Shutting down VM
+12-22 11:15:35.732 D/AndroidRuntime( 7316): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:15:35.734 I/AndroidRuntime( 7316): Using default boot image
+12-22 11:15:35.734 I/AndroidRuntime( 7316): Leaving lock profiling enabled
+12-22 11:15:35.798 D/AndroidRuntime( 7316): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:15:36.837 D/AndroidRuntime( 7316): Shutting down VM
+12-22 11:15:40.517 D/AndroidRuntime( 7359): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:15:40.522 I/AndroidRuntime( 7359): Using default boot image
+12-22 11:15:40.527 I/AndroidRuntime( 7359): Leaving lock profiling enabled
+12-22 11:15:40.673 D/AndroidRuntime( 7359): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:15:41.778 D/AndroidRuntime( 7359): Shutting down VM
+12-22 11:15:45.494 D/AndroidRuntime( 7391): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:15:45.497 I/AndroidRuntime( 7391): Using default boot image
+12-22 11:15:45.497 I/AndroidRuntime( 7391): Leaving lock profiling enabled
+12-22 11:15:45.564 D/AndroidRuntime( 7391): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:15:46.599 D/AndroidRuntime( 7391): Shutting down VM
+12-22 11:15:47.482 D/AndroidRuntime( 7410): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:15:47.485 I/AndroidRuntime( 7410): Using default boot image
+12-22 11:15:47.485 I/AndroidRuntime( 7410): Leaving lock profiling enabled
+12-22 11:15:47.547 D/AndroidRuntime( 7410): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:15:48.584 D/AndroidRuntime( 7410): Shutting down VM
+12-22 11:15:49.453 W/NutriSync( 6592): Push Versuch 1/4 fehlgeschlagen: HTTP request to http://10.0.2.2:8000/rest/v1/diary_entries?on_conflict=user_id%2Clocal_id&columns=user_id%2Cfood_name%2Camount_grams%2Cmeal_type%2Cdate_str%2Ccalories%2Cprotein%2Ccarbs%2Cfat%2Clocal_id%2Cfiber%2Csugar%2Csaturated_fat%2Csalt%2Csodium%2Cfood_item_id%2Cmatched_recipe_id%2Cmatched_custom_food_id%2Csnapshot_image_url%2Crecipe_grams%2Csort_order (POST) failed with message: Failed to connect to /10.0.2.2:8000
+12-22 11:15:49.859 W/NutriSync( 6592): Push Versuch 2/4 fehlgeschlagen: HTTP request to http://10.0.2.2:8000/rest/v1/diary_entries?on_conflict=user_id%2Clocal_id&columns=user_id%2Cfood_name%2Camount_grams%2Cmeal_type%2Cdate_str%2Ccalories%2Cprotein%2Ccarbs%2Cfat%2Clocal_id%2Cfiber%2Csugar%2Csaturated_fat%2Csalt%2Csodium%2Cfood_item_id%2Cmatched_recipe_id%2Cmatched_custom_food_id%2Csnapshot_image_url%2Crecipe_grams%2Csort_order (POST) failed with message: Failed to connect to /10.0.2.2:8000
+12-22 11:15:50.664 W/NutriSync( 6592): Push Versuch 3/4 fehlgeschlagen: HTTP request to http://10.0.2.2:8000/rest/v1/diary_entries?on_conflict=user_id%2Clocal_id&columns=user_id%2Cfood_name%2Camount_grams%2Cmeal_type%2Cdate_str%2Ccalories%2Cprotein%2Ccarbs%2Cfat%2Clocal_id%2Cfiber%2Csugar%2Csaturated_fat%2Csalt%2Csodium%2Cfood_item_id%2Cmatched_recipe_id%2Cmatched_custom_food_id%2Csnapshot_image_url%2Crecipe_grams%2Csort_order (POST) failed with message: Failed to connect to /10.0.2.2:8000
+12-22 11:15:51.869 W/NutriSync( 6592): Push Versuch 4/4 fehlgeschlagen: HTTP request to http://10.0.2.2:8000/rest/v1/diary_entries?on_conflict=user_id%2Clocal_id&columns=user_id%2Cfood_name%2Camount_grams%2Cmeal_type%2Cdate_str%2Ccalories%2Cprotein%2Ccarbs%2Cfat%2Clocal_id%2Cfiber%2Csugar%2Csaturated_fat%2Csalt%2Csodium%2Cfood_item_id%2Cmatched_recipe_id%2Cmatched_custom_food_id%2Csnapshot_image_url%2Crecipe_grams%2Csort_order (POST) failed with message: Failed to connect to /10.0.2.2:8000
+12-22 11:15:51.869 E/NutriSync( 6592): Push endgültig fehlgeschlagen: HTTP request to http://10.0.2.2:8000/rest/v1/diary_entries?on_conflict=user_id%2Clocal_id&columns=user_id%2Cfood_name%2Camount_grams%2Cmeal_type%2Cdate_str%2Ccalories%2Cprotein%2Ccarbs%2Cfat%2Clocal_id%2Cfiber%2Csugar%2Csaturated_fat%2Csalt%2Csodium%2Cfood_item_id%2Cmatched_recipe_id%2Cmatched_custom_food_id%2Csnapshot_image_url%2Crecipe_grams%2Csort_order (POST) failed with message: Failed to connect to /10.0.2.2:8000
+12-22 11:15:51.869 E/NutriSync( 6592): io.github.jan.supabase.exceptions.HttpRequestException: HTTP request to http://10.0.2.2:8000/rest/v1/diary_entries?on_conflict=user_id%2Clocal_id&columns=user_id%2Cfood_name%2Camount_grams%2Cmeal_type%2Cdate_str%2Ccalories%2Cprotein%2Ccarbs%2Cfat%2Clocal_id%2Cfiber%2Csugar%2Csaturated_fat%2Csalt%2Csodium%2Cfood_item_id%2Cmatched_recipe_id%2Cmatched_custom_food_id%2Csnapshot_image_url%2Crecipe_grams%2Csort_order (POST) failed with message: Failed to connect to /10.0.2.2:8000
+12-22 11:15:51.869 E/NutriSync( 6592): 	at io.github.jan.supabase.network.KtorSupabaseHttpClient.request(KtorSupabaseHttpClient.kt:85)
+12-22 11:15:51.869 E/NutriSync( 6592): 	at io.github.jan.supabase.network.KtorSupabaseHttpClient$request$1.invokeSuspend(Unknown Source:15)
+12-22 11:15:51.869 E/NutriSync( 6592): 	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+12-22 11:15:51.869 E/NutriSync( 6592): 	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:98)
+12-22 11:15:51.869 E/NutriSync( 6592): 	at kotlinx.coroutines.internal.LimitedDispatcher$Worker.run(LimitedDispatcher.kt:124)
+12-22 11:15:51.869 E/NutriSync( 6592): 	at kotlinx.coroutines.scheduling.TaskImpl.run(Tasks.kt:89)
+12-22 11:15:51.869 E/NutriSync( 6592): 	at kotlinx.coroutines.scheduling.CoroutineScheduler.runSafely(CoroutineScheduler.kt:586)
+12-22 11:15:51.869 E/NutriSync( 6592): 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.executeTask(CoroutineScheduler.kt:820)
+12-22 11:15:51.869 E/NutriSync( 6592): 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.runWorker(CoroutineScheduler.kt:717)
+12-22 11:15:51.869 E/NutriSync( 6592): 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.run(CoroutineScheduler.kt:704)
+12-22 11:15:53.504 D/AndroidRuntime( 7455): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:15:53.506 I/AndroidRuntime( 7455): Using default boot image
+12-22 11:15:53.507 I/AndroidRuntime( 7455): Leaving lock profiling enabled
+12-22 11:15:53.569 D/AndroidRuntime( 7455): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:15:54.602 D/AndroidRuntime( 7455): Shutting down VM
+12-22 11:15:57.020 D/AndroidRuntime( 7479): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:15:57.023 I/AndroidRuntime( 7479): Using default boot image
+12-22 11:15:57.023 I/AndroidRuntime( 7479): Leaving lock profiling enabled
+12-22 11:15:57.085 D/AndroidRuntime( 7479): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:15:58.133 D/AndroidRuntime( 7479): Shutting down VM
+12-22 11:16:00.549 D/AndroidRuntime( 7502): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:16:00.552 I/AndroidRuntime( 7502): Using default boot image
+12-22 11:16:00.552 I/AndroidRuntime( 7502): Leaving lock profiling enabled
+12-22 11:16:00.614 D/AndroidRuntime( 7502): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:16:01.636 D/AndroidRuntime( 7502): Shutting down VM
+12-22 11:16:04.348 D/AndroidRuntime( 7531): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:16:04.352 I/AndroidRuntime( 7531): Using default boot image
+12-22 11:16:04.352 I/AndroidRuntime( 7531): Leaving lock profiling enabled
+12-22 11:16:04.650 D/AndroidRuntime( 7531): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:16:05.750 D/AndroidRuntime( 7531): Shutting down VM
+12-22 11:16:09.453 D/AndroidRuntime( 7563): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:16:09.456 I/AndroidRuntime( 7563): Using default boot image
+12-22 11:16:09.456 I/AndroidRuntime( 7563): Leaving lock profiling enabled
+12-22 11:16:09.523 D/AndroidRuntime( 7563): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:16:10.554 D/AndroidRuntime( 7563): Shutting down VM
+12-22 11:16:11.459 D/AndroidRuntime( 7582): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:16:11.462 I/AndroidRuntime( 7582): Using default boot image
+12-22 11:16:11.462 I/AndroidRuntime( 7582): Leaving lock profiling enabled
+12-22 11:16:11.526 D/AndroidRuntime( 7582): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:16:12.553 D/AndroidRuntime( 7582): Shutting down VM
+12-22 11:16:13.413 W/NutriSync( 6592): Push Versuch 1/4 fehlgeschlagen: HTTP request to http://10.0.2.2:8000/rest/v1/diary_entries?on_conflict=user_id%2Clocal_id&columns=user_id%2Cfood_name%2Camount_grams%2Cmeal_type%2Cdate_str%2Ccalories%2Cprotein%2Ccarbs%2Cfat%2Clocal_id%2Cfiber%2Csugar%2Csaturated_fat%2Csalt%2Csodium%2Cfood_item_id%2Cmatched_recipe_id%2Cmatched_custom_food_id%2Csnapshot_image_url%2Crecipe_grams%2Csort_order (POST) failed with message: Failed to connect to /10.0.2.2:8000
+12-22 11:16:13.819 W/NutriSync( 6592): Push Versuch 2/4 fehlgeschlagen: HTTP request to http://10.0.2.2:8000/rest/v1/diary_entries?on_conflict=user_id%2Clocal_id&columns=user_id%2Cfood_name%2Camount_grams%2Cmeal_type%2Cdate_str%2Ccalories%2Cprotein%2Ccarbs%2Cfat%2Clocal_id%2Cfiber%2Csugar%2Csaturated_fat%2Csalt%2Csodium%2Cfood_item_id%2Cmatched_recipe_id%2Cmatched_custom_food_id%2Csnapshot_image_url%2Crecipe_grams%2Csort_order (POST) failed with message: Failed to connect to /10.0.2.2:8000
+12-22 11:16:14.625 W/NutriSync( 6592): Push Versuch 3/4 fehlgeschlagen: HTTP request to http://10.0.2.2:8000/rest/v1/diary_entries?on_conflict=user_id%2Clocal_id&columns=user_id%2Cfood_name%2Camount_grams%2Cmeal_type%2Cdate_str%2Ccalories%2Cprotein%2Ccarbs%2Cfat%2Clocal_id%2Cfiber%2Csugar%2Csaturated_fat%2Csalt%2Csodium%2Cfood_item_id%2Cmatched_recipe_id%2Cmatched_custom_food_id%2Csnapshot_image_url%2Crecipe_grams%2Csort_order (POST) failed with message: Failed to connect to /10.0.2.2:8000
+12-22 11:16:15.900 W/NutriSync( 6592): Push Versuch 4/4 fehlgeschlagen: HTTP request to http://10.0.2.2:8000/rest/v1/diary_entries?on_conflict=user_id%2Clocal_id&columns=user_id%2Cfood_name%2Camount_grams%2Cmeal_type%2Cdate_str%2Ccalories%2Cprotein%2Ccarbs%2Cfat%2Clocal_id%2Cfiber%2Csugar%2Csaturated_fat%2Csalt%2Csodium%2Cfood_item_id%2Cmatched_recipe_id%2Cmatched_custom_food_id%2Csnapshot_image_url%2Crecipe_grams%2Csort_order (POST) failed with message: Failed to connect to /10.0.2.2:8000
+12-22 11:16:15.901 E/NutriSync( 6592): Push endgültig fehlgeschlagen: HTTP request to http://10.0.2.2:8000/rest/v1/diary_entries?on_conflict=user_id%2Clocal_id&columns=user_id%2Cfood_name%2Camount_grams%2Cmeal_type%2Cdate_str%2Ccalories%2Cprotein%2Ccarbs%2Cfat%2Clocal_id%2Cfiber%2Csugar%2Csaturated_fat%2Csalt%2Csodium%2Cfood_item_id%2Cmatched_recipe_id%2Cmatched_custom_food_id%2Csnapshot_image_url%2Crecipe_grams%2Csort_order (POST) failed with message: Failed to connect to /10.0.2.2:8000
+12-22 11:16:15.901 E/NutriSync( 6592): io.github.jan.supabase.exceptions.HttpRequestException: HTTP request to http://10.0.2.2:8000/rest/v1/diary_entries?on_conflict=user_id%2Clocal_id&columns=user_id%2Cfood_name%2Camount_grams%2Cmeal_type%2Cdate_str%2Ccalories%2Cprotein%2Ccarbs%2Cfat%2Clocal_id%2Cfiber%2Csugar%2Csaturated_fat%2Csalt%2Csodium%2Cfood_item_id%2Cmatched_recipe_id%2Cmatched_custom_food_id%2Csnapshot_image_url%2Crecipe_grams%2Csort_order (POST) failed with message: Failed to connect to /10.0.2.2:8000
+12-22 11:16:15.901 E/NutriSync( 6592): 	at io.github.jan.supabase.network.KtorSupabaseHttpClient.request(KtorSupabaseHttpClient.kt:85)
+12-22 11:16:15.901 E/NutriSync( 6592): 	at io.github.jan.supabase.network.KtorSupabaseHttpClient$request$1.invokeSuspend(Unknown Source:15)
+12-22 11:16:15.901 E/NutriSync( 6592): 	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+12-22 11:16:15.901 E/NutriSync( 6592): 	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:98)
+12-22 11:16:15.901 E/NutriSync( 6592): 	at kotlinx.coroutines.internal.LimitedDispatcher$Worker.run(LimitedDispatcher.kt:124)
+12-22 11:16:15.901 E/NutriSync( 6592): 	at kotlinx.coroutines.scheduling.TaskImpl.run(Tasks.kt:89)
+12-22 11:16:15.901 E/NutriSync( 6592): 	at kotlinx.coroutines.scheduling.CoroutineScheduler.runSafely(CoroutineScheduler.kt:586)
+12-22 11:16:15.901 E/NutriSync( 6592): 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.executeTask(CoroutineScheduler.kt:820)
+12-22 11:16:15.901 E/NutriSync( 6592): 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.runWorker(CoroutineScheduler.kt:717)
+12-22 11:16:15.901 E/NutriSync( 6592): 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.run(CoroutineScheduler.kt:704)
+12-22 11:16:17.276 D/AndroidRuntime( 7620): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:16:17.278 I/AndroidRuntime( 7620): Using default boot image
+12-22 11:16:17.278 I/AndroidRuntime( 7620): Leaving lock profiling enabled
+12-22 11:16:17.341 D/AndroidRuntime( 7620): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:16:18.377 D/AndroidRuntime( 7620): Shutting down VM
+12-22 11:16:20.424 D/AndroidRuntime( 7646): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:16:20.427 I/AndroidRuntime( 7646): Using default boot image
+12-22 11:16:20.427 I/AndroidRuntime( 7646): Leaving lock profiling enabled
+12-22 11:16:20.491 D/AndroidRuntime( 7646): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:16:21.535 D/AndroidRuntime( 7646): Shutting down VM
+12-22 11:16:23.669 D/AndroidRuntime( 7670): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:16:23.672 I/AndroidRuntime( 7670): Using default boot image
+12-22 11:16:23.672 I/AndroidRuntime( 7670): Leaving lock profiling enabled
+12-22 11:16:23.739 D/AndroidRuntime( 7670): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:16:24.771 D/AndroidRuntime( 7670): Shutting down VM
+12-22 11:16:26.828 D/AndroidRuntime( 7693): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:16:26.830 I/AndroidRuntime( 7693): Using default boot image
+12-22 11:16:26.830 I/AndroidRuntime( 7693): Leaving lock profiling enabled
+12-22 11:16:26.893 D/AndroidRuntime( 7693): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:16:27.950 D/AndroidRuntime( 7693): Shutting down VM
+12-22 11:16:30.012 D/AndroidRuntime( 7718): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:16:30.015 I/AndroidRuntime( 7718): Using default boot image
+12-22 11:16:30.015 I/AndroidRuntime( 7718): Leaving lock profiling enabled
+12-22 11:16:30.079 D/AndroidRuntime( 7718): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:16:31.108 D/AndroidRuntime( 7718): Shutting down VM
+12-22 11:16:33.861 D/AndroidRuntime( 7743): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:16:33.863 I/AndroidRuntime( 7743): Using default boot image
+12-22 11:16:33.863 I/AndroidRuntime( 7743): Leaving lock profiling enabled
+12-22 11:16:33.927 D/AndroidRuntime( 7743): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:16:34.943 D/AndroidRuntime( 7743): Shutting down VM
+12-22 11:16:35.807 W/NutriSync( 6592): Push Versuch 1/4 fehlgeschlagen: HTTP request to http://10.0.2.2:8000/rest/v1/diary_entries?user_id=eq.11111111-1111-1111-1111-111111111111&local_id=eq.40011 (DELETE) failed with message: Failed to connect to /10.0.2.2:8000
+12-22 11:16:36.212 W/NutriSync( 6592): Push Versuch 2/4 fehlgeschlagen: HTTP request to http://10.0.2.2:8000/rest/v1/diary_entries?user_id=eq.11111111-1111-1111-1111-111111111111&local_id=eq.40011 (DELETE) failed with message: Failed to connect to /10.0.2.2:8000
+12-22 11:16:37.016 W/NutriSync( 6592): Push Versuch 3/4 fehlgeschlagen: HTTP request to http://10.0.2.2:8000/rest/v1/diary_entries?user_id=eq.11111111-1111-1111-1111-111111111111&local_id=eq.40011 (DELETE) failed with message: Failed to connect to /10.0.2.2:8000
+12-22 11:16:38.270 W/NutriSync( 6592): Push Versuch 4/4 fehlgeschlagen: HTTP request to http://10.0.2.2:8000/rest/v1/diary_entries?user_id=eq.11111111-1111-1111-1111-111111111111&local_id=eq.40011 (DELETE) failed with message: Failed to connect to /10.0.2.2:8000
+12-22 11:16:38.270 E/NutriSync( 6592): Push endgültig fehlgeschlagen: HTTP request to http://10.0.2.2:8000/rest/v1/diary_entries?user_id=eq.11111111-1111-1111-1111-111111111111&local_id=eq.40011 (DELETE) failed with message: Failed to connect to /10.0.2.2:8000
+12-22 11:16:38.270 E/NutriSync( 6592): io.github.jan.supabase.exceptions.HttpRequestException: HTTP request to http://10.0.2.2:8000/rest/v1/diary_entries?user_id=eq.11111111-1111-1111-1111-111111111111&local_id=eq.40011 (DELETE) failed with message: Failed to connect to /10.0.2.2:8000
+12-22 11:16:38.270 E/NutriSync( 6592): 	at io.github.jan.supabase.network.KtorSupabaseHttpClient.request(KtorSupabaseHttpClient.kt:85)
+12-22 11:16:38.270 E/NutriSync( 6592): 	at io.github.jan.supabase.network.KtorSupabaseHttpClient$request$1.invokeSuspend(Unknown Source:15)
+12-22 11:16:38.270 E/NutriSync( 6592): 	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+12-22 11:16:38.270 E/NutriSync( 6592): 	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:98)
+12-22 11:16:38.270 E/NutriSync( 6592): 	at kotlinx.coroutines.internal.LimitedDispatcher$Worker.run(LimitedDispatcher.kt:124)
+12-22 11:16:38.270 E/NutriSync( 6592): 	at kotlinx.coroutines.scheduling.TaskImpl.run(Tasks.kt:89)
+12-22 11:16:38.270 E/NutriSync( 6592): 	at kotlinx.coroutines.scheduling.CoroutineScheduler.runSafely(CoroutineScheduler.kt:586)
+12-22 11:16:38.270 E/NutriSync( 6592): 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.executeTask(CoroutineScheduler.kt:820)
+12-22 11:16:38.270 E/NutriSync( 6592): 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.runWorker(CoroutineScheduler.kt:717)
+12-22 11:16:38.270 E/NutriSync( 6592): 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.run(CoroutineScheduler.kt:704)
+12-22 11:16:39.795 D/AndroidRuntime( 7785): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:16:39.798 I/AndroidRuntime( 7785): Using default boot image
+12-22 11:16:39.798 I/AndroidRuntime( 7785): Leaving lock profiling enabled
+12-22 11:16:39.862 D/AndroidRuntime( 7785): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:16:40.914 D/AndroidRuntime( 7785): Shutting down VM
+12-22 11:16:42.957 D/AndroidRuntime( 7808): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:16:42.960 I/AndroidRuntime( 7808): Using default boot image
+12-22 11:16:42.960 I/AndroidRuntime( 7808): Leaving lock profiling enabled
+12-22 11:16:43.024 D/AndroidRuntime( 7808): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:16:44.062 D/AndroidRuntime( 7808): Shutting down VM
+12-22 11:16:46.143 D/AndroidRuntime( 7831): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:16:46.145 I/AndroidRuntime( 7831): Using default boot image
+12-22 11:16:46.145 I/AndroidRuntime( 7831): Leaving lock profiling enabled
+12-22 11:16:46.208 D/AndroidRuntime( 7831): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:16:47.247 D/AndroidRuntime( 7831): Shutting down VM
+12-22 11:16:49.273 D/AndroidRuntime( 7855): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:16:49.276 I/AndroidRuntime( 7855): Using default boot image
+12-22 11:16:49.276 I/AndroidRuntime( 7855): Leaving lock profiling enabled
+12-22 11:16:49.341 D/AndroidRuntime( 7855): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:16:50.405 D/AndroidRuntime( 7855): Shutting down VM
+12-22 11:16:52.504 D/AndroidRuntime( 7882): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:16:52.507 I/AndroidRuntime( 7882): Using default boot image
+12-22 11:16:52.507 I/AndroidRuntime( 7882): Leaving lock profiling enabled
+12-22 11:16:52.572 D/AndroidRuntime( 7882): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:16:53.609 D/AndroidRuntime( 7882): Shutting down VM
+12-22 11:16:55.661 D/AndroidRuntime( 7905): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:16:55.664 I/AndroidRuntime( 7905): Using default boot image
+12-22 11:16:55.664 I/AndroidRuntime( 7905): Leaving lock profiling enabled
+12-22 11:16:55.730 D/AndroidRuntime( 7905): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:16:56.764 D/AndroidRuntime( 7905): Shutting down VM
+12-22 11:16:58.821 D/AndroidRuntime( 7927): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:16:58.824 I/AndroidRuntime( 7927): Using default boot image
+12-22 11:16:58.824 I/AndroidRuntime( 7927): Leaving lock profiling enabled
+12-22 11:16:58.886 D/AndroidRuntime( 7927): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:16:59.925 D/AndroidRuntime( 7927): Shutting down VM
+12-22 11:17:02.609 D/AndroidRuntime( 7952): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:17:02.612 I/AndroidRuntime( 7952): Using default boot image
+12-22 11:17:02.612 I/AndroidRuntime( 7952): Leaving lock profiling enabled
+12-22 11:17:02.675 D/AndroidRuntime( 7952): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:17:03.697 D/AndroidRuntime( 7952): Shutting down VM
+12-22 11:17:04.550 W/NutriSync( 6592): Push Versuch 1/4 fehlgeschlagen: HTTP request to http://10.0.2.2:8000/rest/v1/diary_entries?user_id=eq.11111111-1111-1111-1111-111111111111&local_id=eq.40000 (DELETE) failed with message: Failed to connect to /10.0.2.2:8000
+12-22 11:17:04.954 W/NutriSync( 6592): Push Versuch 2/4 fehlgeschlagen: HTTP request to http://10.0.2.2:8000/rest/v1/diary_entries?user_id=eq.11111111-1111-1111-1111-111111111111&local_id=eq.40000 (DELETE) failed with message: Failed to connect to /10.0.2.2:8000
+12-22 11:17:05.758 W/NutriSync( 6592): Push Versuch 3/4 fehlgeschlagen: HTTP request to http://10.0.2.2:8000/rest/v1/diary_entries?user_id=eq.11111111-1111-1111-1111-111111111111&local_id=eq.40000 (DELETE) failed with message: Failed to connect to /10.0.2.2:8000
+12-22 11:19:06.633 E/NutriSync( 8568): Sync diary_entries fehlgeschlagen: HTTP request to http://10.0.2.2:8000/rest/v1/diary_entries?user_id=eq.11111111-1111-1111-1111-111111111111&order=id.asc.nullslast&offset=2000&limit=1000&select=local_id (GET) failed with message: unexpected end of stream on com.android.okhttp.Address@c5b31da3
+12-22 11:19:06.633 E/NutriSync( 8568): io.github.jan.supabase.exceptions.HttpRequestException: HTTP request to http://10.0.2.2:8000/rest/v1/diary_entries?user_id=eq.11111111-1111-1111-1111-111111111111&order=id.asc.nullslast&offset=2000&limit=1000&select=local_id (GET) failed with message: unexpected end of stream on com.android.okhttp.Address@c5b31da3
+12-22 11:19:06.633 E/NutriSync( 8568): 	at io.github.jan.supabase.network.KtorSupabaseHttpClient.request(KtorSupabaseHttpClient.kt:85)
+12-22 11:19:06.633 E/NutriSync( 8568): 	at io.github.jan.supabase.network.KtorSupabaseHttpClient$request$1.invokeSuspend(Unknown Source:15)
+12-22 11:19:06.633 E/NutriSync( 8568): 	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+12-22 11:19:06.633 E/NutriSync( 8568): 	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:98)
+12-22 11:19:06.633 E/NutriSync( 8568): 	at kotlinx.coroutines.scheduling.CoroutineScheduler.runSafely(CoroutineScheduler.kt:586)
+12-22 11:19:06.633 E/NutriSync( 8568): 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.executeTask(CoroutineScheduler.kt:829)
+12-22 11:19:06.633 E/NutriSync( 8568): 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.runWorker(CoroutineScheduler.kt:717)
+12-22 11:19:06.633 E/NutriSync( 8568): 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.run(CoroutineScheduler.kt:704)
+12-22 11:19:15.654 E/NutriSync( 8568): Sync recipes fehlgeschlagen: HTTP request to http://10.0.2.2:8000/rest/v1/recipes?user_id=eq.11111111-1111-1111-1111-111111111111&order=id.asc.nullslast&offset=0&limit=1000&select=local_id (GET) failed with message: unexpected end of stream on com.android.okhttp.Address@c5b31da3
+12-22 11:19:15.654 E/NutriSync( 8568): io.github.jan.supabase.exceptions.HttpRequestException: HTTP request to http://10.0.2.2:8000/rest/v1/recipes?user_id=eq.11111111-1111-1111-1111-111111111111&order=id.asc.nullslast&offset=0&limit=1000&select=local_id (GET) failed with message: unexpected end of stream on com.android.okhttp.Address@c5b31da3
+12-22 11:19:15.654 E/NutriSync( 8568): 	at io.github.jan.supabase.network.KtorSupabaseHttpClient.request(KtorSupabaseHttpClient.kt:85)
+12-22 11:19:15.654 E/NutriSync( 8568): 	at io.github.jan.supabase.network.KtorSupabaseHttpClient$request$1.invokeSuspend(Unknown Source:15)
+12-22 11:19:15.654 E/NutriSync( 8568): 	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+12-22 11:19:15.654 E/NutriSync( 8568): 	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:98)
+12-22 11:19:15.654 E/NutriSync( 8568): 	at kotlinx.coroutines.scheduling.CoroutineScheduler.runSafely(CoroutineScheduler.kt:586)
+12-22 11:19:15.654 E/NutriSync( 8568): 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.executeTask(CoroutineScheduler.kt:829)
+12-22 11:19:15.654 E/NutriSync( 8568): 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.runWorker(CoroutineScheduler.kt:717)
+12-22 11:19:15.654 E/NutriSync( 8568): 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.run(CoroutineScheduler.kt:704)
+12-22 11:19:24.675 E/NutriSync( 8568): Sync custom_foods fehlgeschlagen: HTTP request to http://10.0.2.2:8000/rest/v1/custom_foods?user_id=eq.11111111-1111-1111-1111-111111111111&order=id.asc.nullslast&offset=0&limit=1000&select=local_id (GET) failed with message: unexpected end of stream on com.android.okhttp.Address@c5b31da3
+12-22 11:19:24.675 E/NutriSync( 8568): io.github.jan.supabase.exceptions.HttpRequestException: HTTP request to http://10.0.2.2:8000/rest/v1/custom_foods?user_id=eq.11111111-1111-1111-1111-111111111111&order=id.asc.nullslast&offset=0&limit=1000&select=local_id (GET) failed with message: unexpected end of stream on com.android.okhttp.Address@c5b31da3
+12-22 11:19:24.675 E/NutriSync( 8568): 	at io.github.jan.supabase.network.KtorSupabaseHttpClient.request(KtorSupabaseHttpClient.kt:85)
+12-22 11:19:24.675 E/NutriSync( 8568): 	at io.github.jan.supabase.network.KtorSupabaseHttpClient$request$1.invokeSuspend(Unknown Source:15)
+12-22 11:19:24.675 E/NutriSync( 8568): 	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+12-22 11:19:24.675 E/NutriSync( 8568): 	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:98)
+12-22 11:19:24.675 E/NutriSync( 8568): 	at kotlinx.coroutines.scheduling.CoroutineScheduler.runSafely(CoroutineScheduler.kt:586)
+12-22 11:19:24.675 E/NutriSync( 8568): 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.executeTask(CoroutineScheduler.kt:829)
+12-22 11:19:24.675 E/NutriSync( 8568): 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.runWorker(CoroutineScheduler.kt:717)
+12-22 11:19:24.675 E/NutriSync( 8568): 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.run(CoroutineScheduler.kt:704)
+12-22 11:19:51.714 E/NutriSync( 8677): Sync diary_entries fehlgeschlagen: HTTP request to http://10.0.2.2:8000/rest/v1/diary_entries?user_id=eq.11111111-1111-1111-1111-111111111111&order=id.asc.nullslast&offset=17000&limit=1000&select=local_id (GET) failed with message: unexpected end of stream on com.android.okhttp.Address@a94083f5
+12-22 11:19:51.714 E/NutriSync( 8677): io.github.jan.supabase.exceptions.HttpRequestException: HTTP request to http://10.0.2.2:8000/rest/v1/diary_entries?user_id=eq.11111111-1111-1111-1111-111111111111&order=id.asc.nullslast&offset=17000&limit=1000&select=local_id (GET) failed with message: unexpected end of stream on com.android.okhttp.Address@a94083f5
+12-22 11:19:51.714 E/NutriSync( 8677): 	at io.github.jan.supabase.network.KtorSupabaseHttpClient.request(KtorSupabaseHttpClient.kt:85)
+12-22 11:19:51.714 E/NutriSync( 8677): 	at io.github.jan.supabase.network.KtorSupabaseHttpClient$request$1.invokeSuspend(Unknown Source:15)
+12-22 11:19:51.714 E/NutriSync( 8677): 	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+12-22 11:19:51.714 E/NutriSync( 8677): 	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:98)
+12-22 11:19:51.714 E/NutriSync( 8677): 	at kotlinx.coroutines.scheduling.CoroutineScheduler.runSafely(CoroutineScheduler.kt:586)
+12-22 11:19:51.714 E/NutriSync( 8677): 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.executeTask(CoroutineScheduler.kt:829)
+12-22 11:19:51.714 E/NutriSync( 8677): 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.runWorker(CoroutineScheduler.kt:717)
+12-22 11:19:51.714 E/NutriSync( 8677): 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.run(CoroutineScheduler.kt:704)
+12-22 11:20:00.732 E/NutriSync( 8677): Sync recipes fehlgeschlagen: HTTP request to http://10.0.2.2:8000/rest/v1/recipes?user_id=eq.11111111-1111-1111-1111-111111111111&order=id.asc.nullslast&offset=0&limit=1000&select=local_id (GET) failed with message: unexpected end of stream on com.android.okhttp.Address@a94083f5
+12-22 11:20:00.732 E/NutriSync( 8677): io.github.jan.supabase.exceptions.HttpRequestException: HTTP request to http://10.0.2.2:8000/rest/v1/recipes?user_id=eq.11111111-1111-1111-1111-111111111111&order=id.asc.nullslast&offset=0&limit=1000&select=local_id (GET) failed with message: unexpected end of stream on com.android.okhttp.Address@a94083f5
+12-22 11:20:00.732 E/NutriSync( 8677): 	at io.github.jan.supabase.network.KtorSupabaseHttpClient.request(KtorSupabaseHttpClient.kt:85)
+12-22 11:20:00.732 E/NutriSync( 8677): 	at io.github.jan.supabase.network.KtorSupabaseHttpClient$request$1.invokeSuspend(Unknown Source:15)
+12-22 11:20:00.732 E/NutriSync( 8677): 	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+12-22 11:20:00.732 E/NutriSync( 8677): 	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:98)
+12-22 11:20:00.732 E/NutriSync( 8677): 	at kotlinx.coroutines.scheduling.CoroutineScheduler.runSafely(CoroutineScheduler.kt:586)
+12-22 11:20:00.732 E/NutriSync( 8677): 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.executeTask(CoroutineScheduler.kt:829)
+12-22 11:20:00.732 E/NutriSync( 8677): 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.runWorker(CoroutineScheduler.kt:717)
+12-22 11:20:00.732 E/NutriSync( 8677): 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.run(CoroutineScheduler.kt:704)
+12-22 11:20:09.751 E/NutriSync( 8677): Sync custom_foods fehlgeschlagen: HTTP request to http://10.0.2.2:8000/rest/v1/custom_foods?user_id=eq.11111111-1111-1111-1111-111111111111&order=id.asc.nullslast&offset=0&limit=1000&select=local_id (GET) failed with message: unexpected end of stream on com.android.okhttp.Address@a94083f5
+12-22 11:20:09.751 E/NutriSync( 8677): io.github.jan.supabase.exceptions.HttpRequestException: HTTP request to http://10.0.2.2:8000/rest/v1/custom_foods?user_id=eq.11111111-1111-1111-1111-111111111111&order=id.asc.nullslast&offset=0&limit=1000&select=local_id (GET) failed with message: unexpected end of stream on com.android.okhttp.Address@a94083f5
+12-22 11:20:09.751 E/NutriSync( 8677): 	at io.github.jan.supabase.network.KtorSupabaseHttpClient.request(KtorSupabaseHttpClient.kt:85)
+12-22 11:20:09.751 E/NutriSync( 8677): 	at io.github.jan.supabase.network.KtorSupabaseHttpClient$request$1.invokeSuspend(Unknown Source:15)
+12-22 11:20:09.751 E/NutriSync( 8677): 	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+12-22 11:20:09.751 E/NutriSync( 8677): 	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:98)
+12-22 11:20:09.751 E/NutriSync( 8677): 	at kotlinx.coroutines.scheduling.CoroutineScheduler.runSafely(CoroutineScheduler.kt:586)
+12-22 11:20:09.751 E/NutriSync( 8677): 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.executeTask(CoroutineScheduler.kt:829)
+12-22 11:20:09.751 E/NutriSync( 8677): 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.runWorker(CoroutineScheduler.kt:717)
+12-22 11:20:09.751 E/NutriSync( 8677): 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.run(CoroutineScheduler.kt:704)
+12-22 11:20:38.782 E/NutriSync( 8784): Sync diary_entries fehlgeschlagen: HTTP request to http://10.0.2.2:8000/rest/v1/diary_entries?user_id=eq.11111111-1111-1111-1111-111111111111&order=id.asc.nullslast&offset=5000&limit=1000&select=%2A (GET) failed with message: unexpected end of stream on com.android.okhttp.Address@9ac63bc5
+12-22 11:20:38.782 E/NutriSync( 8784): io.github.jan.supabase.exceptions.HttpRequestException: HTTP request to http://10.0.2.2:8000/rest/v1/diary_entries?user_id=eq.11111111-1111-1111-1111-111111111111&order=id.asc.nullslast&offset=5000&limit=1000&select=%2A (GET) failed with message: unexpected end of stream on com.android.okhttp.Address@9ac63bc5
+12-22 11:20:38.782 E/NutriSync( 8784): 	at io.github.jan.supabase.network.KtorSupabaseHttpClient.request(KtorSupabaseHttpClient.kt:85)
+12-22 11:20:38.782 E/NutriSync( 8784): 	at io.github.jan.supabase.network.KtorSupabaseHttpClient$request$1.invokeSuspend(Unknown Source:15)
+12-22 11:20:38.782 E/NutriSync( 8784): 	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+12-22 11:20:38.782 E/NutriSync( 8784): 	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:98)
+12-22 11:20:38.782 E/NutriSync( 8784): 	at kotlinx.coroutines.scheduling.CoroutineScheduler.runSafely(CoroutineScheduler.kt:586)
+12-22 11:20:38.782 E/NutriSync( 8784): 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.executeTask(CoroutineScheduler.kt:829)
+12-22 11:20:38.782 E/NutriSync( 8784): 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.runWorker(CoroutineScheduler.kt:717)
+12-22 11:20:38.782 E/NutriSync( 8784): 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.run(CoroutineScheduler.kt:704)
+12-22 11:20:47.802 E/NutriSync( 8784): Sync recipes fehlgeschlagen: HTTP request to http://10.0.2.2:8000/rest/v1/recipes?user_id=eq.11111111-1111-1111-1111-111111111111&order=id.asc.nullslast&offset=0&limit=1000&select=local_id (GET) failed with message: unexpected end of stream on com.android.okhttp.Address@9ac63bc5
+12-22 11:20:47.802 E/NutriSync( 8784): io.github.jan.supabase.exceptions.HttpRequestException: HTTP request to http://10.0.2.2:8000/rest/v1/recipes?user_id=eq.11111111-1111-1111-1111-111111111111&order=id.asc.nullslast&offset=0&limit=1000&select=local_id (GET) failed with message: unexpected end of stream on com.android.okhttp.Address@9ac63bc5
+12-22 11:20:47.802 E/NutriSync( 8784): 	at io.github.jan.supabase.network.KtorSupabaseHttpClient.request(KtorSupabaseHttpClient.kt:85)
+12-22 11:20:47.802 E/NutriSync( 8784): 	at io.github.jan.supabase.network.KtorSupabaseHttpClient$request$1.invokeSuspend(Unknown Source:15)
+12-22 11:20:47.802 E/NutriSync( 8784): 	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+12-22 11:20:47.802 E/NutriSync( 8784): 	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:98)
+12-22 11:20:47.802 E/NutriSync( 8784): 	at kotlinx.coroutines.scheduling.CoroutineScheduler.runSafely(CoroutineScheduler.kt:586)
+12-22 11:20:47.802 E/NutriSync( 8784): 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.executeTask(CoroutineScheduler.kt:829)
+12-22 11:20:47.802 E/NutriSync( 8784): 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.runWorker(CoroutineScheduler.kt:717)
+12-22 11:20:47.802 E/NutriSync( 8784): 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.run(CoroutineScheduler.kt:704)
+12-22 11:20:56.821 E/NutriSync( 8784): Sync custom_foods fehlgeschlagen: HTTP request to http://10.0.2.2:8000/rest/v1/custom_foods?user_id=eq.11111111-1111-1111-1111-111111111111&order=id.asc.nullslast&offset=0&limit=1000&select=local_id (GET) failed with message: unexpected end of stream on com.android.okhttp.Address@9ac63bc5
+12-22 11:20:56.821 E/NutriSync( 8784): io.github.jan.supabase.exceptions.HttpRequestException: HTTP request to http://10.0.2.2:8000/rest/v1/custom_foods?user_id=eq.11111111-1111-1111-1111-111111111111&order=id.asc.nullslast&offset=0&limit=1000&select=local_id (GET) failed with message: unexpected end of stream on com.android.okhttp.Address@9ac63bc5
+12-22 11:20:56.821 E/NutriSync( 8784): 	at io.github.jan.supabase.network.KtorSupabaseHttpClient.request(KtorSupabaseHttpClient.kt:85)
+12-22 11:20:56.821 E/NutriSync( 8784): 	at io.github.jan.supabase.network.KtorSupabaseHttpClient$request$1.invokeSuspend(Unknown Source:15)
+12-22 11:20:56.821 E/NutriSync( 8784): 	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+12-22 11:20:56.821 E/NutriSync( 8784): 	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:98)
+12-22 11:20:56.821 E/NutriSync( 8784): 	at kotlinx.coroutines.scheduling.CoroutineScheduler.runSafely(CoroutineScheduler.kt:586)
+12-22 11:20:56.821 E/NutriSync( 8784): 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.executeTask(CoroutineScheduler.kt:829)
+12-22 11:20:56.821 E/NutriSync( 8784): 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.runWorker(CoroutineScheduler.kt:717)
+12-22 11:20:56.821 E/NutriSync( 8784): 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.run(CoroutineScheduler.kt:704)
+12-22 11:21:35.761 D/AndroidRuntime( 9056): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:21:35.764 I/AndroidRuntime( 9056): Using default boot image
+12-22 11:21:35.764 I/AndroidRuntime( 9056): Leaving lock profiling enabled
+12-22 11:21:35.830 D/AndroidRuntime( 9056): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:21:36.928 D/AndroidRuntime( 9056): Shutting down VM
+12-22 11:21:37.805 D/AndroidRuntime( 9084): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:21:37.807 I/AndroidRuntime( 9084): Using default boot image
+12-22 11:21:37.807 I/AndroidRuntime( 9084): Leaving lock profiling enabled
+12-22 11:21:37.866 D/AndroidRuntime( 9084): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:21:38.924 D/AndroidRuntime( 9084): Shutting down VM
+12-22 11:21:43.865 D/AndroidRuntime( 9181): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:21:43.867 I/AndroidRuntime( 9181): Using default boot image
+12-22 11:21:43.867 I/AndroidRuntime( 9181): Leaving lock profiling enabled
+12-22 11:21:43.927 D/AndroidRuntime( 9181): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:21:44.981 D/AndroidRuntime( 9181): Shutting down VM
+12-22 11:21:45.866 D/AndroidRuntime( 9199): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:21:45.868 I/AndroidRuntime( 9199): Using default boot image
+12-22 11:21:45.868 I/AndroidRuntime( 9199): Leaving lock profiling enabled
+12-22 11:21:45.931 D/AndroidRuntime( 9199): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:21:46.962 D/AndroidRuntime( 9199): Shutting down VM
+12-22 11:21:49.361 D/AndroidRuntime( 9222): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:21:49.363 I/AndroidRuntime( 9222): Using default boot image
+12-22 11:21:49.363 I/AndroidRuntime( 9222): Leaving lock profiling enabled
+12-22 11:21:49.424 D/AndroidRuntime( 9222): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:21:50.456 D/AndroidRuntime( 9222): Shutting down VM
+12-22 11:21:51.334 D/AndroidRuntime( 9240): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:21:51.337 I/AndroidRuntime( 9240): Using default boot image
+12-22 11:21:51.337 I/AndroidRuntime( 9240): Leaving lock profiling enabled
+12-22 11:21:51.396 D/AndroidRuntime( 9240): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:21:52.423 D/AndroidRuntime( 9240): Shutting down VM
+12-22 11:21:57.324 D/AndroidRuntime( 9264): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:21:57.327 I/AndroidRuntime( 9264): Using default boot image
+12-22 11:21:57.327 I/AndroidRuntime( 9264): Leaving lock profiling enabled
+12-22 11:21:57.387 D/AndroidRuntime( 9264): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:21:58.426 D/AndroidRuntime( 9264): Shutting down VM
+12-22 11:22:00.637 D/AndroidRuntime( 9287): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:22:00.639 I/AndroidRuntime( 9287): Using default boot image
+12-22 11:22:00.639 I/AndroidRuntime( 9287): Leaving lock profiling enabled
+12-22 11:22:00.699 D/AndroidRuntime( 9287): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:22:01.733 D/AndroidRuntime( 9287): Shutting down VM
+12-22 11:22:02.836 D/AndroidRuntime( 9312): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:22:02.839 I/AndroidRuntime( 9312): Using default boot image
+12-22 11:22:02.839 I/AndroidRuntime( 9312): Leaving lock profiling enabled
+12-22 11:22:02.907 D/AndroidRuntime( 9312): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:22:03.931 D/AndroidRuntime( 9312): Shutting down VM
+12-22 11:22:06.562 D/AndroidRuntime( 9341): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:22:06.565 I/AndroidRuntime( 9341): Using default boot image
+12-22 11:22:06.565 I/AndroidRuntime( 9341): Leaving lock profiling enabled
+12-22 11:22:06.634 D/AndroidRuntime( 9341): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:22:07.661 D/AndroidRuntime( 9341): Shutting down VM
+12-22 11:22:08.545 D/AndroidRuntime( 9359): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:22:08.547 I/AndroidRuntime( 9359): Using default boot image
+12-22 11:22:08.547 I/AndroidRuntime( 9359): Leaving lock profiling enabled
+12-22 11:22:08.608 D/AndroidRuntime( 9359): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:22:09.620 D/AndroidRuntime( 9359): Shutting down VM
+12-22 11:22:26.737 D/AndroidRuntime( 9418): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:22:26.740 I/AndroidRuntime( 9418): Using default boot image
+12-22 11:22:26.740 I/AndroidRuntime( 9418): Leaving lock profiling enabled
+12-22 11:22:26.811 D/AndroidRuntime( 9418): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:22:27.859 D/AndroidRuntime( 9418): Shutting down VM
+12-22 11:23:11.707 D/AndroidRuntime( 9827): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:23:11.710 I/AndroidRuntime( 9827): Using default boot image
+12-22 11:23:11.710 I/AndroidRuntime( 9827): Leaving lock profiling enabled
+12-22 11:23:11.772 D/AndroidRuntime( 9827): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:23:12.796 D/AndroidRuntime( 9827): Shutting down VM
+12-22 11:23:13.673 D/AndroidRuntime( 9847): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:23:13.676 I/AndroidRuntime( 9847): Using default boot image
+12-22 11:23:13.676 I/AndroidRuntime( 9847): Leaving lock profiling enabled
+12-22 11:23:13.738 D/AndroidRuntime( 9847): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:23:14.752 D/AndroidRuntime( 9847): Shutting down VM
+12-22 11:23:55.025 D/AndroidRuntime(10117): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:23:55.028 I/AndroidRuntime(10117): Using default boot image
+12-22 11:23:55.028 I/AndroidRuntime(10117): Leaving lock profiling enabled
+12-22 11:23:55.089 D/AndroidRuntime(10117): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:23:56.113 D/AndroidRuntime(10117): Shutting down VM
+12-22 11:23:56.988 D/AndroidRuntime(10137): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:23:56.990 I/AndroidRuntime(10137): Using default boot image
+12-22 11:23:56.990 I/AndroidRuntime(10137): Leaving lock profiling enabled
+12-22 11:23:57.050 D/AndroidRuntime(10137): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:23:58.097 D/AndroidRuntime(10137): Shutting down VM
+12-22 11:24:03.352 D/AndroidRuntime(10185): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:24:03.354 I/AndroidRuntime(10185): Using default boot image
+12-22 11:24:03.354 I/AndroidRuntime(10185): Leaving lock profiling enabled
+12-22 11:24:03.415 D/AndroidRuntime(10185): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:24:04.548 D/AndroidRuntime(10185): Shutting down VM
+12-22 11:24:14.895 D/AndroidRuntime(10255): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:24:14.898 I/AndroidRuntime(10255): Using default boot image
+12-22 11:24:14.898 I/AndroidRuntime(10255): Leaving lock profiling enabled
+12-22 11:24:14.965 D/AndroidRuntime(10255): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:24:16.012 D/AndroidRuntime(10255): Shutting down VM
+12-22 11:24:21.826 D/AndroidRuntime(10295): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:24:21.828 I/AndroidRuntime(10295): Using default boot image
+12-22 11:24:21.828 I/AndroidRuntime(10295): Leaving lock profiling enabled
+12-22 11:24:21.889 D/AndroidRuntime(10295): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:24:22.931 D/AndroidRuntime(10295): Shutting down VM
+12-22 11:24:23.806 D/AndroidRuntime(10313): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:24:23.809 I/AndroidRuntime(10313): Using default boot image
+12-22 11:24:23.809 I/AndroidRuntime(10313): Leaving lock profiling enabled
+12-22 11:24:23.870 D/AndroidRuntime(10313): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:24:24.908 D/AndroidRuntime(10313): Shutting down VM
+12-22 11:24:40.933 D/AndroidRuntime(10388): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:24:40.936 I/AndroidRuntime(10388): Using default boot image
+12-22 11:24:40.936 I/AndroidRuntime(10388): Leaving lock profiling enabled
+12-22 11:24:40.996 D/AndroidRuntime(10388): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:24:42.046 D/AndroidRuntime(10388): Shutting down VM
+12-22 11:24:42.925 D/AndroidRuntime(10407): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:24:42.927 I/AndroidRuntime(10407): Using default boot image
+12-22 11:24:42.927 I/AndroidRuntime(10407): Leaving lock profiling enabled
+12-22 11:24:42.989 D/AndroidRuntime(10407): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:24:44.015 D/AndroidRuntime(10407): Shutting down VM
+12-22 11:25:00.171 D/AndroidRuntime(10482): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:25:00.174 I/AndroidRuntime(10482): Using default boot image
+12-22 11:25:00.174 I/AndroidRuntime(10482): Leaving lock profiling enabled
+12-22 11:25:00.236 D/AndroidRuntime(10482): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:25:01.295 D/AndroidRuntime(10482): Shutting down VM
+12-22 11:25:02.187 D/AndroidRuntime(10502): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:25:02.189 I/AndroidRuntime(10502): Using default boot image
+12-22 11:25:02.189 I/AndroidRuntime(10502): Leaving lock profiling enabled
+12-22 11:25:02.252 D/AndroidRuntime(10502): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:25:03.304 D/AndroidRuntime(10502): Shutting down VM
+12-22 11:25:18.176 D/AndroidRuntime(10574): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:25:18.178 I/AndroidRuntime(10574): Using default boot image
+12-22 11:25:18.178 I/AndroidRuntime(10574): Leaving lock profiling enabled
+12-22 11:25:18.239 D/AndroidRuntime(10574): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:25:19.326 D/AndroidRuntime(10574): Shutting down VM
+12-22 11:25:21.721 D/AndroidRuntime(10600): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:25:21.724 I/AndroidRuntime(10600): Using default boot image
+12-22 11:25:21.724 I/AndroidRuntime(10600): Leaving lock profiling enabled
+12-22 11:25:21.786 D/AndroidRuntime(10600): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:25:22.820 D/AndroidRuntime(10600): Shutting down VM
+12-22 11:25:31.285 D/AndroidRuntime(10633): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:25:31.288 I/AndroidRuntime(10633): Using default boot image
+12-22 11:25:31.288 I/AndroidRuntime(10633): Leaving lock profiling enabled
+12-22 11:25:31.355 D/AndroidRuntime(10633): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:25:32.436 D/AndroidRuntime(10633): Shutting down VM
+12-22 11:25:40.426 D/AndroidRuntime(10696): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:25:40.429 I/AndroidRuntime(10696): Using default boot image
+12-22 11:25:40.429 I/AndroidRuntime(10696): Leaving lock profiling enabled
+12-22 11:25:40.489 D/AndroidRuntime(10696): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:25:41.660 D/AndroidRuntime(10696): Shutting down VM
+12-22 11:26:03.101 D/AndroidRuntime(10779): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:26:03.104 I/AndroidRuntime(10779): Using default boot image
+12-22 11:26:03.104 I/AndroidRuntime(10779): Leaving lock profiling enabled
+12-22 11:26:03.163 D/AndroidRuntime(10779): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:26:04.221 D/AndroidRuntime(10779): Shutting down VM
+12-22 11:26:08.414 D/AndroidRuntime(10807): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:26:08.416 I/AndroidRuntime(10807): Using default boot image
+12-22 11:26:08.416 I/AndroidRuntime(10807): Leaving lock profiling enabled
+12-22 11:26:08.477 D/AndroidRuntime(10807): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:26:09.517 D/AndroidRuntime(10807): Shutting down VM
+12-22 11:26:10.405 D/AndroidRuntime(10826): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:26:10.408 I/AndroidRuntime(10826): Using default boot image
+12-22 11:26:10.408 I/AndroidRuntime(10826): Leaving lock profiling enabled
+12-22 11:26:10.468 D/AndroidRuntime(10826): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:26:11.504 D/AndroidRuntime(10826): Shutting down VM
+12-22 11:26:13.910 D/AndroidRuntime(10853): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:26:13.912 I/AndroidRuntime(10853): Using default boot image
+12-22 11:26:13.912 I/AndroidRuntime(10853): Leaving lock profiling enabled
+12-22 11:26:13.973 D/AndroidRuntime(10853): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:26:15.002 D/AndroidRuntime(10853): Shutting down VM
+12-22 11:26:15.877 D/AndroidRuntime(10872): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:26:15.880 I/AndroidRuntime(10872): Using default boot image
+12-22 11:26:15.880 I/AndroidRuntime(10872): Leaving lock profiling enabled
+12-22 11:26:15.939 D/AndroidRuntime(10872): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:26:16.968 D/AndroidRuntime(10872): Shutting down VM
+12-22 11:26:20.862 D/AndroidRuntime(10903): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:26:20.864 I/AndroidRuntime(10903): Using default boot image
+12-22 11:26:20.864 I/AndroidRuntime(10903): Leaving lock profiling enabled
+12-22 11:26:20.925 D/AndroidRuntime(10903): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:26:21.951 D/AndroidRuntime(10903): Shutting down VM
+12-22 11:26:22.827 D/AndroidRuntime(10921): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:26:22.829 I/AndroidRuntime(10921): Using default boot image
+12-22 11:26:22.830 I/AndroidRuntime(10921): Leaving lock profiling enabled
+12-22 11:26:22.889 D/AndroidRuntime(10921): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:26:23.918 D/AndroidRuntime(10921): Shutting down VM
+12-22 11:26:26.538 D/AndroidRuntime(10949): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:26:26.540 I/AndroidRuntime(10949): Using default boot image
+12-22 11:26:26.540 I/AndroidRuntime(10949): Leaving lock profiling enabled
+12-22 11:26:26.602 D/AndroidRuntime(10949): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:26:27.618 D/AndroidRuntime(10949): Shutting down VM
+12-22 11:27:02.296 D/AndroidRuntime(11129): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:27:02.299 I/AndroidRuntime(11129): Using default boot image
+12-22 11:27:02.299 I/AndroidRuntime(11129): Leaving lock profiling enabled
+12-22 11:27:02.359 D/AndroidRuntime(11129): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:27:03.523 D/AndroidRuntime(11129): Shutting down VM
+12-22 11:27:07.703 D/AndroidRuntime(11166): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:27:07.705 I/AndroidRuntime(11166): Using default boot image
+12-22 11:27:07.705 I/AndroidRuntime(11166): Leaving lock profiling enabled
+12-22 11:27:07.766 D/AndroidRuntime(11166): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:27:08.809 D/AndroidRuntime(11166): Shutting down VM
+12-22 11:27:09.704 D/AndroidRuntime(11186): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:27:09.707 I/AndroidRuntime(11186): Using default boot image
+12-22 11:27:09.707 I/AndroidRuntime(11186): Leaving lock profiling enabled
+12-22 11:27:09.768 D/AndroidRuntime(11186): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:27:10.824 D/AndroidRuntime(11186): Shutting down VM
+12-22 11:27:13.229 D/AndroidRuntime(11209): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:27:13.231 I/AndroidRuntime(11209): Using default boot image
+12-22 11:27:13.231 I/AndroidRuntime(11209): Leaving lock profiling enabled
+12-22 11:27:13.292 D/AndroidRuntime(11209): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:27:14.332 D/AndroidRuntime(11209): Shutting down VM
+12-22 11:27:15.210 D/AndroidRuntime(11227): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:27:15.213 I/AndroidRuntime(11227): Using default boot image
+12-22 11:27:15.213 I/AndroidRuntime(11227): Leaving lock profiling enabled
+12-22 11:27:15.274 D/AndroidRuntime(11227): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:27:16.307 D/AndroidRuntime(11227): Shutting down VM
+12-22 11:27:20.204 D/AndroidRuntime(11251): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:27:20.206 I/AndroidRuntime(11251): Using default boot image
+12-22 11:27:20.206 I/AndroidRuntime(11251): Leaving lock profiling enabled
+12-22 11:27:20.266 D/AndroidRuntime(11251): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:27:21.310 D/AndroidRuntime(11251): Shutting down VM
+12-22 11:27:25.100 I/NutriSync(11031): Sync diary_entries: 5573 fehlen der Cloud
+12-22 11:27:26.975 I/NutriSync(11031): Sync custom_foods: 1689 fehlen der Cloud
+12-22 11:27:27.231 D/AndroidRuntime(11275): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:27:27.234 I/AndroidRuntime(11275): Using default boot image
+12-22 11:27:27.234 I/AndroidRuntime(11275): Leaving lock profiling enabled
+12-22 11:27:27.308 D/AndroidRuntime(11275): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:27:28.334 D/AndroidRuntime(11275): Shutting down VM
+12-22 11:27:29.212 D/AndroidRuntime(11294): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:27:29.214 I/AndroidRuntime(11294): Using default boot image
+12-22 11:27:29.214 I/AndroidRuntime(11294): Leaving lock profiling enabled
+12-22 11:27:29.274 D/AndroidRuntime(11294): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:27:30.298 D/AndroidRuntime(11294): Shutting down VM
+12-22 11:27:45.551 D/AndroidRuntime(11339): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:27:45.554 I/AndroidRuntime(11339): Using default boot image
+12-22 11:27:45.554 I/AndroidRuntime(11339): Leaving lock profiling enabled
+12-22 11:27:45.617 D/AndroidRuntime(11339): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:27:46.652 D/AndroidRuntime(11339): Shutting down VM
+12-22 11:27:47.546 D/AndroidRuntime(11359): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:27:47.548 I/AndroidRuntime(11359): Using default boot image
+12-22 11:27:47.548 I/AndroidRuntime(11359): Leaving lock profiling enabled
+12-22 11:27:47.609 D/AndroidRuntime(11359): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:27:48.633 D/AndroidRuntime(11359): Shutting down VM
+12-22 11:27:51.047 D/AndroidRuntime(11382): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:27:51.049 I/AndroidRuntime(11382): Using default boot image
+12-22 11:27:51.049 I/AndroidRuntime(11382): Leaving lock profiling enabled
+12-22 11:27:51.111 D/AndroidRuntime(11382): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:27:52.148 D/AndroidRuntime(11382): Shutting down VM
+12-22 11:27:53.022 D/AndroidRuntime(11400): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:27:53.025 I/AndroidRuntime(11400): Using default boot image
+12-22 11:27:53.025 I/AndroidRuntime(11400): Leaving lock profiling enabled
+12-22 11:27:53.084 D/AndroidRuntime(11400): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:27:54.114 D/AndroidRuntime(11400): Shutting down VM
+12-22 11:27:58.030 D/AndroidRuntime(11423): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:27:58.032 I/AndroidRuntime(11423): Using default boot image
+12-22 11:27:58.032 I/AndroidRuntime(11423): Leaving lock profiling enabled
+12-22 11:27:58.093 D/AndroidRuntime(11423): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:27:59.127 D/AndroidRuntime(11423): Shutting down VM
+12-22 11:28:05.030 D/AndroidRuntime(11447): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:28:05.032 I/AndroidRuntime(11447): Using default boot image
+12-22 11:28:05.032 I/AndroidRuntime(11447): Leaving lock profiling enabled
+12-22 11:28:05.093 D/AndroidRuntime(11447): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:28:06.125 D/AndroidRuntime(11447): Shutting down VM
+12-22 11:28:07.004 D/AndroidRuntime(11466): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:28:07.006 I/AndroidRuntime(11466): Using default boot image
+12-22 11:28:07.006 I/AndroidRuntime(11466): Leaving lock profiling enabled
+12-22 11:28:07.067 D/AndroidRuntime(11466): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:28:08.093 D/AndroidRuntime(11466): Shutting down VM
+12-22 11:28:31.750 D/AndroidRuntime(11626): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-22 11:28:31.753 I/AndroidRuntime(11626): Using default boot image
+12-22 11:28:31.753 I/AndroidRuntime(11626): Leaving lock profiling enabled
+12-22 11:28:31.813 D/AndroidRuntime(11626): Calling main entry com.android.commands.uiautomator.Launcher
+12-22 11:28:32.859 D/AndroidRuntime(11626): Shutting down VM

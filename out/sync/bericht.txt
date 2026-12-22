@@ -1,0 +1,200 @@
+0) Altes Handy mit alter App, 24 000 Einträgen und gleichem Stand in der Cloud
+   alte App: ['Install command complete in 2547 ms']
+   lokal: ok 23956 Einträge
+   ok     Ausgangslage: Tagebuch gleich (Handy 23956, Cloud 23956)
+   ok     Ausgangslage: Rezepte gleich (Handy 745, Cloud 745)
+   ok     Ausgangslage: Eigene Lebensmittel gleich (Handy 40, Cloud 40)
+   ok     Ausgangslage: Gewicht gleich (Handy 60, Cloud 60)
+   ok     Ausgangslage: Profil gleich (Handy 1, Cloud 1)
+   ok     Ausgangslage: fremdes Konto unberührt 300|96188
+   ok     Ausgangslage: Warteschlange leer 0
+1) Alte App: was ein Start an Daten braucht
+   Start: 3348 ms
+   ruhig nach 5.9 s
+   erster Start: 57 Anfragen, 11098 KB, davon hochgeladen 0 KB
+   Start: 2819 ms
+   ruhig nach 17.5 s
+   zweiter Start: 57 Anfragen, 11098 KB, davon hochgeladen 0 KB
+   Warteschlange alt: 0 · Handy 23956 · Cloud 23956
+2) Update auf die neue App, dazwischen gingen 37 Einträge hier und 5 dort verloren, 1 Eintrag kommt aus dem Web
+   Installation über die alte App: Serving...
+Performing Incremental Install
+Success
+Install command complete in 499 ms
+   Start: 1526 ms
+   ruhig nach -1.5 s
+   erster Start nach dem Update: 35 Anfragen, 544 KB, davon hochgeladen 16 KB
+   ok     Update: Tagebuch gleich (Handy 23999, Cloud 23999)
+   ok     Update: Rezepte gleich (Handy 745, Cloud 745)
+   ok     Update: Eigene Lebensmittel gleich (Handy 40, Cloud 40)
+   ok     Update: Gewicht gleich (Handy 60, Cloud 60)
+   ok     Update: Profil gleich (Handy 1, Cloud 1)
+   ok     Update: fremdes Konto unberührt 300|96188
+   ok     Update: Warteschlange leer 0
+   Start: 1173 ms
+   zweiter Start: 6 Anfragen, 6 KB, davon hochgeladen 0 KB
+   ok     zweiter Start: wenige Anfragen 6
+   ok     Zweiter Start: Tagebuch gleich (Handy 23999, Cloud 23999)
+   ok     Zweiter Start: Rezepte gleich (Handy 745, Cloud 745)
+   ok     Zweiter Start: Eigene Lebensmittel gleich (Handy 40, Cloud 40)
+   ok     Zweiter Start: Gewicht gleich (Handy 60, Cloud 60)
+   ok     Zweiter Start: Profil gleich (Handy 1, Cloud 1)
+   ok     Zweiter Start: fremdes Konto unberührt 300|96188
+   ok     Zweiter Start: Warteschlange leer 0
+3) Web-App: drei neue Einträge (zwei gleiche Kaffees, einer gleich wie ein vorhandener), Ziel und Gewicht geändert, neues Rezept
+   Start: 11 Anfragen, 9 KB, davon hochgeladen 0 KB
+   ok     Web: Tagebuch gleich (Handy 24002, Cloud 24002)
+   ok     Web: Rezepte gleich (Handy 746, Cloud 746)
+   ok     Web: Eigene Lebensmittel gleich (Handy 40, Cloud 40)
+   ok     Web: Gewicht gleich (Handy 60, Cloud 60)
+   ok     Web: Profil gleich (Handy 1, Cloud 1)
+   ok     Web: fremdes Konto unberührt 300|96188
+   ok     Web: Warteschlange leer 0
+   ok     Ziel aus dem Web übernommen 
+   ok     Gewicht aus dem Web übernommen 
+   ok     keine Zeile ohne Verknüpfung 
+   nochmals Start: 6 Anfragen, 6 KB, davon hochgeladen 0 KB
+   ok     Web, nochmals: Tagebuch gleich (Handy 24002, Cloud 24002)
+   ok     Web, nochmals: Rezepte gleich (Handy 746, Cloud 746)
+   ok     Web, nochmals: Eigene Lebensmittel gleich (Handy 40, Cloud 40)
+   ok     Web, nochmals: Gewicht gleich (Handy 60, Cloud 60)
+   ok     Web, nochmals: Profil gleich (Handy 1, Cloud 1)
+   ok     Web, nochmals: fremdes Konto unberührt 300|96188
+   ok     Web, nochmals: Warteschlange leer 0
+4) Eintrag von Hand erfassen und wieder löschen
+   ok     Eintrag auf dem Handy 
+   ok     Eintrag in der Cloud 
+   Eintrag: 1 Anfragen, 0 KB, davon hochgeladen 0 KB
+   ok     gelöscht 
+   ok     auch in der Cloud gelöscht 
+   Löschen: 1 Anfragen, 0 KB, davon hochgeladen 0 KB
+   ok     Alltag: Tagebuch gleich (Handy 24002, Cloud 24002)
+   ok     Alltag: Rezepte gleich (Handy 746, Cloud 746)
+   ok     Alltag: Eigene Lebensmittel gleich (Handy 40, Cloud 40)
+   ok     Alltag: Gewicht gleich (Handy 60, Cloud 60)
+   ok     Alltag: Profil gleich (Handy 1, Cloud 1)
+   ok     Alltag: fremdes Konto unberührt 300|96188
+   ok     Alltag: Warteschlange leer 0
+5) Ohne Netz erfassen und löschen, App beenden, dann wieder verbinden
+   wartet: DIARY|UPSERT|1 · DIARY|DELETE|1 · DIARY|DELETE|0
+   ok     nichts verloren 
+   ruhig nach -4.1 s
+   nach dem Verbinden: 7 Anfragen, 7 KB, davon hochgeladen 0 KB
+   noch offen, 70 s warten
+   Start danach: 7 Anfragen, 6 KB, davon hochgeladen 0 KB
+   ok     Offline: Tagebuch gleich (Handy 24002, Cloud 24002)
+   ok     Offline: Rezepte gleich (Handy 746, Cloud 746)
+   ok     Offline: Eigene Lebensmittel gleich (Handy 40, Cloud 40)
+   ok     Offline: Gewicht gleich (Handy 60, Cloud 60)
+   ok     Offline: Profil gleich (Handy 1, Cloud 1)
+   ok     Offline: fremdes Konto unberührt 300|96188
+   ok     Offline: Warteschlange leer 0
+6) Verbindung bricht mitten im vollen Abgleich ab, 3 000 Einträge fehlen auf dem Handy
+   Abbruch nach 4 Anfragen: 18 versucht, Handy 21002 · Cloud 24002
+   ok     Cloud vollständig 
+   Abbruch nach 20 Anfragen: 34 versucht, Handy 21002 · Cloud 24002
+   ok     Cloud vollständig 
+   Abbruch nach 33 Anfragen: 47 versucht, Handy 21002 · Cloud 24002
+   ok     Cloud vollständig 
+   ruhig nach 7.1 s
+   danach: 58 Anfragen, 10786 KB, davon hochgeladen 0 KB
+   ok     Abbruch: Tagebuch gleich (Handy 24002, Cloud 24002)
+   ok     Abbruch: Rezepte gleich (Handy 746, Cloud 746)
+   ok     Abbruch: Eigene Lebensmittel gleich (Handy 40, Cloud 40)
+   ok     Abbruch: Gewicht gleich (Handy 60, Cloud 60)
+   ok     Abbruch: Profil gleich (Handy 1, Cloud 1)
+   ok     Abbruch: fremdes Konto unberührt 300|96188
+   ok     Abbruch: Warteschlange leer 0
+7) Anmeldung abgelaufen: wird erneuert, die App bleibt offen
+   ok     App statt Anmeldung 
+   Start: 7 Anfragen, 7 KB, davon hochgeladen 0 KB
+   ok     Token erneuert 
+   ok     Token: Tagebuch gleich (Handy 24002, Cloud 24002)
+   ok     Token: Rezepte gleich (Handy 746, Cloud 746)
+   ok     Token: Eigene Lebensmittel gleich (Handy 40, Cloud 40)
+   ok     Token: Gewicht gleich (Handy 60, Cloud 60)
+   ok     Token: Profil gleich (Handy 1, Cloud 1)
+   ok     Token: fremdes Konto unberührt 300|96188
+   ok     Token: Warteschlange leer 0
+8) Daten aufräumen: Doppelte und Namenlose verschwinden auf dem Handy und in der Cloud und kommen nicht zurück
+   zu entfernen: 15530
+   ok     Dialog nennt die richtige Zahl Aufräumen? 15530 Einträge werden gelöscht. Von mehrfach vorhandenen Einträgen bleibt jeweils einer. Abbrechen Löschen
+   ruhig nach -0.3 s
+   ok     Rückmeldung bleibt stehen 
+   Aufräumen: 78 Anfragen, 0 KB, davon hochgeladen 0 KB
+   ok     Aufräumen: Tagebuch gleich (Handy 8472, Cloud 8472)
+   ok     Aufräumen: Rezepte gleich (Handy 746, Cloud 746)
+   ok     Aufräumen: Eigene Lebensmittel gleich (Handy 40, Cloud 40)
+   ok     Aufräumen: Gewicht gleich (Handy 60, Cloud 60)
+   ok     Aufräumen: Profil gleich (Handy 1, Cloud 1)
+   ok     Aufräumen: fremdes Konto unberührt 300|96188
+   ok     Aufräumen: Warteschlange leer 0
+   voller Abgleich: 17 Anfragen, 197 KB, davon hochgeladen 0 KB
+   ok     Aufräumen, danach: Tagebuch gleich (Handy 8472, Cloud 8472)
+   ok     Aufräumen, danach: Rezepte gleich (Handy 746, Cloud 746)
+   ok     Aufräumen, danach: Eigene Lebensmittel gleich (Handy 40, Cloud 40)
+   ok     Aufräumen, danach: Gewicht gleich (Handy 60, Cloud 60)
+   ok     Aufräumen, danach: Profil gleich (Handy 1, Cloud 1)
+   ok     Aufräumen, danach: fremdes Konto unberührt 300|96188
+   ok     Aufräumen, danach: Warteschlange leer 0
+9) Neues Handy: App-Daten gelöscht, alles kommt aus der Cloud
+   Start: 1317 ms
+   ruhig nach 6.0 s
+   Neuinstallation: 30 Anfragen, 4182 KB, davon hochgeladen 0 KB
+   ok     Neuinstallation: Tagebuch gleich (Handy 8472, Cloud 8472)
+   ok     Neuinstallation: Rezepte gleich (Handy 746, Cloud 746)
+   ok     Neuinstallation: Eigene Lebensmittel gleich (Handy 40, Cloud 40)
+   ok     Neuinstallation: Gewicht gleich (Handy 60, Cloud 60)
+   ok     Neuinstallation: Profil gleich (Handy 1, Cloud 1)
+   ok     Neuinstallation: fremdes Konto unberührt 300|96188
+   ok     Neuinstallation: Warteschlange leer 0
+10) Neues Handy mit dem vollen, nicht aufgeräumten Konto
+   ruhig nach 9.7 s
+   Neuinstallation, volles Konto: 60 Anfragen, 11107 KB, davon hochgeladen 0 KB
+   ok     Volles Konto: Tagebuch gleich (Handy 23956, Cloud 23956)
+   ok     Volles Konto: Rezepte gleich (Handy 746, Cloud 746)
+   ok     Volles Konto: Eigene Lebensmittel gleich (Handy 40, Cloud 40)
+   ok     Volles Konto: Gewicht gleich (Handy 60, Cloud 60)
+   ok     Volles Konto: Profil gleich (Handy 1, Cloud 1)
+   ok     Volles Konto: fremdes Konto unberührt 300|96188
+   ok     Volles Konto: Warteschlange leer 0
+11) Bilder der geänderten Bildschirme
+   Fusszeile: ['NutriSnap 1.1.0 · Build 15']
+   Suche: Drag handle · Eintrag hinzufügen · Schliessen · Tag · Heute · Morgen · +2 Tage · Gestern · Anderer Tag… · Weitere Wege · KI schätzen · Manuell · Vorlagen · hafer · Suchen… · Sprechen · Barcode scannen · Foto / Etikett · 🌾 · Haferkleie · 373 kcal/100g · E 13 · K 60 · F 6.7 · B 9.7 · 373 kcal · Nährwe
+12) Tagebuch leeren: auch in der Cloud, und es bleibt leer
+   ruhig nach 2.7 s
+   Leeren: 120 Anfragen, 0 KB, davon hochgeladen 0 KB
+   ok     Geleert: Tagebuch gleich (Handy 0, Cloud 0)
+   ok     Geleert: Rezepte gleich (Handy 746, Cloud 746)
+   ok     Geleert: Eigene Lebensmittel gleich (Handy 40, Cloud 40)
+   ok     Geleert: Gewicht gleich (Handy 60, Cloud 60)
+   ok     Geleert: Profil gleich (Handy 1, Cloud 1)
+   ok     Geleert: fremdes Konto unberührt 300|96188
+   ok     Geleert: Warteschlange leer 0
+   Start danach: 8 Anfragen, 22 KB, davon hochgeladen 0 KB
+   ok     Geleert, danach: Tagebuch gleich (Handy 0, Cloud 0)
+   ok     Geleert, danach: Rezepte gleich (Handy 746, Cloud 746)
+   ok     Geleert, danach: Eigene Lebensmittel gleich (Handy 40, Cloud 40)
+   ok     Geleert, danach: Gewicht gleich (Handy 60, Cloud 60)
+   ok     Geleert, danach: Profil gleich (Handy 1, Cloud 1)
+   ok     Geleert, danach: fremdes Konto unberührt 300|96188
+   ok     Geleert, danach: Warteschlange leer 0
+13) Mitgelieferte Yazio-Historie: zweimal importiert, nur einmal vorhanden (nur Zahlen, keine Inhalte)
+   Import 1: nach 2 s ['Tage: 805', 'Eintraege importiert: 5573', 'Neu angelegte Lebensmittel: 1689', 'Uebersprungen: 13']
+   Import: 24 Anfragen, 2847 KB, davon hochgeladen 2825 KB
+   Import 2: nach 2 s ['Tage: 0', 'Eintraege importiert: 0', 'Uebersprungen: 5586']
+   Import: 14 Anfragen, 222 KB, davon hochgeladen 0 KB
+   ok     zweiter Import legt nichts doppelt an [5573, 5573]
+   ok     Yazio-Import: Tagebuch gleich (Handy 5573, Cloud 5573)
+   ok     Yazio-Import: Rezepte gleich (Handy 746, Cloud 746)
+   ok     Yazio-Import: Eigene Lebensmittel gleich (Handy 1729, Cloud 1729)
+   ok     Yazio-Import: Gewicht gleich (Handy 60, Cloud 60)
+   ok     Yazio-Import: Profil gleich (Handy 1, Cloud 1)
+   ok     Yazio-Import: fremdes Konto unberührt 300|96188
+   ok     Yazio-Import: Warteschlange leer 0
+14) Server zieht die Anmeldung zurück: Anmeldebildschirm, Daten bleiben auf dem Handy
+   ok     Anmeldung erscheint ['🥗 NutriSnap', 'Willkommen zurück', 'E-Mail', 'Passwort', 'Passwort anzeigen', 'Anmelden', 'Noch kein Konto? Registrieren']
+   ok     Daten noch da 
+   ok     keine Abstürze []
+
+ALLES OK []
