@@ -313,6 +313,14 @@ internal fun CaloriesCard(state: AnalysisUiState) {
 internal fun ActivityCaloriesCard(state: AnalysisUiState) {
     val macros = rememberMacroColors()
     AnalysisCard(title = "Aktivit\u00E4tskalorien pro Tag") {
+        if (state.days.none { it.activityCalories > 0f }) {
+            Text(
+                "Keine Aktivit\u00E4tsdaten in diesem Zeitraum. Sie kommen aus Health Connect.",
+                fontSize = NutriFont.Body,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            return@AnalysisCard
+        }
         if (state.period == AnalysisPeriod.MONAT) {
             BarChart(
                 values = state.weekBuckets.map { it.activityCalories },

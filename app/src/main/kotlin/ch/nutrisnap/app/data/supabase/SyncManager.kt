@@ -15,6 +15,7 @@ import ch.nutrisnap.app.data.repository.Sex
 import ch.nutrisnap.app.data.repository.humanizeSyncError
 import ch.nutrisnap.app.data.repository.isBenignSyncConflict
 import ch.nutrisnap.app.data.repository.pushSafely
+import ch.nutrisnap.app.utils.NetworkMonitor
 import ch.nutrisnap.app.widget.WidgetUpdater
 import io.github.jan.supabase.exceptions.RestException
 import kotlinx.coroutines.CoroutineScope
@@ -55,6 +56,9 @@ object SyncManager {
     /** Bei jedem Wechsel in den Vordergrund. */
     fun requestSync(context: Context) {
         val app = context.applicationContext
+        // Ohne Netz gar nicht erst anfangen: Jede Abfrage würde mehrmals wiederholt, und der
+        // Sync-Kreis drehte sich eine halbe Minute. MainActivity ruft beim Verbinden wieder auf.
+        if (!NetworkMonitor(app).isCurrentlyOnline()) return
         scope.launch {
             // Zwei gleichzeitige Läufe (schneller App-Wechsel) würden Web-Zeilen doppelt anlegen.
             if (!mutex.tryLock()) return@launch

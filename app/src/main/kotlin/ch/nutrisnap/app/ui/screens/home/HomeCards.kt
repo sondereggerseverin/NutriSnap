@@ -308,12 +308,13 @@ internal fun HomeHeader(
                     val delta = state.previousWeightKg?.let { prev -> kg - prev }
                     val deltaText = when {
                         rate != null -> " · ${ch.nutrisnap.app.domain.WeightTrend.formatWeeklyRate(rate)}"
-                        delta == null -> null
+                        delta == null -> ""
                         delta > 0.05f -> " · +${"%.1f".format(delta)} kg"
                         delta < -0.05f -> " · ${"%.1f".format(delta)} kg"
                         else -> " · ±0"
                     }
-                    add(Triple("Gewicht", "${"%.1f".format(kg)} kg${deltaText ?: ""}", headerFg))
+                    // Der Trend steht in der kleineren Zeile, neben der Zahl wurde er abgeschnitten.
+                    add(Triple("Gewicht$deltaText", "${"%.1f".format(kg)} kg", headerFg))
                 }
             }
             Column(

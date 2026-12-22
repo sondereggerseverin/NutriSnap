@@ -9,7 +9,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -22,12 +21,17 @@ fun OfflineBanner(isOnline: Boolean) {
         exit  = slideOutVertically() + fadeOut()
     ) {
         Box(
-            modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.error).padding(vertical = 6.dp),
+            // Unter der Statusleiste statt darüber: Uhrzeit und Akku bleiben lesbar.
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .background(MaterialTheme.colorScheme.error)
+                .padding(vertical = 6.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = "Kein Internet - Offline-Modus aktiv",
-                color = Color.White, fontSize = NutriFont.Body, fontWeight = FontWeight.Medium
+                text = "Kein Internet – Offline-Modus aktiv",
+                color = MaterialTheme.colorScheme.onError, fontSize = NutriFont.Body, fontWeight = FontWeight.Medium
             )
         }
     }

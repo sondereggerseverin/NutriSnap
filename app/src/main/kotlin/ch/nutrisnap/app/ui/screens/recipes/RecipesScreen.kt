@@ -49,6 +49,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -421,11 +423,11 @@ fun RecipesScreen(
                         },
                         label = {
                             Text(
-                                if (favCount > 0) "★ $favCount" else "★ Favoriten",
+                                if (favCount > 0) "★ $favCount" else "★",
                                 fontSize = NutriFont.Small
                             )
                         },
-                        modifier = Modifier.height(30.dp)
+                        modifier = Modifier.height(30.dp).semantics { contentDescription = "Nur Favoriten" }
                     )
                     FilterChip(
                         selected = state.cookedFilter == CookedFilter.NOT_COOKED,

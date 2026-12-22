@@ -159,6 +159,10 @@ class MainActivity : ComponentActivity() {
                         }
                         val networkMonitor = remember { NetworkMonitor(this) }
                         val isOnline by networkMonitor.isOnline.collectAsStateWithLifecycle(initialValue = true)
+                        // Zurück im Netz, während die App offen ist: gleich nachholen.
+                        LaunchedEffect(isOnline) {
+                            if (isOnline) ch.nutrisnap.app.data.supabase.SyncManager.requestSync(this@MainActivity)
+                        }
                         val biometricEnabled by remember {
                             notifDataStore.data
                                 .map<androidx.datastore.preferences.core.Preferences, Boolean?> { it[KEY_BIOMETRIC_LOCK] ?: false }
@@ -195,6 +199,12 @@ class MainActivity : ComponentActivity() {
                         Box(modifier = Modifier.fillMaxSize()) {
                             Column(modifier = Modifier.fillMaxSize()) {
                                 OfflineBanner(isOnline = isOnline)
+                                // Der Balken steht schon unter der Statusleiste, der Inhalt soll den
+                                // Abstand dann nicht ein zweites Mal einrechnen.
+                                Box(
+                                    if (isOnline) Modifier.fillMaxSize()
+                                    else Modifier.fillMaxSize().consumeWindowInsets(WindowInsets.statusBars)
+                                ) {
                                 if (isUnlocked == null) {
                                     Box(Modifier.fillMaxSize())
                                 } else if (isUnlocked == false) {
@@ -214,6 +224,7 @@ class MainActivity : ComponentActivity() {
                                         }
                                     )
                                     }
+                                }
                                 }
                             }
                             // Overlay: nimmt keinen Layout-Platz, schwebt über dem Content

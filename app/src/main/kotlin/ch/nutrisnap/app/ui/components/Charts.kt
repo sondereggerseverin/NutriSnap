@@ -43,7 +43,7 @@ fun BarChart(
     highlightColor: Color = MaterialTheme.colorScheme.primary,
     highlightIndex: Int? = null,
     valueFormatter: (Float) -> String = { if (it > 0f) it.toInt().toString() else "" },
-    /** Zielwert, als Strich über jedem Balken eingezeichnet. */
+    /** Zielwert, als Linie über die ganze Breite eingezeichnet. */
     targetValue: Float? = null,
     targetColor: Color = MaterialTheme.colorScheme.onSurfaceVariant
 ) {
@@ -60,25 +60,25 @@ fun BarChart(
                     Modifier.weight(1f),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    if (v > 0f) {
-                        Text(
-                            valueFormatter(v),
-                            fontSize = NutriFont.Caption,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(Modifier.height(NutriSpacing.xs))
-                    }
+                    // Auch ohne Wert eine Zeile belegen, sonst rutschen Ziellinie und Beschriftung
+                    // leerer Tage gegenüber den anderen nach oben.
+                    Text(
+                        if (v > 0f) valueFormatter(v) else "",
+                        fontSize = NutriFont.Caption,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(NutriSpacing.xs))
                     val barHeight = if (v > 0f) ((v / maxVal) * chartHeight.value).coerceAtLeast(6f).dp else 0.dp
                     Box(
                         Modifier
-                            .fillMaxWidth(0.55f)
+                            .fillMaxWidth()
                             .height(chartHeight)
                     ) {
                         Box(
                             Modifier
                                 .align(Alignment.BottomCenter)
-                                .fillMaxWidth()
+                                .fillMaxWidth(0.55f)
                                 .height(barHeight)
                                 .clip(RoundedCornerShape(topStart = NutriRadius.sm, topEnd = NutriRadius.sm))
                                 .background(
