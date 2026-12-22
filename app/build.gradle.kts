@@ -58,6 +58,15 @@ android {
     buildFeatures { compose = true; buildConfig = true }
 
     buildTypes {
+        debug {
+            // Der CI-Build ist die App auf dem Handy. Als «debuggable» führt Android sie ohne seine
+            // Optimierungen aus, und Compose ruckelt. Lokal bleibt alles wie gewohnt debugbar.
+            if (System.getenv("CI") != null) {
+                isDebuggable = false
+                // Ohne die Emulator-Architekturen x86/x86_64 (59 MB native Bibliotheken).
+                ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+            }
+        }
         release {
             isMinifyEnabled = true
             // R8 entfernt ungenutzte Klassen bereits; ohne Resource-Shrinking bleiben
@@ -80,6 +89,8 @@ android {
     }
 
     packaging {
+        // Native Bibliotheken gepackt ausliefern: kleinerer Download, entpackt wird beim Installieren.
+        jniLibs { useLegacyPackaging = true }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
             excludes += "META-INF/INDEX.LIST"
@@ -135,10 +146,9 @@ dependencies {
     implementation(libs.androidx.health.connect)
     implementation(libs.supabase.auth)
     implementation(libs.supabase.postgrest)
-    implementation(libs.supabase.realtime)
     implementation(libs.ktor.client.android)
     // Feature 6: PDF-Wochen-/Monatsreport
-    implementation("com.itextpdf:itext7-core:7.2.5") {
+    implementation("com.itextpdf:layout:7.2.5") {
         exclude(group = "org.bouncycastle")
     }
     debugImplementation(libs.androidx.ui.tooling)

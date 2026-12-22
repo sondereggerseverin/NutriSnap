@@ -73,6 +73,7 @@ jobs:
             --ks-key-alias nutrisnap-debug \
             $UNSIGNED
           echo "APK signed with stable keystore"
+          echo "**APK:** $(( $(stat -c %s $UNSIGNED) / 1000000 )) MB" >> "$GITHUB_STEP_SUMMARY"
       - name: Upload errors to repo
         if: failure() && github.ref == 'refs/heads/main'
         env:

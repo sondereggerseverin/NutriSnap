@@ -5,7 +5,6 @@ import io.github.jan.supabase.annotations.SupabaseExperimental
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
-import io.github.jan.supabase.realtime.Realtime
 import io.github.jan.supabase.serializer.KotlinXSerializer
 import kotlinx.serialization.json.Json
 
@@ -42,6 +41,5 @@ object SupabaseClient {
             // sondern eine leere Liste, und der Abgleich hielte die Cloud für leer.
             requireValidSession = true
         }
-        install(Realtime)
     }
 }
