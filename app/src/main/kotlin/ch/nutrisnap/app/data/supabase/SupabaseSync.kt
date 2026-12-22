@@ -1,5 +1,6 @@
 package ch.nutrisnap.app.data.supabase
 
+import ch.nutrisnap.app.data.db.UserProfileEntity
 import ch.nutrisnap.app.data.model.CustomFoodItem
 import ch.nutrisnap.app.data.model.DiaryEntry
 import ch.nutrisnap.app.data.model.MealType
@@ -8,6 +9,7 @@ import ch.nutrisnap.app.data.model.WeightEntry
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
+import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -146,6 +148,8 @@ data class HealthDailyDto(
 //   user_profiles:  UNIQUE (user_id)
 
 object SupabaseSync {
+    private const val PAGE_SIZE = 1000
+
 
     private val sb get() = SupabaseClient.client
     private fun userId() = sb.auth.currentUserOrNull()?.id
@@ -157,6 +161,34 @@ object SupabaseSync {
             kotlinx.coroutines.delay(250)
         }
         return userId()
+    }
+
+    private suspend fun requireUserId(what: String): String =
+        userIdReady() ?: error("Keine Session – $what")
+
+    /**
+     * Holt alle Zeilen des Nutzers seitenweise. PostgREST schneidet eine Antwort je nach
+     * Projekteinstellung ab (Standard: 1000 Zeilen), ohne einen Fehler zu melden – der Rest galt dann
+     * als «fehlt in der Cloud» und wurde bei jedem App-Wechsel neu hochgeladen.
+     * [orderBy] muss eindeutig sein, sonst überspringen oder doppeln die Seiten Zeilen.
+     */
+    private suspend inline fun <reified T : Any> fetchAll(
+        table: String,
+        orderBy: String,
+        columns: Columns = Columns.ALL
+    ): List<T> {
+        val uid = requireUserId("$table nicht geladen")
+        val rows = mutableListOf<T>()
+        while (true) {
+            val from = rows.size.toLong()
+            val page = sb.postgrest[table].select(columns) {
+                filter { eq("user_id", uid) }
+                order(orderBy, Order.ASCENDING)
+                range(from, from + PAGE_SIZE - 1)
+            }.decodeList<T>()
+            rows += page
+            if (page.size < PAGE_SIZE) return rows
+        }
     }
 
     // ── Diary ────────────────────────────────────────────────────────────
@@ -207,44 +239,27 @@ object SupabaseSync {
     }
 
     /** Fetch all remote diary entries for the current user. */
-    suspend fun fetchDiaryEntries(): List<DiaryEntryDto> {
-        val uid = userId() ?: return emptyList()
-        return sb.postgrest["diary_entries"].select {
-            filter { eq("user_id", uid) }
-        }.decodeList()
-    }
+    suspend fun fetchDiaryEntries(): List<DiaryEntryDto> = fetchAll("diary_entries", orderBy = "id")
 
     /** local_ids, die die Cloud für diesen Nutzer schon kennt. */
-    suspend fun fetchDiaryLocalIds(): Set<Long> {
-        val uid = userId() ?: return emptySet()
-        return sb.postgrest["diary_entries"].select(Columns.list("local_id")) {
-            filter { eq("user_id", uid) }
-        }.decodeList<LocalIdRow>().mapNotNullTo(mutableSetOf()) { it.localId }
-    }
+    suspend fun fetchDiaryLocalIds(): Set<Long> =
+        fetchAll<LocalIdRow>("diary_entries", orderBy = "id", columns = Columns.list("local_id"))
+            .mapNotNullTo(mutableSetOf()) { it.localId }
 
-    suspend fun fetchRecipeLocalIds(): Set<Long> {
-        val uid = userId() ?: return emptySet()
-        return sb.postgrest["recipes"].select(Columns.list("local_id")) {
-            filter { eq("user_id", uid) }
-        }.decodeList<LocalIdRow>().mapNotNullTo(mutableSetOf()) { it.localId }
-    }
+    suspend fun fetchRecipeLocalIds(): Set<Long> =
+        fetchAll<LocalIdRow>("recipes", orderBy = "id", columns = Columns.list("local_id"))
+            .mapNotNullTo(mutableSetOf()) { it.localId }
 
-    suspend fun fetchCustomFoodLocalIds(): Set<Long> {
-        val uid = userId() ?: return emptySet()
-        return sb.postgrest["custom_foods"].select(Columns.list("local_id")) {
-            filter { eq("user_id", uid) }
-        }.decodeList<LocalIdRow>().mapNotNullTo(mutableSetOf()) { it.localId }
-    }
+    suspend fun fetchCustomFoodLocalIds(): Set<Long> =
+        fetchAll<LocalIdRow>("custom_foods", orderBy = "id", columns = Columns.list("local_id"))
+            .mapNotNullTo(mutableSetOf()) { it.localId }
 
-    suspend fun fetchWeightDates(): Set<String> {
-        val uid = userId() ?: return emptySet()
-        return sb.postgrest["weight_entries"].select(Columns.list("date_str")) {
-            filter { eq("user_id", uid) }
-        }.decodeList<DateStrRow>().mapTo(mutableSetOf()) { it.dateStr }
-    }
+    suspend fun fetchWeightDates(): Set<String> =
+        fetchAll<DateStrRow>("weight_entries", orderBy = "date_str", columns = Columns.list("date_str"))
+            .mapTo(mutableSetOf()) { it.dateStr }
 
     suspend fun linkDiaryLocalId(remoteId: Long, localId: Long) {
-        val uid = userId() ?: return
+        val uid = requireUserId("Eintrag nicht verknüpft")
         sb.postgrest["diary_entries"].update(LocalIdPatch(localId)) {
             filter {
                 eq("id", remoteId)
@@ -255,7 +270,7 @@ object SupabaseSync {
 
     // ── Recipes ──────────────────────────────────────────────────────────
     suspend fun upsertRecipe(recipe: Recipe) {
-        val uid = userIdReady() ?: return
+        val uid = requireUserId("Rezept nicht gespeichert")
         sb.postgrest["recipes"].upsert(
             RecipeDto(
                 userId = uid,
@@ -281,7 +296,7 @@ object SupabaseSync {
     }
 
     suspend fun deleteRecipe(localId: Long) {
-        val uid = userId() ?: return
+        val uid = requireUserId("Rezept nicht gelöscht")
         sb.postgrest["recipes"].delete {
             filter {
                 eq("user_id", uid)
@@ -291,15 +306,10 @@ object SupabaseSync {
     }
 
     /** Fetch all remote recipes for the current user. */
-    suspend fun fetchRecipes(): List<RecipeDto> {
-        val uid = userId() ?: return emptyList()
-        return sb.postgrest["recipes"].select {
-            filter { eq("user_id", uid) }
-        }.decodeList()
-    }
+    suspend fun fetchRecipes(): List<RecipeDto> = fetchAll("recipes", orderBy = "id")
 
     suspend fun linkRecipeLocalId(remoteId: Long, localId: Long) {
-        val uid = userId() ?: return
+        val uid = requireUserId("Rezept nicht verknüpft")
         sb.postgrest["recipes"].update(LocalIdPatch(localId)) {
             filter {
                 eq("id", remoteId)
@@ -314,7 +324,7 @@ object SupabaseSync {
      * Supabase-Tabelle: custom_foods mit UNIQUE (user_id, local_id).
      */
     suspend fun upsertCustomFood(food: CustomFoodItem) {
-        val uid = userIdReady() ?: return
+        val uid = requireUserId("Lebensmittel nicht gespeichert")
         sb.postgrest["custom_foods"].upsert(
             CustomFoodDto(
                 userId = uid,
@@ -335,7 +345,7 @@ object SupabaseSync {
     }
 
     suspend fun deleteCustomFood(localId: Int) {
-        val uid = userId() ?: return
+        val uid = requireUserId("Lebensmittel nicht gelöscht")
         sb.postgrest["custom_foods"].delete {
             filter {
                 eq("user_id", uid)
@@ -345,23 +355,18 @@ object SupabaseSync {
     }
 
     /** Fetch all remote custom foods for the current user. */
-    suspend fun fetchCustomFoods(): List<CustomFoodDto> {
-        val uid = userId() ?: return emptyList()
-        return sb.postgrest["custom_foods"].select {
-            filter { eq("user_id", uid) }
-        }.decodeList()
-    }
+    suspend fun fetchCustomFoods(): List<CustomFoodDto> = fetchAll("custom_foods", orderBy = "id")
 
     // ── Weight ───────────────────────────────────────────────────────────
     suspend fun upsertWeight(entry: WeightEntry) {
-        val uid = userIdReady() ?: return
+        val uid = requireUserId("Gewicht nicht gespeichert")
         sb.postgrest["weight_entries"].upsert(
             WeightEntryDto(userId = uid, dateStr = entry.dateStr, weightKg = entry.weightKg)
         ) { onConflict = "user_id,date_str" }
     }
 
     suspend fun deleteWeight(dateStr: String) {
-        val uid = userId() ?: return
+        val uid = requireUserId("Gewicht nicht gelöscht")
         sb.postgrest["weight_entries"].delete {
             filter {
                 eq("user_id", uid)
@@ -371,53 +376,34 @@ object SupabaseSync {
     }
 
     /** Fetch all remote weight entries for the current user. */
-    suspend fun fetchWeightEntries(): List<WeightEntryDto> {
-        val uid = userId() ?: return emptyList()
-        return sb.postgrest["weight_entries"].select {
-            filter { eq("user_id", uid) }
-        }.decodeList()
-    }
+    suspend fun fetchWeightEntries(): List<WeightEntryDto> = fetchAll("weight_entries", orderBy = "date_str")
 
     // ── User Profile ─────────────────────────────────────────────────────
-    suspend fun upsertUserProfile(
-        weightKg: Float,
-        heightCm: Int,
-        ageYears: Int,
-        dailyCalorieGoal: Int,
-        proteinGoalG: Float,
-        carbsGoalG: Float,
-        fatGoalG: Float,
-        activityFactor: Float,
-        sex: String,
-        birthDateStr: String? = null,
-        fitnessGoal: String? = null,
-        targetWeightKg: Float? = null,
-        weeklyTargetLossKg: Float? = null
-    ) {
-        val uid = userId() ?: return
+    suspend fun upsertUserProfile(profile: UserProfileEntity) {
+        val uid = requireUserId("Profil nicht gespeichert")
         sb.postgrest["user_profiles"].upsert(
             UserProfileDto(
                 userId = uid,
-                weightKg = weightKg,
-                heightCm = heightCm,
-                ageYears = ageYears,
-                dailyCalorieGoal = dailyCalorieGoal,
-                proteinGoalG = proteinGoalG,
-                carbsGoalG = carbsGoalG,
-                fatGoalG = fatGoalG,
-                activityFactor = activityFactor,
-                sex = sex,
-                birthDateStr = birthDateStr,
-                fitnessGoal = fitnessGoal,
-                targetWeightKg = targetWeightKg,
-                weeklyTargetLossKg = weeklyTargetLossKg
+                weightKg = profile.weightKg,
+                heightCm = profile.heightCm,
+                ageYears = profile.ageYears,
+                dailyCalorieGoal = profile.dailyCalorieGoal,
+                proteinGoalG = profile.proteinGoalG,
+                carbsGoalG = profile.carbsGoalG,
+                fatGoalG = profile.fatGoalG,
+                activityFactor = profile.activityFactor,
+                sex = profile.sex,
+                birthDateStr = profile.birthDateStr,
+                fitnessGoal = profile.fitnessGoal,
+                targetWeightKg = profile.targetWeightKg,
+                weeklyTargetLossKg = profile.weeklyTargetLossKg
             )
         ) { onConflict = "user_id" }
     }
 
     /** Fetch the remote profile row for the current user, if any. */
     suspend fun fetchUserProfile(): UserProfileDto? {
-        val uid = userId() ?: return null
+        val uid = requireUserId("Profil nicht geladen")
         return sb.postgrest["user_profiles"].select {
             filter { eq("user_id", uid) }
         }.decodeSingleOrNull()
@@ -445,7 +431,7 @@ object SupabaseSync {
     /** Verlinkt eine bestehende Remote-custom_food-Zeile mit der neu erzeugten lokalen ID.
      *  Verhindert Duplikate beim naechsten Sync (analog zu linkDiaryLocalId). */
     suspend fun linkCustomFoodLocalId(remoteId: Long, localId: Int) {
-        val uid = userId() ?: return
+        val uid = requireUserId("Lebensmittel nicht verknüpft")
         sb.postgrest["custom_foods"].update(
             mapOf("local_id" to localId)
         ) {

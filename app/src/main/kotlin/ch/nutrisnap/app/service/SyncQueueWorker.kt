@@ -36,7 +36,7 @@ class SyncQueueWorker(
         val remaining = runCatching { SyncOutbox.drain(db) }
             .onFailure { Log.e(TAG, "Outbox-Durchlauf abgebrochen", it) }
             .getOrElse { return Result.retry() }
-        SyncStatusHolder.setPending(remaining)
+        runCatching { SyncStatusHolder.setPending(db.syncQueueDao().failedCountOnce()) }
         return if (remaining > 0) Result.retry() else Result.success()
     }
 
@@ -57,40 +57,42 @@ class SyncQueueWorker(
         }
 
         /**
-         * Merkt eine fehlgeschlagene Operation dauerhaft vor und plant den Worker.
+         * Merkt eine Änderung dauerhaft vor, bevor sie gesendet wird.
          * Die Repositories kennen dadurch weder Datenbank-Instanz noch WorkManager.
+         * @return Queue-ID, oder null wenn die App noch nicht initialisiert ist
          */
-        fun enqueue(
-            entity: SyncEntity,
-            operation: SyncOperation,
-            localId: String,
-            error: String?
-        ) {
+        suspend fun record(entity: SyncEntity, operation: SyncOperation, localId: String): Long? {
+            val ctx = appContext ?: return null
+            return runCatching { SyncOutbox.record(NutriDatabase.getInstance(ctx), entity, operation, localId) }
+                .onFailure { Log.e(TAG, "Outbox-Eintrag fehlgeschlagen", it) }
+                .getOrNull()
+        }
+
+        /** false: bereits gesendet oder durch eine neuere Änderung am selben Datensatz ersetzt. */
+        suspend fun isQueued(queueId: Long): Boolean {
+            val ctx = appContext ?: return true
+            return NutriDatabase.getInstance(ctx).syncQueueDao().exists(queueId)
+        }
+
+        /** Direkter Push war erfolgreich. */
+        suspend fun complete(queueId: Long) {
             val ctx = appContext ?: return
-            scope.launch {
-                runCatching {
-                    val db = NutriDatabase.getInstance(ctx)
-                    SyncOutbox.enqueue(db, entity, operation, localId, error)
-                    SyncStatusHolder.setPending(db.syncQueueDao().pendingCountOnce())
-                }.onFailure { Log.e(TAG, "Outbox-Eintrag fehlgeschlagen", it) }
-                schedule(ctx)
+            runCatching {
+                val dao = NutriDatabase.getInstance(ctx).syncQueueDao()
+                dao.deleteById(queueId)
+                SyncStatusHolder.setPending(dao.failedCountOnce())
             }
         }
 
-        /**
-         * Direkter Push war erfolgreich: eine eventuell noch vorgemerkte Operation für
-         * denselben Datensatz ist damit erledigt. Ohne das zeigt der Chip „1 wartet",
-         * bis der Worker das Nächste Mal läuft.
-         */
-        fun markSynced(entity: SyncEntity, operation: SyncOperation, localId: String) {
+        /** Direkter Push endgültig gescheitert: ab jetzt übernimmt der Worker. */
+        suspend fun fail(queueId: Long, message: String) {
             val ctx = appContext ?: return
-            scope.launch {
-                runCatching {
-                    val db = NutriDatabase.getInstance(ctx)
-                    db.syncQueueDao().deleteFor(entity.name, localId, operation.name)
-                    SyncStatusHolder.setPending(db.syncQueueDao().pendingCountOnce())
-                }
-            }
+            runCatching {
+                val dao = NutriDatabase.getInstance(ctx).syncQueueDao()
+                dao.markFailed(queueId, attempts = 1, error = message, nextAttemptAt = 0L)
+                SyncStatusHolder.setPending(dao.failedCountOnce())
+            }.onFailure { Log.e(TAG, "Outbox-Eintrag konnte nicht aktualisiert werden", it) }
+            schedule(ctx)
         }
 
         /** Nach einem Erfolg oder beim Start: Zähler im Sync-Chip nachziehen. */
@@ -99,7 +101,7 @@ class SyncQueueWorker(
             scope.launch {
                 runCatching {
                     SyncStatusHolder.setPending(
-                        NutriDatabase.getInstance(ctx).syncQueueDao().pendingCountOnce()
+                        NutriDatabase.getInstance(ctx).syncQueueDao().failedCountOnce()
                     )
                 }
             }

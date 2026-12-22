@@ -3,12 +3,16 @@ package ch.nutrisnap.app.data.supabase
 import android.util.Log
 import ch.nutrisnap.app.data.db.NutriDatabase
 import ch.nutrisnap.app.data.db.UserProfileEntity
+import ch.nutrisnap.app.data.db.entity.SyncEntity
+import ch.nutrisnap.app.data.db.entity.SyncOperation
 import ch.nutrisnap.app.data.model.CustomFoodItem
-import ch.nutrisnap.app.data.model.DiaryEntry
-import ch.nutrisnap.app.data.model.MealType
 import ch.nutrisnap.app.data.model.Recipe
 import ch.nutrisnap.app.data.model.WeightEntry
 import ch.nutrisnap.app.data.repository.Sex
+import ch.nutrisnap.app.data.repository.pushSafely
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withContext
 
 /**
  * Pulls rows created on the web app (or another device) down into the local
@@ -24,7 +28,8 @@ object SyncManager {
      * Wird nach Login / Resume aufgerufen, damit selbst getrackte Einträge nicht nur lokal bleiben
      * und nach Reinstall wieder per Pull verfügbar sind.
      */
-    suspend fun pushAllLocal(db: NutriDatabase) {
+    /** @return true, wenn das Profil in der Cloud dem lokalen Stand entspricht. */
+    suspend fun pushAllLocal(db: NutriDatabase): Boolean {
         SyncStatusHolder.opStarted()
         var firstError: String? = null
         fun noteFailure(label: String, t: Throwable) {
@@ -40,22 +45,26 @@ object SyncManager {
         // Zuerst die Outbox: dort stehen die Änderungen, die bereits einmal nicht
         // durchkamen – sie sollen nicht hinter einem Voll-Push verhungern.
         runCatching { SyncOutbox.drain(db) }
-            .onSuccess { SyncStatusHolder.setPending(it) }
             .onFailure { noteFailure("sync_queue", it) }
         runCatching { pushDiary(db) }.onFailure { noteFailure("diary_entries", it) }
         runCatching { pushRecipes(db) }.onFailure { noteFailure("recipes", it) }
         runCatching { pushCustomFoods(db) }.onFailure { noteFailure("custom_foods", it) }
         runCatching { pushWeight(db) }.onFailure { noteFailure("weight_entries", it) }
-        runCatching { pushUserProfile(db) }.onFailure { noteFailure("user_profiles", it) }
-        runCatching { SyncStatusHolder.setPending(db.syncQueueDao().pendingCountOnce()) }
+        val profilePushed = runCatching { pushUserProfile(db) }
+            .onFailure { noteFailure("user_profiles", it) }
+            .isSuccess
+        runCatching { SyncStatusHolder.setPending(db.syncQueueDao().failedCountOnce()) }
         if (firstError != null) SyncStatusHolder.opFailed(firstError)
         else SyncStatusHolder.opSucceeded()
+        return profilePushed
     }
 
     private const val PULL_MIN_INTERVAL_MS = 5 * 60_000L
 
     @Volatile
     private var lastPullAt = 0L
+
+    private val syncMutex = Mutex()
 
     /**
      * Einstieg aus `ON_RESUME`. Der Pull holt alle Tagebuchzeilen des Nutzers und
@@ -65,11 +74,18 @@ object SyncManager {
      * Resume, er kostet nach dem Umbau nur noch einen Request pro Tabelle.
      */
     suspend fun syncOnResume(db: NutriDatabase) {
-        pushAllLocal(db)
-        val now = System.currentTimeMillis()
-        if (now - lastPullAt < PULL_MIN_INTERVAL_MS) return
-        lastPullAt = now
-        pullAll(db)
+        // Zwei gleichzeitige Läufe (schneller App-Wechsel) würden Web-Zeilen doppelt anlegen.
+        if (!syncMutex.tryLock()) return
+        try {
+            val profilePushed = pushAllLocal(db)
+            val now = System.currentTimeMillis()
+            if (now - lastPullAt < PULL_MIN_INTERVAL_MS) return
+            // Nur ein vollständiger Pull startet die Wartezeit, sonst blockiert ein Netzfehler
+            // den nächsten Versuch fünf Minuten lang.
+            if (pullAll(db, includeProfile = profilePushed)) lastPullAt = now
+        } finally {
+            syncMutex.unlock()
+        }
     }
 
     /** Ein Eintrag-Fehler soll den Rest nicht abbrechen; echte Fehler werden geworfen. */
@@ -133,24 +149,15 @@ object SyncManager {
 
     private suspend fun pushUserProfile(db: NutriDatabase) {
         val local = db.userProfileDao().get() ?: return
-        SupabaseSync.upsertUserProfile(
-            weightKg = local.weightKg,
-            heightCm = local.heightCm,
-            ageYears = local.ageYears,
-            dailyCalorieGoal = local.dailyCalorieGoal,
-            proteinGoalG = local.proteinGoalG,
-            carbsGoalG = local.carbsGoalG,
-            fatGoalG = local.fatGoalG,
-            activityFactor = local.activityFactor,
-            sex = local.sex,
-            birthDateStr = local.birthDateStr,
-            fitnessGoal = local.fitnessGoal,
-            targetWeightKg = local.targetWeightKg,
-            weeklyTargetLossKg = local.weeklyTargetLossKg
-        )
+        SupabaseSync.upsertUserProfile(local)
     }
 
-    suspend fun pullAll(db: NutriDatabase) {
+    /**
+     * @param includeProfile false, wenn das lokale Profil gerade nicht hochgeladen werden konnte:
+     *   der Pull würde neue lokale Ziele mit dem alten Cloud-Stand überschreiben.
+     * @return true, wenn alle Tabellen fehlerfrei geladen wurden
+     */
+    suspend fun pullAll(db: NutriDatabase, includeProfile: Boolean = true): Boolean {
         SyncStatusHolder.opStarted()
         var firstError: String? = null
         fun notePullFailure(label: String, t: Throwable) {
@@ -164,12 +171,9 @@ object SyncManager {
             }
         }
         runCatching { pullDiary(db) }.onFailure { notePullFailure("diary_entries", it) }
-        runCatching {
-            val n = ch.nutrisnap.app.data.repository.DiaryRepository(db).deduplicateEntries()
-            if (n > 0) Log.i("NutriSync", "Diary-Dedup nach Pull: $n entfernt")
-        }.onFailure {
-            Log.e("NutriSync", "Diary-Dedup fehlgeschlagen: ${it.message}", it)
-        }
+        // Bewusst keine automatische Duplikat-Bereinigung im Tagebuch: sie löschte zwei absichtlich
+        // gleiche Einträge (zweimal derselbe Kaffee) lokal und in der Cloud. Der Pull legt über
+        // die local_id keine Kopien mehr an, siehe [DiaryPullPlan].
         runCatching { pullRecipes(db) }.onFailure { notePullFailure("recipes", it) }
         runCatching {
             val n = deduplicateRecipesLocal(db)
@@ -178,10 +182,11 @@ object SyncManager {
             Log.e("NutriSync", "Rezept-Dedup fehlgeschlagen: ${it.message}", it)
         }
         runCatching { pullWeight(db) }.onFailure { notePullFailure("weight_entries", it) }
-        runCatching { pullUserProfile(db) }.onFailure { notePullFailure("user_profiles", it) }
+        if (includeProfile) runCatching { pullUserProfile(db) }.onFailure { notePullFailure("user_profiles", it) }
         runCatching { pullCustomFoods(db) }.onFailure { notePullFailure("custom_foods", it) }
         if (firstError != null) SyncStatusHolder.opFailed(firstError)
         else SyncStatusHolder.opSucceeded()
+        return firstError == null
     }
 
     /**
@@ -197,29 +202,14 @@ object SyncManager {
         if (remote == null) {
             // Kein Remote-Profil (erster Sync für diesen Nutzer) - lokalen Stand hochladen.
             val local = dao.get() ?: return
-            SupabaseSync.upsertUserProfile(
-                weightKg = local.weightKg,
-                heightCm = local.heightCm,
-                ageYears = local.ageYears,
-                dailyCalorieGoal = local.dailyCalorieGoal,
-                proteinGoalG = local.proteinGoalG,
-                carbsGoalG = local.carbsGoalG,
-                fatGoalG = local.fatGoalG,
-                activityFactor = local.activityFactor,
-                sex = local.sex,
-                birthDateStr = local.birthDateStr,
-                fitnessGoal = local.fitnessGoal,
-                targetWeightKg = local.targetWeightKg,
-                weeklyTargetLossKg = local.weeklyTargetLossKg
-            )
+            SupabaseSync.upsertUserProfile(local)
             return
         }
-        // applianceModel gibt es (noch) nicht in Supabase (UserProfileDto hat kein Feld dafür) -
-        // ohne diesen Erhalt würde jeder Remote-Pull das lokal hinterlegte Gerät auf "" zurücksetzen.
-        // Ist ohnehin geräte-/küchenspezifisch, macht als Cloud-Sync-Feld wenig Sinn.
-        val localApplianceModel = dao.get()?.applianceModel ?: ""
+        // Auf dem lokalen Stand aufsetzen: applianceModel und lastPrognosisDateStr gibt es nur
+        // lokal, ein neu gebautes Entity würde sie bei jedem Pull leeren.
+        val local = dao.get() ?: UserProfileEntity()
         dao.upsert(
-            UserProfileEntity(
+            local.copy(
                 weightKg = remote.weightKg,
                 heightCm = remote.heightCm,
                 ageYears = remote.ageYears,
@@ -229,9 +219,8 @@ object SyncManager {
                 fatGoalG = remote.fatGoalG,
                 activityFactor = remote.activityFactor,
                 sex = runCatching { Sex.valueOf(remote.sex) }.getOrDefault(Sex.UNSPECIFIED).name,
-                applianceModel = localApplianceModel,
                 birthDateStr = remote.birthDateStr,
-                fitnessGoal = remote.fitnessGoal ?: "MAINTAIN",
+                fitnessGoal = remote.fitnessGoal ?: local.fitnessGoal,
                 targetWeightKg = remote.targetWeightKg,
                 weeklyTargetLossKg = remote.weeklyTargetLossKg
             )
@@ -241,86 +230,26 @@ object SyncManager {
     private suspend fun pullDiary(db: NutriDatabase) {
         val dao = db.diaryDao()
         val remoteRows = SupabaseSync.fetchDiaryEntries()
-        // Inhaltliche Fingerprints bereits lokal vorhandener Einträge — verhindert
-        // dass Sync-Pull bei fehlendem/fehlerhaftem local_id immer neue Kopien anlegt.
-        val localFingerprints = dao.getAllOnce()
-            .map { ch.nutrisnap.app.data.repository.DiaryRepository.contentFingerprint(it) }
-            .toMutableSet()
-
-        for (row in remoteRows) {
-            val mealType = runCatching { MealType.valueOf(row.mealType) }.getOrDefault(MealType.SNACK)
-            val fingerprint = listOf(
-                row.dateStr,
-                mealType.name,
-                row.foodName.trim().lowercase(),
-                "%.1f".format(row.amountGrams),
-                "%.0f".format(row.calories)
-            ).joinToString("|")
-
-            if (row.localId != null) {
-                val existing = dao.getById(row.localId)
-                if (existing == null) {
-                    // Nur anlegen, wenn derselbe Inhalt lokal noch nicht existiert
-                    if (fingerprint in localFingerprints) continue
-                    dao.insert(
-                        DiaryEntry(
-                            id = row.localId,
-                            foodItemId = row.foodItemId
-                                ?: ch.nutrisnap.app.data.model.MANUAL_FOOD_ITEM_ID,
-                            foodName = row.foodName,
-                            amountGrams = row.amountGrams,
-                            mealType = mealType,
-                            dateStr = row.dateStr,
-                            calories = row.calories,
-                            protein = row.protein,
-                            carbs = row.carbs,
-                            fat = row.fat,
-                            fiber = row.fiber ?: 0f,
-                            sugar = row.sugar ?: 0f,
-                            saturatedFat = row.saturatedFat ?: 0f,
-                            salt = row.salt ?: 0f,
-                            sodium = row.sodium ?: 0f,
-                            sortOrder = row.sortOrder ?: 0,
-                            recipeGrams = row.recipeGrams,
-                            matchedRecipeId = row.matchedRecipeId,
-                            matchedCustomFoodId = row.matchedCustomFoodId,
-                            snapshotImageUrl = row.snapshotImageUrl
-                        )
-                    )
-                    localFingerprints.add(fingerprint)
-                }
-            } else {
-                // Web-Zeile ohne local_id: nicht erneut einfügen, wenn Inhalt schon lokal da ist
-                if (fingerprint in localFingerprints) {
-                    // Optional: bestehenden lokalen Eintrag zurückverlinken, falls möglich
-                    continue
-                }
-                val newId = dao.insert(
-                    DiaryEntry(
-                        foodItemId = row.foodItemId
-                            ?: ch.nutrisnap.app.data.model.MANUAL_FOOD_ITEM_ID,
-                        foodName = row.foodName,
-                        amountGrams = row.amountGrams,
-                        mealType = mealType,
-                        dateStr = row.dateStr,
-                        calories = row.calories,
-                        protein = row.protein,
-                        carbs = row.carbs,
-                        fat = row.fat,
-                        fiber = row.fiber ?: 0f,
-                        sugar = row.sugar ?: 0f,
-                        saturatedFat = row.saturatedFat ?: 0f,
-                        salt = row.salt ?: 0f,
-                        sodium = row.sodium ?: 0f,
-                        sortOrder = row.sortOrder ?: 0,
-                        recipeGrams = row.recipeGrams,
-                        matchedRecipeId = row.matchedRecipeId,
-                        matchedCustomFoodId = row.matchedCustomFoodId,
-                        snapshotImageUrl = row.snapshotImageUrl
-                    )
-                )
-                localFingerprints.add(fingerprint)
-                if (row.id != null) SupabaseSync.linkDiaryLocalId(row.id, newId)
+        // Erst nach dem Laden lesen, damit Löschungen während des Downloads mitzählen.
+        val plan = DiaryPullPlan.build(
+            local = dao.getAllOnce(),
+            remote = remoteRows,
+            blockedLocalIds = SyncOutbox.protectedLocalIds(db, SyncEntity.DIARY)
+                .mapNotNullTo(HashSet()) { it.toLongOrNull() }
+        )
+        plan.insert.forEach { dao.insert(it) }
+        for ((remoteId, localId) in plan.linkOnly) {
+            pushOne("link diary $localId") { SupabaseSync.linkDiaryLocalId(remoteId, localId) }
+        }
+        for (row in plan.insertAndLink) {
+            val remoteId = row.id ?: continue
+            val newId = dao.insert(row.toEntry(0L))
+            try {
+                SupabaseSync.linkDiaryLocalId(remoteId, newId)
+            } catch (t: Throwable) {
+                // Ohne Verknüpfung entstünde beim nächsten Lauf eine Kopie – lieber neu versuchen.
+                withContext(NonCancellable) { dao.getById(newId)?.let { dao.delete(it) } }
+                throw t
             }
         }
     }
@@ -334,6 +263,7 @@ object SyncManager {
             .toMutableSet()
         // localId → schon gesehen (verhindert Doppel-Insert bei kaputten Remote-Daten)
         val seenLocalIds = mutableSetOf<Long>()
+        val protectedIds = SyncOutbox.protectedLocalIds(db, SyncEntity.RECIPE)
 
         for (row in remoteRows) {
             val fp = ch.nutrisnap.app.data.repository.RecipeRepository.contentFingerprint(
@@ -364,6 +294,8 @@ object SyncManager {
             )
 
             if (row.localId != null) {
+                // Lokal gelöscht, Cloud-Löschung steht noch aus: nicht zurückholen.
+                if (row.localId.toString() in protectedIds) continue
                 if (row.localId in seenLocalIds) continue
                 seenLocalIds.add(row.localId)
                 val existing = dao.getById(row.localId)
@@ -416,7 +348,7 @@ object SyncManager {
         }
         for (r in toDelete) {
             dao.delete(r)
-            runCatching { SupabaseSync.deleteRecipe(r.id) }
+            pushSafely(SyncEntity.RECIPE, SyncOperation.DELETE, r.id.toString()) { SupabaseSync.deleteRecipe(r.id) }
         }
         return toDelete.size
     }
@@ -424,7 +356,10 @@ object SyncManager {
     private suspend fun pullWeight(db: NutriDatabase) {
         val dao = db.weightDao()
         val remoteRows = SupabaseSync.fetchWeightEntries()
+        val protectedDates = SyncOutbox.protectedLocalIds(db, SyncEntity.WEIGHT)
         for (row in remoteRows) {
+            // Lokale Korrektur oder Löschung ist neuer als der Cloud-Stand.
+            if (row.dateStr in protectedDates) continue
             // weight_entries uses dateStr as the primary key, so a plain upsert
             // (REPLACE on conflict) is enough — no local_id linking needed.
             val existing = dao.getByDate(row.dateStr)
@@ -443,7 +378,9 @@ object SyncManager {
     private suspend fun pullCustomFoods(db: NutriDatabase) {
         val dao = db.customFoodDao()
         val remoteRows = SupabaseSync.fetchCustomFoods()
+        val protectedIds = SyncOutbox.protectedLocalIds(db, SyncEntity.CUSTOM_FOOD)
         for (row in remoteRows) {
+            if (row.localId != null && row.localId.toString() in protectedIds) continue
             if (row.localId != null) {
                 val existing = dao.getById(row.localId.toInt())
                 if (existing == null) {

@@ -109,13 +109,8 @@ class UserProfileRepository(private val db: NutriDatabase) {
 
     suspend fun update(profile: UserProfile) = withContext(Dispatchers.IO) {
         db.userProfileDao().upsert(profile.toEntity())
-        pushSafely {
-            SupabaseSync.upsertUserProfile(
-                weightKg = profile.weightKg, heightCm = profile.heightCm, ageYears = profile.ageYears,
-                dailyCalorieGoal = profile.dailyCalorieGoal, proteinGoalG = profile.proteinGoalG,
-                carbsGoalG = profile.carbsGoalG, fatGoalG = profile.fatGoalG,
-                activityFactor = profile.activityFactor, sex = profile.sex.name
-            )
-        }
+        // Ganze Zeile senden: vorher fehlten Geburtsdatum, Ziel-Art, Zielgewicht und Wochenziel,
+        // und der nächste Pull setzte sie lokal zurück (z. B. «Abnehmen» → «Halten»).
+        pushSafely { SupabaseSync.upsertUserProfile(profile.toEntity()) }
     }
 }

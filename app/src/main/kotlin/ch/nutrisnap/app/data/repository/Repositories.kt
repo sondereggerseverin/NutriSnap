@@ -13,6 +13,7 @@ import ch.nutrisnap.app.data.model.*
 import ch.nutrisnap.app.data.db.entity.SyncEntity
 import ch.nutrisnap.app.data.db.entity.SyncOperation
 import ch.nutrisnap.app.data.supabase.SupabaseSync
+import ch.nutrisnap.app.data.supabase.SyncOutbox
 import ch.nutrisnap.app.data.supabase.SyncStatusHolder
 import ch.nutrisnap.app.service.SyncQueueWorker
 import ch.nutrisnap.app.data.db.FoodSearchIndex
@@ -27,6 +28,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import java.time.LocalDate
 
 /** Fire-and-forget scope for pushing local changes to Supabase. Local save
@@ -82,11 +84,10 @@ internal fun humanizeSyncError(raw: String?): String {
  * Banner nur bei finalem Fehler — kein Dauer-„Synchronisiert…“ pro Tipp.
  * Duplicate-Key / Unique-Konflikt = Daten schon in Cloud → still OK.
  *
- * Scheitert der Push endgültig, landet die Operation in der Outbox
- * ([ch.nutrisnap.app.data.supabase.SyncOutbox]) und wird vom
- * [SyncQueueWorker] wiederholt, sobald wieder Netz da ist – auch nach einem
- * App-Neustart. Vorher war die Änderung nach diesen ~2,4 s verloren und wurde
- * erst beim nächsten Voll-Sync zufällig mitgenommen.
+ * Die Änderung steht schon vor dem ersten Versuch in der Outbox
+ * ([ch.nutrisnap.app.data.supabase.SyncOutbox]) und verlässt sie erst nach Erfolg. Damit
+ * übersteht sie auch einen App-Abbruch mitten im Push; endgültig Gescheitertes wiederholt
+ * der [SyncQueueWorker], sobald wieder Netz da ist.
  */
 internal fun pushSafely(
     entity: SyncEntity,
@@ -95,39 +96,28 @@ internal fun pushSafely(
     block: suspend () -> Unit
 ) {
     syncScope.launch {
-        var lastError: Throwable? = null
-        repeat(4) { attempt ->
-            val result = runCatching { block() }
-            if (result.isSuccess) {
-                if (attempt > 0) {
-                    Log.i("NutriSync", "Push OK nach ${attempt + 1}. Versuch")
-                    SyncQueueWorker.markSynced(entity, operation, localId)
+        val queueId = SyncQueueWorker.record(entity, operation, localId)
+        SyncOutbox.lockFor(entity, localId).withLock {
+            var lastError: Throwable? = null
+            for (attempt in 1..4) {
+                // Neuere Änderung am selben Datensatz: deren Push sendet den aktuellen Stand.
+                if (queueId != null && !SyncQueueWorker.isQueued(queueId)) return@launch
+                val error = runCatching { block() }.exceptionOrNull()
+                if (error == null || isBenignSyncConflict(error)) {
+                    if (error != null) Log.i("NutriSync", "Push: Duplikat – bereits in Cloud (${error.message?.take(80)})")
+                    else if (attempt > 1) Log.i("NutriSync", "Push OK nach $attempt. Versuch")
+                    queueId?.let { SyncQueueWorker.complete(it) }
+                    return@launch
                 }
-                return@launch
+                lastError = error
+                Log.w("NutriSync", "Push Versuch $attempt/4 fehlgeschlagen: ${error.message}")
+                if (attempt < 4) kotlinx.coroutines.delay(400L * attempt)
             }
-            lastError = result.exceptionOrNull()
-            if (isBenignSyncConflict(lastError)) {
-                Log.i(
-                    "NutriSync",
-                    "Push: Duplikat/Konflikt – bereits in Cloud, ignoriere (${lastError?.message?.take(80)})"
-                )
-                SyncQueueWorker.markSynced(entity, operation, localId)
-                return@launch
-            }
-            Log.w(
-                "NutriSync",
-                "Push Versuch ${attempt + 1}/4 fehlgeschlagen: ${lastError?.message}"
-            )
-            kotlinx.coroutines.delay(400L * (attempt + 1))
+            Log.e("NutriSync", "Push endgültig fehlgeschlagen: ${lastError?.message}", lastError)
+            val message = humanizeSyncError(lastError?.message)
+            SyncStatusHolder.opFailed(message)
+            queueId?.let { SyncQueueWorker.fail(it, message) }
         }
-        if (isBenignSyncConflict(lastError)) {
-            Log.i("NutriSync", "Push: finaler Konflikt als OK gewertet")
-            return@launch
-        }
-        Log.e("NutriSync", "Push endgültig fehlgeschlagen: ${lastError?.message}", lastError)
-        val message = humanizeSyncError(lastError?.message)
-        SyncStatusHolder.opFailed(message)
-        SyncQueueWorker.enqueue(entity, operation, localId, message)
     }
 }
 
@@ -504,6 +494,7 @@ class DiaryRepository(db: NutriDatabase) {
     suspend fun restoreEntry(entry: DiaryEntry): Long {
         val id = dao.insert(entry.copy(id = 0))
         pushSafely(SyncEntity.DIARY, SyncOperation.UPSERT, id.toString()) { SupabaseSync.upsertDiaryEntry(entry.copy(id = id)) }
+        notifyWidget()
         return id
     }
 

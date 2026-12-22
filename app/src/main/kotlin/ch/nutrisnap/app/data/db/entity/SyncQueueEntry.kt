@@ -46,7 +46,7 @@ data class SyncQueueEntry(
 @Dao
 interface SyncQueueDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsert(entry: SyncQueueEntry)
+    suspend fun upsert(entry: SyncQueueEntry): Long
 
     @Query("SELECT * FROM sync_queue WHERE nextAttemptAt <= :now ORDER BY createdAt LIMIT :limit")
     suspend fun due(now: Long, limit: Int): List<SyncQueueEntry>
@@ -57,12 +57,20 @@ interface SyncQueueDao {
     @Query("DELETE FROM sync_queue WHERE id = :id")
     suspend fun deleteById(id: Long)
 
-    @Query("DELETE FROM sync_queue WHERE entity = :entity AND localId = :localId AND operation = :operation")
-    suspend fun deleteFor(entity: String, localId: String, operation: String)
+    /** Nur Einträge, bei denen mindestens ein Versuch gescheitert ist – für den Sync-Chip. */
+    @Query("SELECT COUNT(*) FROM sync_queue WHERE lastError IS NOT NULL")
+    suspend fun failedCountOnce(): Int
 
-    /** Beim Löschen eines Datensatzes werden ältere Upserts dafür gegenstandslos. */
-    @Query("DELETE FROM sync_queue WHERE entity = :entity AND localId = :localId AND operation = 'UPSERT'")
-    suspend fun dropPendingUpserts(entity: String, localId: String)
+    @Query("SELECT EXISTS(SELECT 1 FROM sync_queue WHERE id = :id)")
+    suspend fun exists(id: Long): Boolean
+
+    /** Datensätze mit ausstehender Änderung: der Pull darf sie nicht anfassen. */
+    @Query("SELECT localId FROM sync_queue WHERE entity = :entity")
+    suspend fun localIdsFor(entity: String): List<String>
+
+    /** Pro Datensatz zählt nur die letzte Operation, ältere sind gegenstandslos. */
+    @Query("DELETE FROM sync_queue WHERE entity = :entity AND localId = :localId")
+    suspend fun deleteAllFor(entity: String, localId: String)
 
     @Query("UPDATE sync_queue SET attempts = :attempts, lastError = :error, nextAttemptAt = :nextAttemptAt WHERE id = :id")
     suspend fun markFailed(id: Long, attempts: Int, error: String?, nextAttemptAt: Long)

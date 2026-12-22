@@ -1,12 +1,16 @@
 package ch.nutrisnap.app.data.supabase
 
 import android.util.Log
+import androidx.room.withTransaction
 import ch.nutrisnap.app.data.db.NutriDatabase
 import ch.nutrisnap.app.data.db.entity.SyncEntity
 import ch.nutrisnap.app.data.db.entity.SyncOperation
 import ch.nutrisnap.app.data.db.entity.SyncQueueEntry
 import ch.nutrisnap.app.data.repository.humanizeSyncError
 import ch.nutrisnap.app.data.repository.isBenignSyncConflict
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Arbeitet die Outbox ab. Reihenfolge nach `createdAt`, damit ein Löschen nach einem
@@ -24,26 +28,57 @@ object SyncOutbox {
     private const val BACKOFF_MAX_MS = 6 * 60 * 60 * 1000L
     private const val DRAIN_LIMIT = 100
 
-    suspend fun enqueue(
+    /** Frist, in der ein frisch vorgemerkter Eintrag dem direkten Push gehört. */
+    private const val DIRECT_PUSH_GRACE_MS = 60_000L
+
+    /**
+     * Pro Datensatz darf nur ein Push gleichzeitig laufen. Sonst kann ein noch laufender
+     * Upsert ein späteres Löschen überholen und den Eintrag in der Cloud wiederbeleben.
+     */
+    private val locks = Array(32) { Mutex() }
+
+    fun lockFor(entity: SyncEntity, localId: String): Mutex =
+        locks[Math.floorMod("${entity.name}/$localId".hashCode(), locks.size)]
+
+    /** In dieser Sitzung gelöschte Datensätze, auch wenn die Cloud-Löschung schon durch ist. */
+    private val deletedThisSession = ConcurrentHashMap.newKeySet<String>()
+
+    /**
+     * Merkt eine Änderung vor, BEVOR sie gesendet wird. Wird die App mitten im Push beendet,
+     * steht sie noch hier und wird beim nächsten Start nachgeholt.
+     *
+     * @return ID des Queue-Eintrags; er wird nach erfolgreichem Push wieder entfernt.
+     */
+    suspend fun record(
         db: NutriDatabase,
         entity: SyncEntity,
         operation: SyncOperation,
-        localId: String,
-        error: String? = null
-    ) {
+        localId: String
+    ): Long {
+        val key = "${entity.name}/$localId"
+        if (operation == SyncOperation.DELETE) deletedThisSession.add(key) else deletedThisSession.remove(key)
         val dao = db.syncQueueDao()
-        if (operation == SyncOperation.DELETE) {
-            dao.dropPendingUpserts(entity.name, localId)
-        }
-        dao.upsert(
-            SyncQueueEntry(
-                entity = entity.name,
-                operation = operation.name,
-                localId = localId,
-                lastError = error
+        return db.withTransaction {
+            dao.deleteAllFor(entity.name, localId)
+            dao.upsert(
+                SyncQueueEntry(
+                    entity = entity.name,
+                    operation = operation.name,
+                    localId = localId,
+                    nextAttemptAt = System.currentTimeMillis() + DIRECT_PUSH_GRACE_MS
+                )
             )
-        )
-        Log.w(TAG, "Outbox: ${entity.name}/${operation.name}/$localId vorgemerkt (${error ?: "kein Fehlertext"})")
+        }
+    }
+
+    /**
+     * Lokale IDs, die ein Pull weder anlegen noch überschreiben darf, weil die lokale
+     * Änderung (oder Löschung) neuer ist als der Cloud-Stand.
+     */
+    suspend fun protectedLocalIds(db: NutriDatabase, entity: SyncEntity): Set<String> {
+        val prefix = "${entity.name}/"
+        return db.syncQueueDao().localIdsFor(entity.name).toSet() +
+            deletedThisSession.filter { it.startsWith(prefix) }.map { it.removePrefix(prefix) }
     }
 
     /** @return Anzahl der Einträge, die danach noch in der Queue stehen. */
@@ -61,36 +96,34 @@ object SyncOutbox {
                 dao.deleteById(item.id)
                 continue
             }
-            val result = runCatching { send(db, entity, operation, item.localId) }
-            when {
-                result.isSuccess && result.getOrNull() == SendResult.DONE -> dao.deleteById(item.id)
-                result.isSuccess -> {
-                    // Lokaler Datensatz ist weg: nichts mehr zu pushen.
-                    Log.i(TAG, "Outbox: ${item.entity}/${item.localId} lokal nicht mehr vorhanden, verworfen")
-                    dao.deleteById(item.id)
-                }
-                isBenignSyncConflict(result.exceptionOrNull()) -> dao.deleteById(item.id)
-                else -> {
-                    val attempts = item.attempts + 1
-                    val delay = (BACKOFF_BASE_MS shl (attempts - 1).coerceAtMost(10))
-                        .coerceAtMost(BACKOFF_MAX_MS)
-                    dao.markFailed(
-                        id = item.id,
-                        attempts = attempts,
-                        error = humanizeSyncError(result.exceptionOrNull()?.message),
-                        nextAttemptAt = System.currentTimeMillis() + delay
-                    )
-                    Log.w(TAG, "Outbox: ${item.entity}/${item.localId} Versuch $attempts fehlgeschlagen, nächster in ${delay / 1000}s")
+            lockFor(entity, item.localId).withLock<Unit> {
+                // Inzwischen vom direkten Push erledigt oder durch eine neuere Änderung ersetzt.
+                if (!dao.exists(item.id)) return@withLock
+                val result = runCatching { send(db, entity, operation, item.localId) }
+                when {
+                    result.isSuccess && result.getOrNull() == SendResult.DONE -> dao.deleteById(item.id)
+                    result.isSuccess -> {
+                        // Lokaler Datensatz ist weg: nichts mehr zu pushen.
+                        Log.i(TAG, "Outbox: ${item.entity}/${item.localId} lokal nicht mehr vorhanden, verworfen")
+                        dao.deleteById(item.id)
+                    }
+                    isBenignSyncConflict(result.exceptionOrNull()) -> dao.deleteById(item.id)
+                    else -> {
+                        val attempts = item.attempts + 1
+                        val delay = (BACKOFF_BASE_MS shl (attempts - 1).coerceAtMost(10))
+                            .coerceAtMost(BACKOFF_MAX_MS)
+                        dao.markFailed(
+                            id = item.id,
+                            attempts = attempts,
+                            error = humanizeSyncError(result.exceptionOrNull()?.message),
+                            nextAttemptAt = System.currentTimeMillis() + delay
+                        )
+                        Log.w(TAG, "Outbox: ${item.entity}/${item.localId} Versuch $attempts fehlgeschlagen, nächster in ${delay / 1000}s")
+                    }
                 }
             }
         }
         return dao.pendingCountOnce()
-    }
-
-    /** Backoffs verwerfen – für „jetzt erneut versuchen“ aus dem Sync-Chip. */
-    suspend fun retryNow(db: NutriDatabase): Int {
-        db.syncQueueDao().forceAllDue()
-        return drain(db)
     }
 
     private enum class SendResult { DONE, GONE }
