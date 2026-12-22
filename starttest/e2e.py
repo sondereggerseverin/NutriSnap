@@ -58,7 +58,7 @@ def prefs(name, body):
     d = f'/data/data/{PKG}/shared_prefs'; open('p.xml', 'w').write("<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n" + body + "\n</map>\n")
     adb('push', 'p.xml', '/data/local/tmp/p.xml'); sh(f'mkdir -p {d} && cp /data/local/tmp/p.xml {d}/{name}.xml && chmod 771 {d} && chmod 660 {d}/{name}.xml'); own()
 def login(ttl=3600):
-    s = new_session(ttl); s['expiresAt'] = (D.datetime.now(D.timezone.utc) + D.timedelta(seconds=ttl)).strftime('%Y-%m-%dT%H:%M:%SZ'); s['type'] = ''
+    s = new_session(ttl); del s['expires_at']; s['expiresAt'] = (D.datetime.now(D.timezone.utc) + D.timedelta(seconds=ttl)).strftime('%Y-%m-%dT%H:%M:%SZ'); s['type'] = ''
     prefs(f'{PKG}_preferences', '<string name="session">' + json.dumps(s).replace('&', '&amp;').replace('"', '&quot;') + '</string>')
 def force_full(): prefs('cloud_sync', f'<long name="full_sync_at_{UID}" value="-1700000000000" />')
 def stop(): sh(f'am force-stop {PKG}'); time.sleep(2)
@@ -168,7 +168,7 @@ def setup():
     for s in ('window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'): sh(f'settings put global {s} 0')
     adb('root'); time.sleep(3); adb('wait-for-device')
     for i in sh('ime list -s').split(): sh(f'ime disable {i}')
-    say('   alte App:', adb('install', '-r', '-g', ALT, timeout=400).decode().split('\n')[-2:]); start(); time.sleep(12); stop()
+    say('   alte App:', adb('install', '-r', '-g', ALT, timeout=400).decode().strip().splitlines()[-1:]); start(); time.sleep(12); stop()
     rows = build(); to_cloud(rows); to_cloud([dict(r, id=i + 1) for i, r in enumerate(rows[:300])], uid=OTHER)
     other0 = pg(f"SELECT count(*), sum(calories)::int FROM diary_entries WHERE user_id='{OTHER}'")
     l = ['BEGIN;', 'DELETE FROM diary_entries;', to_local(rows)]; c = []
@@ -178,7 +178,7 @@ def setup():
     for i in range(60):
         d = TODAY - D.timedelta(days=i); l.append(f"INSERT OR REPLACE INTO weight_entries(dateStr,weightKg) VALUES('{d}',{80+i*0.05:.2f});"); c.append(f"INSERT INTO weight_entries(user_id,date_str,weight_kg) VALUES('{UID}','{d}',{80+i*0.05:.2f});")
     for i in range(1, 41):
-        l.append(f"INSERT INTO custom_foods(id,name,calories,protein,carbs,fat,fiber,portionSizeG,createdAt) VALUES({i},'Eigenes {i}',{100+i},5,10,3,1,{50+i},1700000000000);"); c.append(f"INSERT INTO custom_foods(user_id,local_id,name,calories,protein,carbs,fat,fiber,portion_size_g,created_at) VALUES('{UID}',{i},'Eigenes {i}',{100+i},5,10,3,1,{50+i},1700000000000);")
+        l.append(f"INSERT INTO custom_foods(id,userId,name,calories,protein,carbs,fat,fiber,portionSizeG,createdAt) VALUES({i},'','Eigenes {i}',{100+i},5,10,3,1,{50+i},1700000000000);"); c.append(f"INSERT INTO custom_foods(user_id,local_id,name,calories,protein,carbs,fat,fiber,portion_size_g,created_at) VALUES('{UID}',{i},'Eigenes {i}',{100+i},5,10,3,1,{50+i},1700000000000);")
     l.append("INSERT OR REPLACE INTO user_profile(id,weightKg,heightCm,ageYears,dailyCalorieGoal,proteinGoalG,carbsGoalG,fatGoalG,activityFactor,sex,fitnessGoal) VALUES(1,80,180,35,2400,150,280,70,1.55,'MALE','LOSE_WEIGHT');")
     c.append(f"INSERT INTO user_profiles(user_id,weight_kg,height_cm,age_years,daily_calorie_goal,protein_goal_g,carbs_goal_g,fat_goal_g,activity_factor,sex,fitness_goal,updated_at) VALUES('{UID}',80,180,35,2400,150,280,70,1.55,'MALE','LOSE_WEIGHT',1);")
     e = pg('', inp='\n'.join(c).encode()); assert 'ERROR' not in e, e[:400]
@@ -187,7 +187,9 @@ def setup():
 
 def old_app():
     """1) Alte App: was ein Start an Daten braucht"""
-    say('   Start:', start(), 'ms'); time.sleep(5); later(); say('   ruhig nach', settle(5), 's'); traffic('erster Start')
+    say('   Start:', start(), 'ms'); time.sleep(8); later()
+    if 'Tagebuch' not in texts(): say('   nicht angemeldet, Abbruch:', texts()[:8]); shot('1_abbruch'); say('FEHLER'); sys.exit(0)
+    say('   ruhig nach', settle(5), 's'); traffic('erster Start')
     say('   Start:', restart(), 'ms'); say('   ruhig nach', settle(5), 's'); traffic('zweiter Start'); shot('1_alt'); stop()
     w = q('SELECT count(*) FROM sync_queue'); say('   Warteschlange alt:', w, '· Handy', q('SELECT count(*) FROM diary_entries'), '· Cloud', pg(f"SELECT count(*) FROM diary_entries WHERE user_id='{UID}'"))
 
@@ -198,9 +200,9 @@ def update():
     local_sql('BEGIN;' + to_local([row(TODAY, 'LUNCH', 'Nur auf dem Handy', 100 + i, 50 + i, id=30000 + i) for i in range(37)]) + 'COMMIT;')
     to_cloud([row(TODAY, 'DINNER', 'Nur in der Cloud', 100 + i, 60 + i, id=40000 + i) for i in range(5)]); to_cloud([row(TODAY, 'SNACK', 'Web Birne', 120, 70, id=0)], link=False)
     n0 += 43
-    say('   Installation über die alte App:', adb('install', '-r', '-g', NEU, timeout=400).decode().split('\n')[-2:]); stats(); login()
+    say('   Installation über die alte App:', adb('install', '-r', '-g', NEU, timeout=400).decode().strip().splitlines()[-1:]); stats(); login()
     say('   Start:', start(), 'ms'); time.sleep(4); later(); say('   ruhig nach', settle(5), 's'); traffic('erster Start nach dem Update'); compare('Update', n0); shot('2_update')
-    say('   Start:', restart(), 'ms'); settle(1); n, b, bad, _ = traffic('zweiter Start'); check('zweiter Start: wenige Anfragen', n <= 8, n); compare('Zweiter Start', n0)
+    say('   Start:', restart(), 'ms'); settle(1); n, b, bad, _ = traffic('zweiter Start'); check('zweiter Start: wenige Anfragen', 1 <= n <= 8, n); compare('Zweiter Start', n0)
 
 def web():
     """3) Web-App: drei neue Einträge (zwei gleiche Kaffees, einer gleich wie ein vorhandener), Ziel und Gewicht geändert, neues Rezept"""

@@ -4,32 +4,12 @@ on:
     branches: [starttest]
 permissions:
   contents: write
+  actions: read
 concurrency:
   group: starttest
   cancel-in-progress: true
 jobs:
-  bauen:
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        include:
-          - { name: alt, ref: dfac9640cff14c9945d433ebaaa15396026f587e }
-          - { name: neu, ref: main }
-    steps:
-      - uses: actions/checkout@v4
-        with: { ref: '${{ matrix.ref }}', fetch-depth: 0 }
-      - uses: actions/setup-java@v4
-        with: { java-version: '17', distribution: 'temurin' }
-      # Nur für den Test: spricht mit der Test-Datenbank auf dem Runner, unverschlüsselt.
-      - run: |
-          sed -i '0,/<application/s//<application android:usesCleartextTraffic="true"/' app/src/main/AndroidManifest.xml
-          chmod +x gradlew && ./gradlew assembleDebug -q 2>&1 | tail -5
-          git log -1 --format=%H > app/build/outputs/apk/debug/stand.txt
-        env: { SUPABASE_URL: 'http://10.0.2.2:8000', SUPABASE_ANON_KEY: 'test' }
-      - uses: actions/upload-artifact@v4
-        with: { name: '${{ matrix.name }}', path: app/build/outputs/apk/debug/, retention-days: 1 }
   sync:
-    needs: bauen
     runs-on: ubuntu-latest
     timeout-minutes: 85
     env: { PGPASSWORD: pw }
@@ -62,7 +42,10 @@ jobs:
           echo "disk.dataPartition.size=6G" >> $ANDROID_AVD_HOME/t.avd/config.ini
           nohup $ANDROID_HOME/emulator/emulator -avd t -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none > emulator.log 2>&1 &
           $ANDROID_HOME/platform-tools/adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
-      - { uses: actions/download-artifact@v4, with: { path: apk } }
+      - uses: actions/download-artifact@v4
+        with: { name: alt, path: apk/alt, run-id: '50967841281', github-token: '${{ github.token }}' }
+      - uses: actions/download-artifact@v4
+        with: { name: neu, path: apk/neu, run-id: '50975207362', github-token: '${{ github.token }}' }
       - name: Testen
         run: |
           export PATH=$ANDROID_HOME/platform-tools:$PATH; cat apk/*/stand.txt
