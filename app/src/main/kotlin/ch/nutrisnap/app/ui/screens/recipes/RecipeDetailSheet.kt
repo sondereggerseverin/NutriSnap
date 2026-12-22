@@ -1020,7 +1020,7 @@ internal fun NutritionAnalysisCard(
                             TextButton(onClick = onVerify, contentPadding = PaddingValues(2.dp), colors = onContainerButtonColors) {
                                 Icon(Icons.Default.QrCodeScanner, null, Modifier.size(13.dp))
                                 Spacer(Modifier.width(2.dp))
-                                Text("Verify", fontSize = NutriFont.Caption)
+                                Text("Prüfen", fontSize = NutriFont.Caption)
                             }
                         }
                         TextButton(onClick = onAnalyze, contentPadding = PaddingValues(2.dp), colors = onContainerButtonColors) {

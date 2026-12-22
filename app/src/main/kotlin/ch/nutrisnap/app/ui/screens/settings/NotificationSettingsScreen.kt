@@ -19,6 +19,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ch.nutrisnap.app.service.NotificationPrefs
 import ch.nutrisnap.app.service.NotificationScheduler
+import ch.nutrisnap.app.ui.components.NutriCard
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -48,7 +49,7 @@ fun NotificationSettingsScreen(onBack: () -> Unit) {
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") } }
         )
     }) { padding ->
-        LazyColumn(modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
+        LazyColumn(modifier = Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
 
             item { SectionTitle("Benachrichtigungen") }
@@ -160,7 +161,7 @@ private fun SectionTitle(text: String) {
 
 @Composable
 private fun TimeRow(label: String, minutes: Int, onClick: () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    NutriCard(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp).fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
@@ -176,9 +177,9 @@ private fun TimeRow(label: String, minutes: Int, onClick: () -> Unit) {
 
 @Composable
 private fun ToggleCard(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    NutriCard(modifier = Modifier.fillMaxWidth()) {
         Row(modifier = Modifier.padding(16.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                 Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

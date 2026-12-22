@@ -402,7 +402,9 @@ fun MainScaffold(
         NavHost(
             navController = navController,
             startDestination = Screen.Home.route,
-            modifier = Modifier.padding(innerPadding)
+            // Statusleiste und Navigationsleiste sind damit erledigt. Ohne «consume» rechnete jeder
+            // Bildschirm sie nochmals ein, und die Tastatur verdeckte Felder am unteren Rand.
+            modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding).imePadding()
         ) {
             composable(
                 Screen.Home.route,
