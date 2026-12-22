@@ -941,6 +941,24 @@ abstract class NutriDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Eine Neuinstallation nummeriert ab der aktuellen Zeit statt ab 1. Was vor dem ersten
+         * Abgleich erfasst wird, bekäme sonst eine Nummer, unter der in der Cloud schon ein
+         * alter Eintrag steht, und würde ihn überschreiben.
+         */
+        private fun startIdsAbovePreviousInstalls(db: SupportSQLiteDatabase) {
+            val secondsSince2020 = (System.currentTimeMillis() / 1000 - 1_577_836_800L).coerceAtLeast(0L)
+            // Rezepte und eigene Lebensmittel müssen in einen Int passen, das Tagebuch nicht:
+            // Dort trennen Millisekunden auch einen Import von 20 000 Einträgen von der nächsten Installation.
+            mapOf(
+                "diary_entries" to secondsSince2020 * 1000,
+                "recipes" to secondsSince2020,
+                "custom_foods" to secondsSince2020
+            ).forEach { (table, last) ->
+                db.execSQL("INSERT INTO sqlite_sequence(name, seq) VALUES (?, ?)", arrayOf<Any>(table, last))
+            }
+        }
+
         fun getInstance(context: Context): NutriDatabase =
             INSTANCE ?: synchronized(this) {
                 Room.databaseBuilder(
@@ -965,6 +983,7 @@ abstract class NutriDatabase : RoomDatabase() {
                         // Neuinstallation: keine Migration → Index hier anlegen
                         override fun onCreate(db: SupportSQLiteDatabase) {
                             FoodSearchIndex.ensure(db)
+                            startIdsAbovePreviousInstalls(db)
                         }
 
                         // Selbstheilung: Index fehlt/ist leer trotz vorhandener Produkte

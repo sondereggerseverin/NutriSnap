@@ -61,7 +61,9 @@ def before():
 
 def after():
     """2) Neue App"""
-    r = adb('install', '-r', '-g', NEU, timeout=400).decode().strip(); say('   Installation:', r[-60:]); share('neu', 'neu_'); save('neu', 'neu_', list(CARDS))
+    r = adb('install', '-r', '-g', NEU, timeout=400).decode().strip(); say('   Installation:', r[-60:])
+    if 'Success' not in r: say('FEHLER: nicht installiert, Abbruch'); sys.exit(0)
+    share('neu', 'neu_'); save('neu', 'neu_', list(CARDS))
     names = sh('ls /sdcard/Download').split(); check('Dateinamen richtig', sorted(names) == sorted(CARDS.values()), names)
     sh(f'mkdir -p /sdcard/Download; cp /data/data/{PKG}/cache/exports/*.pdf /sdcard/')
     for f in names: adb('pull', f'/sdcard/Download/{f}', f)

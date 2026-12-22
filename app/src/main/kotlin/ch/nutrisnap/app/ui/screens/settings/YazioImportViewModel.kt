@@ -212,6 +212,7 @@ class YazioImportViewModel(app: Application) : AndroidViewModel(app) {
      * verloren geht. Dedup ueber Datum+Produktname+Kalorien macht den Import idempotent.
      */
     private suspend fun runNutritionLogImport(dataLines: List<String>): YazioImportResult {
+        SyncManager.requireFirstSync(getApplication<Application>())
         val existingKeys = diaryRepo.getAllEntriesOnce().mapTo(HashSet()) {
             entryKey(it.dateStr, it.mealType, it.foodName, it.amountGrams, it.calories)
         }
@@ -346,6 +347,7 @@ class YazioImportViewModel(app: Application) : AndroidViewModel(app) {
             _recipeState.value = YazioRecipeImportState.Loading
             try {
                 val context = getApplication<Application>()
+                SyncManager.requireFirstSync(context)
                 val jsonText = context.assets.open("yazio_recipes.json")
                     .bufferedReader(Charsets.UTF_8).use { it.readText() }
                 val arr = JSONArray(jsonText)
@@ -503,6 +505,7 @@ class YazioImportViewModel(app: Application) : AndroidViewModel(app) {
             _foodState.value = YazioFoodImportState.Loading
             try {
                 val context = getApplication<Application>()
+                SyncManager.requireFirstSync(context)
                 val jsonText = context.assets.open("yazio_foods.json")
                     .bufferedReader(Charsets.UTF_8).use { it.readText() }
                 val arr = JSONArray(jsonText)
