@@ -19,15 +19,21 @@ class NotificationReceiver : BroadcastReceiver() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onReceive(context: Context, intent: Intent) {
-        val type = intent.getStringExtra("type") ?: return
+        val type = intent.getStringExtra(NotificationScheduler.EXTRA_TYPE) ?: return
+        val today = LocalDate.now()
+        val day = intent.getStringExtra(NotificationScheduler.EXTRA_DAY)?.let(LocalDate::parse) ?: today
         val appContext = context.applicationContext
         val pending = goAsync()
         scope.launch {
             try {
+                // Zuerst, damit die Kette auch dann weiterläuft, wenn unten etwas schiefgeht.
+                NotificationScheduler.planNext(appContext, type)
+                // Eine Mahlzeit von gestern braucht keine Erinnerung mehr.
+                if (day != today && type != NotificationScheduler.TYPE_RECAP && type != NotificationScheduler.TYPE_EXPIRY) return@launch
                 val db = NutriDatabase.getInstance(appContext)
                 // Der Ablauf-Hinweis braucht das Tagebuch nicht.
                 val entries = if (type == NotificationScheduler.TYPE_EXPIRY) emptyList()
-                else DiaryRepository(db).getEntriesForDateOnce(LocalDate.now())
+                else DiaryRepository(db).getEntriesForDateOnce(day)
                 when (type) {
                     NotificationScheduler.TYPE_BREAKFAST ->
                         remindIfEmpty(appContext, entries, MealType.BREAKFAST, "Frühstück", 100)
@@ -39,12 +45,13 @@ class NotificationReceiver : BroadcastReceiver() {
                     NotificationScheduler.TYPE_RECAP -> {
                         // Zahlen zur Laufzeit aus der DB: früher kamen sie aus Intent-Extras,
                         // die nie gesetzt wurden – der Rückblick zeigte immer 0 kcal.
-                        val target = DailyTargetRepository(appContext, db).forDay(LocalDate.now())
+                        val target = DailyTargetRepository(appContext, db).forDay(day)
                         NotificationHelper.showDailyRecap(
                             appContext,
                             calories = entries.sumOf { it.calories.toDouble() }.toInt(),
                             goal = target.kcal,
-                            protein = entries.sumOf { it.protein.toDouble() }.toFloat()
+                            protein = entries.sumOf { it.protein.toDouble() }.toInt(),
+                            isToday = day == today
                         )
                     }
                 }
@@ -81,7 +88,7 @@ class NotificationReceiver : BroadcastReceiver() {
         id: Int
     ) {
         if (entries.none { it.mealType == meal }) {
-            NotificationHelper.showMealReminder(context, label, id)
+            NotificationHelper.showMealReminder(context, meal, label, id)
         }
     }
 }

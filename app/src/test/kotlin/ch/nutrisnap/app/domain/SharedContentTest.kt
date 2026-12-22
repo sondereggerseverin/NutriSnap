@@ -1,7 +1,9 @@
 package ch.nutrisnap.app.domain
 
+import ch.nutrisnap.app.data.model.MealType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -11,6 +13,17 @@ class SharedContentTest {
         val s = SharedContent.fromViewLink("nutrisnap://quickadd")
         assertTrue(s.openQuickAdd)
         assertFalse(s.isRecipeShare)
+    }
+
+    @Test
+    fun `reminder link opens quick add for its meal`() {
+        for (meal in MealType.entries) {
+            val s = SharedContent.fromViewLink(SharedContent.quickAddLink(meal))
+            assertTrue(s.openQuickAdd)
+            assertEquals(meal, s.meal)
+        }
+        assertNull(SharedContent.fromViewLink("nutrisnap://quickadd").meal)
+        assertNull(SharedContent.fromViewLink("nutrisnap://quickadd?meal=BRUNCH").meal)
     }
 
     @Test

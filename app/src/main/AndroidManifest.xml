@@ -105,6 +105,7 @@
         <receiver android:name=".service.BootReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
             </intent-filter>
         </receiver>
 
@@ -124,7 +125,7 @@
             android:name=".widget.MidnightRefreshReceiver"
             android:exported="false"/>
 
-        <!-- Feature 6: PDF-Report-Sharing (PdfReportGenerator.shareReport) -->
+        <!-- Teilen von Exporten und PDF-Berichten (utils/ShareFile.kt) -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
