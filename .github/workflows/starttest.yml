@@ -1,0 +1,74 @@
+name: Starttest im Emulator (temporär)
+on:
+  push:
+    branches: [starttest]
+permissions:
+  contents: write
+concurrency:
+  group: starttest
+  cancel-in-progress: true
+jobs:
+  bauen:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - { name: alt, ref: dfac9640cff14c9945d433ebaaa15396026f587e }
+          - { name: neu, ref: main }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: '${{ matrix.ref }}', fetch-depth: 0 }
+      - uses: actions/setup-java@v4
+        with: { java-version: '17', distribution: 'temurin' }
+      # Nur für den Test: spricht mit der Test-Datenbank auf dem Runner, unverschlüsselt.
+      - run: |
+          sed -i '0,/<application/s//<application android:usesCleartextTraffic="true"/' app/src/main/AndroidManifest.xml
+          chmod +x gradlew && ./gradlew assembleDebug -q 2>&1 | tail -5
+          git log -1 --format=%H > app/build/outputs/apk/debug/stand.txt
+        env: { SUPABASE_URL: 'http://10.0.2.2:8000', SUPABASE_ANON_KEY: 'test' }
+      - uses: actions/upload-artifact@v4
+        with: { name: '${{ matrix.name }}', path: app/build/outputs/apk/debug/, retention-days: 1 }
+  sync:
+    needs: bauen
+    runs-on: ubuntu-latest
+    timeout-minutes: 85
+    env: { PGPASSWORD: pw }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test-Datenbank
+        run: |
+          docker run -d --network host -e POSTGRES_PASSWORD=pw postgres:17-alpine > /dev/null
+          for i in $(seq 40); do psql -h 127.0.0.1 -U postgres -qAtc 'select 1' > /dev/null 2>&1 && sleep 2 && psql -h 127.0.0.1 -U postgres -qAtc 'select 1' > /dev/null 2>&1 && break; sleep 1; done
+          psql -h 127.0.0.1 -U postgres -q -v ON_ERROR_STOP=1 -f starttest/schema.sql
+          docker run -d --network host -e PGRST_DB_URI='postgres://authenticator:pw@127.0.0.1:5432/postgres' -e PGRST_DB_SCHEMAS=public -e PGRST_DB_ANON_ROLE=anon -e PGRST_DB_MAX_ROWS=1000 -e PGRST_JWT_SECRET='nur-fuer-den-test-0123456789abcdef0123456789' postgrest/postgrest:latest > /dev/null
+          nohup python3 starttest/gateway.py > gateway.log 2>&1 &
+          sleep 6; cd starttest; T=$(python3 -c "import gateway;print(gateway.jwt())"); U=http://127.0.0.1:8000/rest/v1
+          H="Authorization: Bearer $T"; J='Content-Type: application/json'; D='{"user_id":"11111111-1111-1111-1111-111111111111","food_name":"Probe","amount_grams":1,"meal_type":"LUNCH","date_str":"2026-01-01","calories":1,"protein":0,"carbs":0,"fat":0,"local_id":1}'
+          curl -si "$U/diary_entries?on_conflict=user_id,local_id" -H "$H" -H "$J" -H 'Prefer: resolution=merge-duplicates' -d "$D" | head -1
+          curl -si "$U/diary_entries?on_conflict=user_id,local_id" -H "$H" -H "$J" -H 'Prefer: resolution=merge-duplicates' -d "$D" | head -1
+          curl -si "$U/diary_entries?select=local_id&local_id=in.(1,2)" -H "$H" | grep -i '^HTTP\|^server\|^\['; curl -s "$U/diary_entries?select=local_id" -H "Authorization: Bearer $(python3 -c "import gateway;print(gateway.jwt(sub='22222222-2222-2222-2222-222222222222'))")"; echo
+          psql -h 127.0.0.1 -U postgres -qAtc 'select count(*) from diary_entries; truncate diary_entries restart identity'
+      - name: KVM freigeben
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Emulator einrichten
+        run: |
+          export ANDROID_AVD_HOME=$HOME/avd; mkdir -p $ANDROID_AVD_HOME
+          SDK=$ANDROID_HOME/cmdline-tools/latest/bin
+          yes | $SDK/sdkmanager --install "platform-tools" "emulator" "system-images;android-34;google_apis;x86_64" > /dev/null 2>&1 || true
+          echo no | $SDK/avdmanager create avd -n t -k "system-images;android-34;google_apis;x86_64" --device pixel_6 --force
+          echo "hw.ramSize=4096" >> $ANDROID_AVD_HOME/t.avd/config.ini
+          echo "disk.dataPartition.size=6G" >> $ANDROID_AVD_HOME/t.avd/config.ini
+          nohup $ANDROID_HOME/emulator/emulator -avd t -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none > emulator.log 2>&1 &
+          $ANDROID_HOME/platform-tools/adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
+      - { uses: actions/download-artifact@v4, with: { path: apk } }
+      - name: Testen
+        run: |
+          export PATH=$ANDROID_HOME/platform-tools:$PATH; cat apk/*/stand.txt
+          python3 starttest/e2e.py apk/alt/app-debug.apk apk/neu/app-debug.apk
+      - name: Ergebnis ablegen
+        if: always()
+        run: |
+          git config user.email "severin@nutrisnap.dev" && git config user.name "Severin Sonderegger"
+          mkdir -p out && date > out/zeit.txt && tail -c 20000 gateway.log > out/gateway.txt; git add -f out && git commit -qm "Starttest-Ergebnis ${{ github.run_number }}" && git push -q origin HEAD:starttest-sync --force
