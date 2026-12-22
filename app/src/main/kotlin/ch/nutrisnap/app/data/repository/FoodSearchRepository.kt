@@ -7,6 +7,7 @@ import ch.nutrisnap.app.data.api.UsdaFoodApi
 import ch.nutrisnap.app.data.db.FoodItemDao
 import ch.nutrisnap.app.data.model.FoodItem
 import ch.nutrisnap.app.data.model.FoodSource
+import ch.nutrisnap.app.data.db.FoodCatalog
 import ch.nutrisnap.app.data.db.FoodSearchIndex
 import ch.nutrisnap.app.domain.FoodRanker
 import ch.nutrisnap.app.domain.FoodSearchText
@@ -161,7 +162,11 @@ class FoodSearchRepository(
                 .let { FoodRanker.rank(it, effectiveQuery) }
                 .take(20) // UI soll nicht endlos scrollen, aber ~10+ sind drin
 
-            foodItemDao.insertAll(result.filter { it.source != FoodSource.MANUAL }.take(40))
+            // Neue Funde aus dem Netz merken. Was von hier stammt (eigene, Katalog), ist schon da.
+            val known = cachedDistinct.mapTo(HashSet()) { normalizeKey(it) }
+            foodItemDao.insertAll(
+                result.filter { it.source != FoodSource.MANUAL && normalizeKey(it) !in known }.take(40)
+            )
             result
         }
     }
@@ -276,7 +281,7 @@ class FoodSearchRepository(
         if (cached != null && !cached.imageUrl.isNullOrBlank()) return cached
         val remote = runCatching { SwissFoodApi.search("barcode:$barcode").firstOrNull() }.getOrNull()
             ?: runCatching { openFoodFactsSearch("barcode:$barcode").firstOrNull() }.getOrNull()
-        if (remote == null) return cached
+        if (remote == null) return cached ?: FoodCatalog.byBarcode(barcode)
         return runCatching {
             if (cached != null) {
                 val merged = cached.copy(imageUrl = remote.imageUrl ?: cached.imageUrl)

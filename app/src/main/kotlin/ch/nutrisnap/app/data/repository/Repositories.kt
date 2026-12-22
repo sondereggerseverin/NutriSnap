@@ -16,6 +16,7 @@ import ch.nutrisnap.app.data.supabase.SupabaseSync
 import ch.nutrisnap.app.data.supabase.SyncOutbox
 import ch.nutrisnap.app.data.supabase.SyncStatusHolder
 import ch.nutrisnap.app.service.SyncQueueWorker
+import ch.nutrisnap.app.data.db.FoodCatalog
 import ch.nutrisnap.app.data.db.FoodSearchIndex
 import ch.nutrisnap.app.domain.FoodRanker
 import ch.nutrisnap.app.domain.RecipeScraper
@@ -1239,7 +1240,7 @@ class FoodItemRepository(db: NutriDatabase) {
         if (hits.size >= MIN_HITS_BEFORE_FUZZY) return hits
         val fuzzy = runCatching { FoodSearchIndex.fuzzyCandidates(dao, query) }
             .getOrDefault(emptyList())
-        return if (fuzzy.isEmpty()) hits else (hits + fuzzy).distinctBy { it.id }
+        return hits + fuzzy
     }
 
     suspend fun searchBarcode(barcode: String): FoodItem? {
@@ -1256,7 +1257,12 @@ class FoodItemRepository(db: NutriDatabase) {
         if (bc != barcode) {
             dao.searchByBarcode(barcode.trim())?.let { return with(ch.nutrisnap.app.domain.NutritionSanity) { it.sanitized() } ?: it }
         }
-        // 3) Remote (OFF / Swiss / …)
+        // 3) Mitgelieferter Katalog: sofort da und ohne Netz. Das Bild lädt fetchMissingProductImages nach.
+        FoodCatalog.byBarcode(bc)?.let {
+            val food = stored(it)
+            return with(ch.nutrisnap.app.domain.NutritionSanity) { food.sanitized() } ?: food
+        }
+        // 4) Remote (OFF / Swiss / …)
         return remoteRepo.searchByBarcode(bc) ?: remoteRepo.searchByBarcode(barcode.trim())
     }
 
@@ -1300,6 +1306,17 @@ class FoodItemRepository(db: NutriDatabase) {
             pushSafely(SyncEntity.CUSTOM_FOOD, SyncOperation.UPSERT, saved.id.toString()) { SupabaseSync.upsertCustomFood(saved) }
         }
         return id.toLong()
+    }
+
+    /**
+     * Treffer aus Katalog oder Netz haben noch keine eigene Zeile. Beim Verwenden bekommen sie eine:
+     * Daran hängen später Bild, Mikronährstoffe und «oft verwendet».
+     */
+    suspend fun stored(food: FoodItem): FoodItem {
+        if (food.id != 0 || food.source == FoodSource.MANUAL) return food
+        val known = if (food.barcode.isNullOrBlank()) dao.findByName(food.name, food.brand)
+        else dao.searchByBarcode(food.barcode)
+        return known ?: food.copy(id = dao.insert(food).toInt())
     }
 
     suspend fun getById(id: Int): FoodItem?                = dao.getById(id)

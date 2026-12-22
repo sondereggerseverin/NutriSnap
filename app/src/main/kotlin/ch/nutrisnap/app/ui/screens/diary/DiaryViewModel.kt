@@ -151,6 +151,15 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
         searchJob = viewModelScope.launch {
             delay(280)
             _isSearching.value = true
+            // Von Hand eingetippter Strichcode: direkt nachschlagen. Der Textvergleich unten würfe das
+            // gefundene Produkt wieder raus, sein Name enthält die Ziffern ja nicht.
+            val code = query.trim()
+            if (code.length in 8..14 && code.all { it.isDigit() }) {
+                _searchResults.value = listOfNotNull(runCatching { foodRepo.searchBarcode(code) }.getOrNull())
+                ensureActive()
+                _isSearching.value = false
+                return@launch
+            }
             val favs = favorites.value
             val favKeys = favs.map { it.favoriteKey() }.toSet()
             val queryTokens = FoodSearchText.tokens(query)
@@ -440,8 +449,9 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
 
     fun addEntry(food: FoodItem, grams: Float, meal: MealType, date: java.time.LocalDate? = null) {
         viewModelScope.launch {
-            val id = repo.addEntry(food, grams, meal, date ?: _date.value)
-            contextRanking.recordFoodUsage(food.id.toString(), food.name)
+            val stored = foodRepo.stored(food)
+            val id = repo.addEntry(stored, grams, meal, date ?: _date.value)
+            contextRanking.recordFoodUsage(stored.id.toString(), stored.name)
             repo.getById(id)?.let { entry ->
                 ch.nutrisnap.app.health.HealthConnectNutritionSync.pushEntry(getApplication(), entry)
             }
@@ -456,8 +466,9 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun quickAddFavorite(food: FoodItem, grams: Float, meal: MealType, onAdded: (DiaryEntry) -> Unit) {
         viewModelScope.launch {
-            val id = repo.addEntry(food, grams, meal, _date.value)
-            contextRanking.recordFoodUsage(food.id.toString(), food.name)
+            val stored = foodRepo.stored(food)
+            val id = repo.addEntry(stored, grams, meal, _date.value)
+            contextRanking.recordFoodUsage(stored.id.toString(), stored.name)
             repo.getById(id)?.let { entry ->
                 onAdded(entry)
                 ch.nutrisnap.app.health.HealthConnectNutritionSync.pushEntry(getApplication(), entry)
@@ -483,7 +494,7 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
                         quantity = quantity.coerceAtLeast(0.1f),
                         unit = unit,
                         barcode = barcode,
-                        foodItemId = food.id.toLong(),
+                        foodItemId = foodRepo.stored(food).id.toLong(),
                         notes = food.brand.orEmpty()
                     )
                 )

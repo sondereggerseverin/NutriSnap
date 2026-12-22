@@ -8,7 +8,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
-import ch.nutrisnap.app.data.repository.OffCatalogImporter
+import ch.nutrisnap.app.data.db.FoodCatalog
 import ch.nutrisnap.app.data.api.GroqApiKey
 import ch.nutrisnap.app.ui.screens.settings.notifDataStore
 import ch.nutrisnap.app.ui.theme.UiPrefsBootstrap
@@ -52,10 +52,10 @@ class NutriSnapApplication : Application() {
         // Sync-Outbox: offene Pushes aus der letzten Sitzung einplanen, sobald Netz da ist
         SyncQueueWorker.init(this)
 
-        // Lokaler OFF-Katalog (CH/DE/AT) einmalig im Hintergrund importieren.
+        // Mitgelieferter Lebensmittel-Katalog (CH/DE/AT): baut sich beim ersten Start im Hintergrund auf.
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            runCatching { OffCatalogImporter.importIfNeeded(applicationContext) }
-                .onFailure { CrashLogger.recordError(this@NutriSnapApplication, "OffCatalogImporter", "Import fehlgeschlagen", it) }
+            runCatching { FoodCatalog.open(applicationContext) }
+                .onFailure { CrashLogger.recordError(this@NutriSnapApplication, "FoodCatalog", "Katalog nicht verfügbar", it) }
         }
 
         val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
