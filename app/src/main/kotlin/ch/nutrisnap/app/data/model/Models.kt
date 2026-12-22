@@ -185,6 +185,35 @@ val DEFAULT_MEAL_SPLIT: Map<MealType, Float> = mapOf(
     MealType.SNACK to 0.10f
 )
 
+/** Vorlagen für die Aufteilung des Tagesziels; jede ergibt zusammen 100 %. */
+enum class MealSplitPreset(val label: String, val splits: Map<MealType, Float>) {
+    STANDARD("Standard", DEFAULT_MEAL_SPLIT),
+    TWO_MEAL("2 Mahlzeiten", mapOf(
+        MealType.BREAKFAST to 0f, MealType.LUNCH to 0.45f, MealType.DINNER to 0.45f, MealType.SNACK to 0.10f
+    )),
+    FIVE_SMALL("5 kleine", mapOf(
+        MealType.BREAKFAST to 0.20f, MealType.LUNCH to 0.20f, MealType.DINNER to 0.20f, MealType.SNACK to 0.40f
+    )),
+    OMAD("1 Mahlzeit (OMAD)", mapOf(
+        MealType.BREAKFAST to 0f, MealType.LUNCH to 0f, MealType.DINNER to 1f, MealType.SNACK to 0f
+    ))
+}
+
+/** Selbst gewählte Aufteilung, z. B. «BREAKFAST:25,LUNCH:35,DINNER:30,SNACK:10»; null = automatisch. */
+fun parseMealSplit(stored: String?): Map<MealType, Float>? {
+    if (stored.isNullOrBlank()) return null
+    val percent = stored.split(",").mapNotNull { part ->
+        val (name, value) = part.split(":").takeIf { it.size == 2 } ?: return@mapNotNull null
+        val meal = MealType.entries.firstOrNull { it.name == name.trim() } ?: return@mapNotNull null
+        value.trim().toIntOrNull()?.takeIf { it in 0..100 }?.let { meal to it }
+    }.toMap()
+    if (percent.size != MealType.entries.size || percent.values.sum() != 100) return null
+    return percent.mapValues { it.value / 100f }
+}
+
+fun serializeMealSplit(percent: Map<MealType, Int>): String =
+    MealType.entries.joinToString(",") { "${it.name}:${percent[it] ?: 0}" }
+
 fun mealKcalTarget(dailyGoal: Int, meal: MealType, split: Map<MealType, Float>): Int =
     ((split[meal] ?: 0f) * dailyGoal).toInt().coerceAtLeast(0)
 

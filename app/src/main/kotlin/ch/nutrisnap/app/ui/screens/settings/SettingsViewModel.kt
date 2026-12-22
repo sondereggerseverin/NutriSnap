@@ -7,6 +7,9 @@ import ch.nutrisnap.app.data.db.NutriDatabase
 import ch.nutrisnap.app.data.repository.RecipeRepository
 import ch.nutrisnap.app.data.repository.UserProfile
 import ch.nutrisnap.app.data.repository.UserProfileRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
@@ -26,6 +29,7 @@ data class ReanalyzeProgress(
 
 class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = UserProfileRepository(NutriDatabase.getInstance(app))
+    private val saveScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val recipeRepo = RecipeRepository(NutriDatabase.getInstance(app), app)
 
     val uiState: StateFlow<SettingsUiState> = repo.get()
@@ -38,6 +42,19 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     fun save(profile: UserProfile) {
         viewModelScope.launch {
             repo.update(profile)
+        }
+    }
+
+    /**
+     * Speichert den Entwurf aus «Profil & Ziele» auf dem aktuellen Stand der Datenbank, damit
+     * eine zwischenzeitliche Wägung nicht überschrieben wird. Eigener Scope: Der Aufruf kommt
+     * auch beim Verlassen des Bildschirms, wenn viewModelScope schon beendet sein kann.
+     */
+    internal fun saveDraft(draft: ProfileDraft) {
+        saveScope.launch {
+            val current = repo.get().first()
+            val updated = draft.applyTo(current)
+            if (updated != current) repo.update(updated)
         }
     }
 

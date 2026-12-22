@@ -188,6 +188,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
      */
     private data class HomePrefs(
         val mealOrderRaw: String?,
+        val mealSplitRaw: String?,
         val manualActivityEnabled: Boolean,
         val aggressiveSportDay: Boolean,
         val waterGoalMl: Int?
@@ -197,6 +198,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         .map { p ->
             HomePrefs(
                 mealOrderRaw = p[KEY_MEAL_ORDER],
+                mealSplitRaw = p[ch.nutrisnap.app.ui.theme.KEY_MEAL_SPLIT],
                 manualActivityEnabled = p[KEY_MANUAL_ACTIVITY_ENABLED] ?: false,
                 aggressiveSportDay = p[KEY_AGGRESSIVE_SPORT_DAY] ?: false,
                 waterGoalMl = p[KEY_WATER_GOAL_ML]
@@ -227,6 +229,8 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         val prefs          = args[4] as HomePrefs
         val waterEntry     = args[5] as WaterEntry?
 
+        val mealSplit = ch.nutrisnap.app.data.model.parseMealSplit(prefs.mealSplitRaw)
+            ?: ch.nutrisnap.app.data.model.DEFAULT_MEAL_SPLIT
         val mealOrder = ch.nutrisnap.app.data.model.parseMealOrder(prefs.mealOrderRaw)
         val orderedMealMeta = mealOrder.map { type -> MEAL_META.first { it.first == type } }
 
@@ -303,9 +307,9 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 val mealCarbs = mealEntries.sumOf { it.carbs.toDouble() }.toFloat()
                 val mealFat = mealEntries.sumOf { it.fat.toDouble() }.toFloat()
                 val mealFiber = mealEntries.sumOf { it.fiber.toDouble() }.toFloat()
-                val share = mealCalorieShare(type)
+                val share = mealSplit[type] ?: 0f
                 val dayGoal = target.kcal.toFloat().coerceAtLeast(1f)
-                val mealScore = if (mealKcal >= HealthScoreCalculator.MIN_KCAL_FOR_SCORE) {
+                val mealScore = if (share > 0f && mealKcal >= HealthScoreCalculator.MIN_KCAL_FOR_SCORE) {
                     HealthScoreCalculator.compute(
                         HealthScoreInput(
                             caloriesEaten = mealKcal,
@@ -423,10 +427,6 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             else      -> "Guten Abend"
         }
     }
-
-    /** Anteil am Tagesziel für den Mahlzeit-Score (Kalorien/Makros anteilig). */
-    private fun mealCalorieShare(type: MealType): Float =
-        ch.nutrisnap.app.data.model.DEFAULT_MEAL_SPLIT.getValue(type)
 
     companion object {
         /** Typ, Anzeigename, Icon. Die Akzentfarbe löst die UI über `mealAccent()` auf. */

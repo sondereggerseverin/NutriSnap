@@ -548,6 +548,8 @@ fun parseHomeCards(stored: String?): List<Pair<HomeCard, Boolean>> {
 fun serializeHomeCards(cards: List<Pair<HomeCard, Boolean>>): String =
     cards.joinToString(",") { (card, visible) -> if (visible) card.name else "-${card.name}" }
 val KEY_MEAL_ORDER = stringPreferencesKey("meal_order")
+/** Selbst gewählter Kalorienanteil je Mahlzeit; fehlt = automatisch aus dem Essverhalten. */
+val KEY_MEAL_SPLIT = stringPreferencesKey("meal_split_percent")
 val KEY_AUTO_GERMAN_METRIC = androidx.datastore.preferences.core.booleanPreferencesKey("auto_german_metric")
 val KEY_MANUAL_ACTIVITY_ENABLED = androidx.datastore.preferences.core.booleanPreferencesKey("manual_activity_enabled")
 const val DEFAULT_WATER_GOAL_ML = 2500

@@ -16,6 +16,8 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,7 +35,6 @@ import ch.nutrisnap.app.data.api.GroqApiKey
 import ch.nutrisnap.app.data.repository.FitnessGoal
 import ch.nutrisnap.app.data.repository.Sex
 import ch.nutrisnap.app.domain.FudCalorieCalculator
-import ch.nutrisnap.app.data.repository.UserProfile
 import ch.nutrisnap.app.health.HealthConnectManager
 import ch.nutrisnap.app.health.HealthConnectStatus
 import ch.nutrisnap.app.ui.theme.NutriColors
@@ -60,6 +61,7 @@ import ch.nutrisnap.app.ui.theme.KEY_PRIORITY_NUTRIENTS
 import ch.nutrisnap.app.domain.DEFAULT_PRIORITY_NUTRIENT_KEYS
 import ch.nutrisnap.app.domain.DailyTargetCalculator
 import ch.nutrisnap.app.domain.GoalMode
+import ch.nutrisnap.app.domain.InputLimits
 import ch.nutrisnap.app.domain.MAX_PRIORITY_NUTRIENTS
 import ch.nutrisnap.app.ui.theme.KEY_GOAL_MODE
 import ch.nutrisnap.app.ui.theme.KEY_MIN_TARGET_KCAL
@@ -69,36 +71,8 @@ import ch.nutrisnap.app.domain.parsePriorityNutrientKeys
 import ch.nutrisnap.app.domain.serializePriorityNutrientKeys
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import ch.nutrisnap.app.utils.toDecimalOrNull
 import ch.nutrisnap.app.utils.toInputText
 
-
-/**
- * Ziele nach Fud AI (Mifflin/Katch, 6 Aktivitätsstufen, 7700 kcal/kg, Fett 0,8 g/kg).
- * @return kcal, proteinG, fatG, carbsG
- */
-private fun computeGoals(
-    weightKg: Float, heightCm: Int, ageYears: Int,
-    activityFactor: Float, goal: FitnessGoal, sex: Sex,
-    weeklyTargetLossKg: Float? = null
-): Quadruple {
-    val weekly = when (goal) {
-        FitnessGoal.LOSE_WEIGHT -> -(weeklyTargetLossKg?.takeIf { it > 0f } ?: 0.5f)
-        FitnessGoal.GAIN_WEIGHT -> (weeklyTargetLossKg?.takeIf { it > 0f } ?: 0.5f)
-        FitnessGoal.BUILD_MUSCLE -> (weeklyTargetLossKg?.takeIf { it > 0f } ?: 0.25f)
-        FitnessGoal.MAINTAIN, FitnessGoal.SPORT -> 0f
-    }
-    val g = FudCalorieCalculator.compute(
-        weightKg = weightKg,
-        heightCm = heightCm,
-        ageYears = ageYears,
-        sex = sex,
-        activityFactor = activityFactor,
-        weeklyChangeKg = weekly,
-        bodyFatPercent = null
-    )
-    return Quadruple(g.calories, g.proteinG, g.fatG, g.carbsG)
-}
 
 /** Zulässiges Wasserziel, gleiche Grenzen wie auf Start und im Tagebuch. */
 private val WATER_GOAL_RANGE_ML = 500..6000
@@ -106,14 +80,6 @@ private val WATER_GOAL_RANGE_ML = 500..6000
 /** Zulässige Untergrenze für das adaptive Tagesziel. */
 private val MIN_TARGET_RANGE_KCAL =
     DailyTargetCalculator.MIN_TARGET_LOWER..DailyTargetCalculator.MIN_TARGET_UPPER
-
-/** Einfaches 4-Tupel ohne Extra-Dependency. */
-private data class Quadruple(
-    val first: Int,
-    val second: Float,
-    val third: Float,
-    val fourth: Float
-)
 
 /** Unterseiten im Mehr-Tab – Hub statt endloser Scroll-Liste. */
 private enum class SettingsHubSection(
@@ -151,37 +117,35 @@ fun SettingsScreen(
     val reanalyze by vm.reanalyze.collectAsStateWithLifecycle()
     val profile  = state.profile
 
-    var weightText  by remember(profile.weightKg)         { mutableStateOf(if (profile.weightKg > 0f) profile.weightKg.toInputText() else "") }
-    var heightText  by remember(profile.heightCm)         { mutableStateOf(if (profile.heightCm > 0) profile.heightCm.toString() else "") }
-    var ageText     by remember(profile.effectiveAgeYears)         { mutableStateOf(if (profile.effectiveAgeYears > 0) profile.effectiveAgeYears.toString() else "") }
-    var calorieText by remember(profile.dailyCalorieGoal) { mutableStateOf(profile.dailyCalorieGoal.toString()) }
-    var proteinText by remember(profile.proteinGoalG)     { mutableStateOf(profile.proteinGoalG.toInt().toString()) }
-    var carbsText   by remember(profile.carbsGoalG)       { mutableStateOf(profile.carbsGoalG.toInt().toString()) }
-    var fatText     by remember(profile.fatGoalG)         { mutableStateOf(profile.fatGoalG.toInt().toString()) }
-    var activity    by remember(profile.activityFactor)   { mutableStateOf(profile.activityFactor) }
-    var sex         by remember(profile.sex)               { mutableStateOf(profile.sex) }
     var applianceModelText by remember(profile.applianceModel) { mutableStateOf(profile.applianceModel) }
-    var targetWeightText by remember(profile.targetWeightKg) { mutableStateOf(profile.targetWeightKg?.toInputText() ?: "") }
-    var weeklyTargetLossText by remember(profile.weeklyTargetLossKg) { mutableStateOf(profile.weeklyTargetLossKg?.toInputText() ?: "") }
-    // Die Ziel-Auswahl kommt jetzt aus dem Profil, statt bei jedem Öffnen auf "Halten"
-    // zurückzufallen – vorher rechnete das Tagesziel deshalb immer mit Defizit.
-    var selectedGoal by remember(profile.fitnessGoal) { mutableStateOf(profile.fitnessGoal) }
-    var birthDateText by remember(profile.birthDateStr) {
-        mutableStateOf(profile.birthDateStr?.let { formatBirthDateForInput(it) } ?: "")
-    }
     var confirmReanalyze by remember { mutableStateOf(false) }
     var confirmLogout by remember { mutableStateOf(false) }
     var pendingSync by remember { mutableStateOf(0) }
-    var showSaved   by remember { mutableStateOf(false) }
     // Saveable: beim Zurückkommen aus einem Unterscreen (z. B. Gewichtsverlauf) offen bleiben.
     var section     by rememberSaveable { mutableStateOf<SettingsHubSection?>(null) }
     androidx.activity.compose.BackHandler(enabled = section != null) { section = null }
+    // null = nichts bearbeitet, dann zeigen die Felder den gespeicherten Stand.
+    var draft by remember { mutableStateOf<ProfileDraft?>(null) }
+    val form = draft ?: ProfileDraft.from(profile)
+    val hasUnsavedProfile = draft?.let { it.applyTo(profile) != profile } ?: false
+    // Gespeicherter Stand angekommen: Entwurf fallen lassen, erst dann (sonst flackern alte Werte).
+    LaunchedEffect(profile) {
+        if (draft?.applyTo(profile) == profile) draft = null
+    }
+    val currentProfile by rememberUpdatedState(profile)
+    /** Speichert Gültiges; bleibt nichts zu speichern (nur ungültige Reste), verfällt der Entwurf. */
+    fun saveProfileDraft() {
+        val d = draft ?: return
+        if (d.applyTo(currentProfile) == currentProfile) draft = null else vm.saveDraft(d)
+    }
+    val profileProblems = draft?.problems().orEmpty()
+    val showUnsavedBar = section == SettingsHubSection.Profile && (hasUnsavedProfile || profileProblems.isNotEmpty())
+    var showSaved   by remember { mutableStateOf(false) }
 
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     val weightRepo = remember { ch.nutrisnap.app.data.repository.WeightRepository(ch.nutrisnap.app.data.db.NutriDatabase.getInstance(context)) }
     var showWeightDialog by remember { mutableStateOf(false) }
-    var latestWeightKg by remember { mutableStateOf<Float?>(null) }
     val prefs = ch.nutrisnap.app.ui.theme.LocalUiPrefs.current
     val waterGoalPref = prefs?.get(KEY_WATER_GOAL_ML) ?: ch.nutrisnap.app.ui.theme.DEFAULT_WATER_GOAL_ML
     // null = unbearbeitet. Kein remember(waterGoalPref): der verzögert zurückkommende
@@ -194,15 +158,9 @@ fun SettingsScreen(
     val currentThemeName = prefs?.get(ch.nutrisnap.app.ui.theme.KEY_APP_THEME) ?: AppTheme.HEALTH_TEAL.name
     val currentTheme = runCatching { AppTheme.valueOf(currentThemeName) }.getOrDefault(AppTheme.HEALTH_TEAL)
 
-    fun applyGoal() {
-        val w = weightText.toDecimalOrNull() ?: return
-        val h = heightText.toIntOrNull()   ?: return
-        val a = ageText.toIntOrNull()      ?: return
-        val q = computeGoals(w, h, a, activity, selectedGoal, sex, weeklyTargetLossText.toDecimalOrNull())
-        calorieText = q.first.toString()
-        proteinText = q.second.toInt().toString()
-        fatText     = q.third.toInt().toString()
-        carbsText   = q.fourth.toInt().toString()
+    /** Eingabe übernehmen und die Ziele neu rechnen, ausser den festgelegten. */
+    fun editAndRecalculate(changed: ProfileDraft) {
+        draft = changed.recalculated(profile.weightKg)
     }
 
     if (confirmReanalyze) {
@@ -275,6 +233,36 @@ fun SettingsScreen(
 
         when (section) {
             null -> {
+                // Analyse hat bewusst keinen eigenen Tab und steht deshalb hier zuoberst.
+                Card(
+                    onClick = onNavigateToAnalysis,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(NutriRadius.lg),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                ) {
+                    Row(
+                        Modifier.padding(NutriSpacing.lg),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(NutriSpacing.md)
+                    ) {
+                        Icon(Icons.Default.BarChart, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "Analyse",
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = NutriFont.Title,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                            Text(
+                                "Kalorien, Makros, Gewicht und Trends",
+                                fontSize = NutriFont.Small,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                        Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                    }
+                }
+
                 // ── Hub: 2 Spalten Phone, 3 auf Tablet ───────────────────────
                 val hubCols = window.settingsHubColumns
                 SettingsHubSection.entries.chunked(hubCols).forEach { row ->
@@ -318,16 +306,12 @@ fun SettingsScreen(
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(NutriSpacing.sm)) {
-                    OutlinedButton(onClick = onNavigateToAnalysis, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Default.Insights, null, Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Auswertung", fontSize = NutriFont.Small)
-                    }
                     OutlinedButton(onClick = onNavigateToSupplements, modifier = Modifier.weight(1f)) {
                         Icon(Icons.Default.Medication, null, Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("Supplements", fontSize = NutriFont.Small)
-                    }
+                        Spacer(Modifier.weight(1f))
+                }
                 }
             }
 
@@ -421,7 +405,7 @@ fun SettingsScreen(
                 SettingsCard(title = "Tagebuch", icon = Icons.Default.MenuBook) {
                     OutlinedButton(onClick = onNavigateToMealOrder, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Default.DragHandle, null, Modifier.size(16.dp))
-                        Spacer(Modifier.width(NutriSpacing.xs)); Text("Reihenfolge der Mahlzeiten")
+                        Spacer(Modifier.width(NutriSpacing.xs)); Text("Mahlzeiten: Reihenfolge & Kalorienanteil")
                     }
                 }
 
@@ -602,6 +586,11 @@ fun SettingsScreen(
             }
 
             SettingsHubSection.Profile -> {
+                // Beim Verlassen (Zurück, Tab-Wechsel, App in den Hintergrund) wird übernommen,
+                // was gültig eingegeben ist – Ziele gingen vorher ohne «Speichern» verloren.
+                DisposableEffect(Unit) { onDispose { saveProfileDraft() } }
+                LifecycleEventEffect(Lifecycle.Event.ON_STOP) { saveProfileDraft() }
+
                 SettingsCard(title = "Mein Ziel", icon = Icons.Default.Flag) {
                     Text(
                         "Was möchtest du erreichen?",
@@ -613,10 +602,10 @@ fun SettingsScreen(
                         FitnessGoal.entries.chunked(2).forEach { row ->
                             Row(horizontalArrangement = Arrangement.spacedBy(NutriSpacing.sm)) {
                                 row.forEach { goal ->
-                                    val selected = goal == selectedGoal
+                                    val selected = goal == form.fitnessGoal
                                     FilterChip(
                                         selected = selected,
-                                        onClick  = { selectedGoal = goal; applyGoal() },
+                                        onClick  = { editAndRecalculate(form.copy(fitnessGoal = goal)) },
                                         label = {
                                             Row(
                                                 verticalAlignment = Alignment.CenterVertically,
@@ -638,7 +627,7 @@ fun SettingsScreen(
                         }
                     }
                     Text(
-                        selectedGoal.desc,
+                        form.fitnessGoal.desc,
                         fontSize = NutriFont.Caption,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(top = NutriSpacing.xs)
@@ -659,41 +648,72 @@ fun SettingsScreen(
                         val sexOptions = listOf(Sex.FEMALE to "Weiblich", Sex.MALE to "Männlich", Sex.UNSPECIFIED to "Keine Angabe")
                         sexOptions.forEach { (option, label) ->
                             FilterChip(
-                                selected = sex == option,
-                                onClick = { sex = option; applyGoal() },
+                                selected = form.sex == option,
+                                onClick = { editAndRecalculate(form.copy(sex = option)) },
                                 label = { Text(label, fontSize = NutriFont.Small) },
                                 modifier = Modifier.weight(1f)
                             )
                         }
                     }
                     Spacer(Modifier.height(NutriSpacing.sm))
-                    GoalField("Gewicht (kg)",  weightText, KeyboardType.Decimal) {
-                        weightText = it; applyGoal()
-                    }
-                    GoalField("Grösse (cm)",   heightText, KeyboardType.Number) {
-                        heightText = it; applyGoal()
-                    }
-                    GoalField("Geburtsdatum (TT.MM.JJJJ)", birthDateText, KeyboardType.Number) {
-                        birthDateText = it
-                        parseBirthDateInput(it)?.let { iso ->
-                            ageText = java.time.Period.between(
-                                java.time.LocalDate.parse(iso), java.time.LocalDate.now()
-                            ).years.toString()
-                            applyGoal()
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(NutriSpacing.sm)
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Aktuelles Gewicht", fontSize = NutriFont.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                if (profile.weightKg > 0f) "${profile.weightKg.toInputText()} kg" else "Noch keine Wägung",
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = NutriFont.Title
+                            )
                         }
+                        OutlinedButton(onClick = { showWeightDialog = true }) { Text("Wägung eintragen") }
                     }
-                    if (parseBirthDateInput(birthDateText) == null) {
+                    Text(
+                        "Kommt aus deiner letzten eingetragenen Wägung.",
+                        fontSize = NutriFont.Caption,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (showWeightDialog) {
+                        ch.nutrisnap.app.ui.screens.home.WeightEntryDialog(
+                            currentWeight = profile.weightKg.takeIf { it > 0f },
+                            onConfirm = { kg ->
+                                scope.launch { weightRepo.logWeight(java.time.LocalDate.now(), kg) }
+                                showWeightDialog = false
+                            },
+                            onDismiss = { showWeightDialog = false }
+                        )
+                    }
+                    Spacer(Modifier.height(NutriSpacing.xs))
+                    GoalField("Grösse (cm)", form.heightText, KeyboardType.Number) {
+                        editAndRecalculate(form.copy(heightText = it))
+                    }
+                    GoalField("Geburtsdatum (TT.MM.JJJJ)", form.birthDateText, KeyboardType.Number) {
+                        editAndRecalculate(form.withBirthDate(it))
+                    }
+                    if (parseBirthDateInput(form.birthDateText) == null) {
                         // Kein Geburtsdatum hinterlegt: Alter bleibt von Hand pflegbar.
-                        GoalField("Alter (Jahre)", ageText, KeyboardType.Number) {
-                            ageText = it; applyGoal()
+                        GoalField("Alter (Jahre)", form.ageText, KeyboardType.Number) {
+                            editAndRecalculate(form.copy(ageText = it))
                         }
                     } else {
                         Text(
-                            "Alter: $ageText Jahre – zählt ab jetzt von selbst weiter.",
+                            "Alter: ${form.ageText} Jahre – zählt ab jetzt von selbst weiter.",
                             fontSize = NutriFont.Caption,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                    GoalField(
+                        "Körperfett (%, optional)", form.bodyFatText, KeyboardType.Decimal,
+                        error = if (form.bodyFatValid) null else "Bitte 3–60 % eingeben oder leer lassen."
+                    ) { editAndRecalculate(form.copy(bodyFatText = it)) }
+                    Text(
+                        "Nur ausfüllen, wenn du den Wert kennst. Dann rechnet der Grundumsatz mit deiner fettfreien Masse (Katch-McArdle).",
+                        fontSize = NutriFont.Caption,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
 
                 SettingsCard(title = "Ernährungsziele", icon = Icons.Default.TrackChanges) {
@@ -740,21 +760,46 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(NutriSpacing.xs))
-                    GoalField("Kalorienziel (kcal)",  calorieText, KeyboardType.Number) { calorieText = it }
-                    GoalField("Proteinziel (g)",      proteinText, KeyboardType.Number) { proteinText = it }
                     Text(
-                        "Fud-Formel: Protein nach Aktivität (0,8–2,2 g/kg, +0,2 bei Abnehmen), "
-                            + "Fett 0,8 g/kg (mind. 20 % der Kalorien), KH = Rest. Mifflin-St Jeor + 6 Aktivitätsstufen.",
+                        "Tippst du einen Wert selbst ein, schliesst sich das Schloss: Er wird dann nicht mehr überschrieben. Kohlenhydrate füllen den Rest.",
                         fontSize = NutriFont.Caption,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    GoalField("Kohlenhydratziel (g)", carbsText,   KeyboardType.Number) { carbsText   = it }
-                    GoalField("Fettziel (g)",         fatText,     KeyboardType.Number) { fatText     = it }
+                    LockableGoalField(
+                        "Kalorienziel (kcal)", form.calorieText, locked = form.calorieFixed,
+                        onLockedChange = { editAndRecalculate(form.copy(calorieFixed = it)) },
+                        error = if (form.calorieValid) null else "Bitte ${InputLimits.DAILY_KCAL.first}–${InputLimits.DAILY_KCAL.last} kcal eingeben."
+                    ) { draft = form.copy(calorieText = it, calorieFixed = true) }
+                    LockableGoalField(
+                        "Proteinziel (g)", form.proteinText, locked = form.proteinFixed,
+                        onLockedChange = { editAndRecalculate(form.copy(proteinFixed = it)) }
+                    ) { draft = form.copy(proteinText = it, proteinFixed = true) }
+                    LockableGoalField(
+                        "Fettziel (g)", form.fatText, locked = form.fatFixed,
+                        onLockedChange = { editAndRecalculate(form.copy(fatFixed = it)) }
+                    ) { draft = form.copy(fatText = it, fatFixed = true) }
+                    GoalField("Kohlenhydratziel (g)", form.carbsText, KeyboardType.Number) {
+                        draft = form.copy(carbsText = it)
+                    }
                     Text(
-                        "Ballaststoffe: ${profile.fiberGoalG.toInt()} g/Tag (D-A-CH-Richtwert)",
+                        "Protein nach Aktivität (0,8–2,2 g/kg, +0,2 bei Abnehmen), Fett 0,8 g/kg "
+                            + "(mind. 20 % der Kalorien), Kohlenhydrate = Rest.",
                         fontSize = NutriFont.Caption,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedButton(
+                        onClick = { editAndRecalculate(form) },
+                        enabled = profile.weightKg > 0f,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Mit aktuellem Gewicht neu berechnen") }
+                    GoalField(
+                        "Ballaststoffziel (g)", form.fiberText, KeyboardType.Decimal,
+                        error = if (form.fiberValid) null else "Bitte 15–60 g eingeben."
+                    ) { draft = form.copy(fiberText = it) }
+                    Text(
+                        "Richtwert D-A-CH: mindestens 30 g pro Tag.",
+                        fontSize = NutriFont.Caption,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     val waterGoalText = waterGoalInput ?: waterGoalPref.toString()
                     GoalField("Wasserziel (ml)", waterGoalText, KeyboardType.Number) { input ->
@@ -820,57 +865,31 @@ fun SettingsScreen(
                 }
 
                 SettingsCard(title = "Aktivitätslevel", icon = Icons.Default.DirectionsRun) {
-                    ActivitySlider(value = activity) { activity = it; applyGoal() }
+                    ActivitySlider(value = form.activityFactor) { editAndRecalculate(form.copy(activityFactor = it)) }
                 }
 
                 SettingsCard(title = "Zielgewicht & Prognose", icon = Icons.Default.Flag) {
-                    androidx.compose.material3.OutlinedButton(
-                        onClick = {
-                            scope.launch {
-                                latestWeightKg = weightRepo.getLatest()?.weightKg
-                                showWeightDialog = true
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("Gewicht eintragen") }
-                    Spacer(Modifier.height(NutriSpacing.xs))
                     androidx.compose.material3.OutlinedButton(
                         onClick = onNavigateToWeightLog,
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Gewichtsverlauf (korrigieren / löschen)") }
                     Spacer(Modifier.height(NutriSpacing.xs))
-                    if (showWeightDialog) {
-                        ch.nutrisnap.app.ui.screens.home.WeightEntryDialog(
-                            currentWeight = latestWeightKg,
-                            onConfirm = { kg ->
-                                scope.launch { weightRepo.logWeight(java.time.LocalDate.now(), kg) }
-                                showWeightDialog = false
-                            },
-                            onDismiss = { showWeightDialog = false }
-                        )
-                    }
                     Text(
                         "Optional: Zielgewicht setzen, um zu sehen, wann du es bei deinem aktuellen Tempo erreichst.",
                         fontSize = NutriFont.Caption,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(NutriSpacing.xs))
-                    GoalField("Zielgewicht (kg)", targetWeightText, KeyboardType.Decimal) { targetWeightText = it }
+                    GoalField("Zielgewicht (kg)", form.targetWeightText, KeyboardType.Decimal) { draft = form.copy(targetWeightText = it) }
                     Spacer(Modifier.height(NutriSpacing.xs))
-                    GoalField("Wochenziel (kg/Woche, z.B. 0.5)", weeklyTargetLossText, KeyboardType.Decimal) {
-                        weeklyTargetLossText = it; applyGoal()
+                    GoalField("Wochenziel (kg/Woche, z.B. 0.5)", form.weeklyChangeText, KeyboardType.Decimal) {
+                        editAndRecalculate(form.copy(weeklyChangeText = it))
                     }
                     Spacer(Modifier.height(NutriSpacing.xs))
                     GoalPrognosisPreview()
                 }
 
-                val previewProfile = profile.copy(
-                    weightKg       = weightText.toDecimalOrNull() ?: profile.weightKg,
-                    heightCm       = heightText.toIntOrNull()   ?: profile.heightCm,
-                    ageYears       = ageText.toIntOrNull()      ?: profile.ageYears,
-                    activityFactor = activity,
-                    sex            = sex
-                )
+                val previewProfile = form.applyTo(profile)
                 previewProfile.computedTdee()?.let { tdee ->
                     Card(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
@@ -905,73 +924,21 @@ fun SettingsScreen(
                     }
                 }
 
-                val problems = ch.nutrisnap.app.domain.InputLimits.profileProblems(
-                    weightText, heightText, ageText, calorieText, proteinText, carbsText, fatText
-                ) + if (birthDateText.isNotBlank() && parseBirthDateInput(birthDateText) == null)
-                    listOf("Geburtsdatum (TT.MM.JJJJ)") else emptyList()
-                if (problems.isNotEmpty()) {
+                InputLimits.macroKcalMismatch(
+                    goalKcal = previewProfile.dailyCalorieGoal,
+                    proteinG = previewProfile.proteinGoalG,
+                    carbsG = previewProfile.carbsGoalG,
+                    fatG = previewProfile.fatGoalG
+                )?.let { macroKcal ->
                     Text(
-                        "Bitte prüfen: " + problems.joinToString(", "),
+                        "Hinweis: Deine Makroziele ergeben zusammen $macroKcal kcal, dein Kalorienziel ist ${previewProfile.dailyCalorieGoal} kcal.",
                         fontSize = NutriFont.Small,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                } else {
-                    ch.nutrisnap.app.domain.InputLimits.macroKcalMismatch(
-                        goalKcal = calorieText.trim().toIntOrNull() ?: 0,
-                        proteinG = proteinText.toDecimalOrNull() ?: 0f,
-                        carbsG = carbsText.toDecimalOrNull() ?: 0f,
-                        fatG = fatText.toDecimalOrNull() ?: 0f
-                    )?.let { macroKcal ->
-                        Text(
-                            "Hinweis: Deine Makroziele ergeben zusammen $macroKcal kcal, dein Kalorienziel ist $calorieText kcal.",
-                            fontSize = NutriFont.Small,
-                            color = NutriColors.warning
-                        )
-                    }
-                }
-
-                Button(
-                    enabled = problems.isEmpty(),
-                    onClick = {
-                        // copy statt Neuaufbau: Felder ohne Eingabe hier (Körperfett, Ballaststoffziel …) bleiben.
-                        vm.save(profile.copy(
-                            // Ungültige Eingaben behalten den bisherigen Wert, statt ihn mit 0 zu überschreiben.
-                            weightKg         = weightText.toDecimalOrNull()?.takeIf { it > 0f } ?: profile.weightKg,
-                            heightCm         = heightText.toIntOrNull()?.takeIf { it > 0 } ?: profile.heightCm,
-                            ageYears         = ageText.toIntOrNull()?.takeIf { it > 0 } ?: profile.ageYears,
-                            dailyCalorieGoal = calorieText.toIntOrNull()?.takeIf { it > 0 } ?: profile.dailyCalorieGoal,
-                            proteinGoalG     = proteinText.toDecimalOrNull() ?: profile.proteinGoalG,
-                            carbsGoalG       = carbsText.toDecimalOrNull()   ?: profile.carbsGoalG,
-                            fatGoalG         = fatText.toDecimalOrNull()     ?: profile.fatGoalG,
-                            activityFactor   = activity,
-                            sex              = sex,
-                            applianceModel   = applianceModelText.trim(),
-                            targetWeightKg     = if (targetWeightText.isBlank()) null
-                                else targetWeightText.toDecimalOrNull() ?: profile.targetWeightKg,
-                            weeklyTargetLossKg = if (weeklyTargetLossText.isBlank()) null
-                                else weeklyTargetLossText.toDecimalOrNull() ?: profile.weeklyTargetLossKg,
-                            birthDateStr       = parseBirthDateInput(birthDateText),
-                            fitnessGoal        = selectedGoal
-                        ))
-                        showSaved = true
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(NutriRadius.md)
-                ) {
-                    Icon(Icons.Default.Save, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(NutriSpacing.sm))
-                    Text("Speichern")
-                }
-
-                if (showSaved) {
-                    LaunchedEffect(Unit) { kotlinx.coroutines.delay(2000); showSaved = false }
-                    Text(
-                        "\u2713 Gespeichert",
-                        color = NutriColors.calories,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier.align(Alignment.CenterHorizontally)
+                        color = NutriColors.warning
                     )
                 }
+
+                // Platz, damit die Speichern-Leiste das letzte Element nicht verdeckt.
+                if (showUnsavedBar) Spacer(Modifier.height(96.dp))
             }
 
             // Öffnet direkt den eigenen Screen, siehe Hub-Kachel.
@@ -1095,7 +1062,46 @@ fun SettingsScreen(
 
         Spacer(Modifier.height(NutriSpacing.xxxl))
     }
+    if (showUnsavedBar) {
+        UnsavedChangesBar(
+            onDiscard = { draft = null },
+            problems = profileProblems,
+            canSave = hasUnsavedProfile && profileProblems.isEmpty(),
+            onSave = { saveProfileDraft() },
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
+    }
     } // AdaptiveContent
+}
+
+/** Haftet unten, solange «Profil & Ziele» ungespeicherte Änderungen hat. */
+@Composable
+private fun UnsavedChangesBar(
+    problems: List<String>,
+    canSave: Boolean,
+    onDiscard: () -> Unit,
+    onSave: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shadowElevation = 6.dp
+    ) {
+        Column(Modifier.padding(horizontal = NutriSpacing.lg, vertical = NutriSpacing.sm)) {
+            Text(
+                if (problems.isEmpty()) "Ungespeicherte Änderungen – beim Verlassen werden sie übernommen."
+                else "Bitte prüfen: " + problems.joinToString(", "),
+                fontSize = NutriFont.Small,
+                color = if (problems.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant
+                else MaterialTheme.colorScheme.error
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(NutriSpacing.sm)) {
+                TextButton(onClick = onDiscard, modifier = Modifier.weight(1f)) { Text("Verwerfen") }
+                Button(onClick = onSave, enabled = canSave, modifier = Modifier.weight(1f)) { Text("Speichern") }
+            }
+        }
+    }
 }
 
 @Composable
@@ -1285,6 +1291,8 @@ fun GoalField(
     label: String,
     value: String,
     keyboardType: KeyboardType = KeyboardType.Number,
+    error: String? = null,
+    trailingIcon: (@Composable () -> Unit)? = null,
     onValueChange: (String) -> Unit
 ) {
     OutlinedTextField(
@@ -1294,7 +1302,39 @@ fun GoalField(
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         modifier = Modifier.fillMaxWidth(),
         singleLine = true,
+        isError = error != null,
+        supportingText = error?.let { { Text(it) } },
+        trailingIcon = trailingIcon,
         shape = RoundedCornerShape(NutriRadius.md)
+    )
+}
+
+/** Zielfeld mit Schloss: geschlossen = von Hand festgelegt, offen = automatisch berechnet. */
+@Composable
+private fun LockableGoalField(
+    label: String,
+    value: String,
+    locked: Boolean,
+    onLockedChange: (Boolean) -> Unit,
+    error: String? = null,
+    onValueChange: (String) -> Unit
+) {
+    GoalField(
+        label = label,
+        value = value,
+        error = error,
+        trailingIcon = {
+            IconButton(onClick = { onLockedChange(!locked) }) {
+                Icon(
+                    if (locked) Icons.Default.Lock else Icons.Default.LockOpen,
+                    contentDescription = if (locked) "$label: festgelegt, antippen für automatisch"
+                    else "$label: automatisch, antippen zum Festlegen",
+                    tint = if (locked) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        onValueChange = onValueChange
     )
 }
 

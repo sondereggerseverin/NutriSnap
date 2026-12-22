@@ -301,6 +301,9 @@ fun DiaryScreen(
     val drag = remember { EntryDragState() }
     val rowHeightPx = with(LocalDensity.current) { DIARY_ROW_HEIGHT_DP.dp.toPx() }
     val quickAddFavorites by vm.favorites.collectAsStateWithLifecycle()
+    // Selbst gewählte Aufteilung geht der gelernten vor.
+    val mealSplitRaw = ch.nutrisnap.app.ui.theme.LocalUiPrefs.current?.get(ch.nutrisnap.app.ui.theme.KEY_MEAL_SPLIT)
+    val ownMealSplit = remember(mealSplitRaw) { ch.nutrisnap.app.data.model.parseMealSplit(mealSplitRaw) }
     val learnedMealSplit by vm.learnedMealSplit.collectAsStateWithLifecycle()
     val autopilotTemplates by vm.autopilotTemplates.collectAsStateWithLifecycle()
     val mealPatterns by vm.mealPatterns.collectAsStateWithLifecycle()
@@ -445,7 +448,8 @@ fun DiaryScreen(
                                     // Das Ziel je Mahlzeit folgt dem eigenen Essverhalten,
                                     // sobald genug Tage vorliegen – eine feste Aufteilung
                                     // des Tagesziels passte in der Praxis nie.
-                                    val splitMap = learnedMealSplit
+                                    val splitMap = ownMealSplit
+                                        ?: learnedMealSplit
                                         ?: ch.nutrisnap.app.data.model.DEFAULT_MEAL_SPLIT
                                     val mealTarget = ch.nutrisnap.app.data.model.mealKcalTarget(
                                         state.calorieGoal.toInt(), meal, splitMap

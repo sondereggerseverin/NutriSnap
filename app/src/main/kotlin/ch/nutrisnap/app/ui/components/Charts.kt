@@ -42,9 +42,13 @@ fun BarChart(
     barColor:       Color = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
     highlightColor: Color = MaterialTheme.colorScheme.primary,
     highlightIndex: Int? = null,
-    valueFormatter: (Float) -> String = { if (it > 0f) it.toInt().toString() else "" }
+    valueFormatter: (Float) -> String = { if (it > 0f) it.toInt().toString() else "" },
+    /** Zielwert, als Strich über jedem Balken eingezeichnet. */
+    targetValue: Float? = null,
+    targetColor: Color = MaterialTheme.colorScheme.onSurfaceVariant
 ) {
-    val maxVal = (values.maxOrNull() ?: 0f).coerceAtLeast(1f)
+    val target = targetValue?.takeIf { it > 0f }
+    val maxVal = maxOf(values.maxOrNull() ?: 0f, target ?: 0f, 1f)
 
     Column(modifier.fillMaxWidth()) {
         Row(
@@ -81,6 +85,16 @@ fun BarChart(
                                     color = if (i == highlightIndex) highlightColor else barColor
                                 )
                         )
+                        if (target != null) {
+                            Box(
+                                Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .padding(bottom = ((target / maxVal) * (chartHeight.value - 2f)).dp)
+                                    .fillMaxWidth()
+                                    .height(2.dp)
+                                    .background(targetColor)
+                            )
+                        }
                     }
                     Spacer(Modifier.height(NutriSpacing.xs))
                     Text(

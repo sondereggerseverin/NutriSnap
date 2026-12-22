@@ -79,4 +79,13 @@ class DailyTargetCalculatorTest {
         assertNull(t.adaptive)
         assertEquals(2500, t.kcal)
     }
+
+    @Test
+    fun `festgelegtes Fett bleibt auch bei angepasstem Tagesziel stehen`() {
+        val p = UserProfile(dailyCalorieGoal = 2000, proteinGoalG = 150f, carbsGoalG = 200f, fatGoalG = 70f, fatGoalFixed = true)
+        val (protein, carbs, fat) = DailyTargetCalculator.scaleMacros(p, 2400)
+        assertEquals(150f, protein, 0.01f)
+        assertEquals(300f, carbs, 0.01f)
+        assertEquals(70f, fat, 0.01f)
+    }
 }

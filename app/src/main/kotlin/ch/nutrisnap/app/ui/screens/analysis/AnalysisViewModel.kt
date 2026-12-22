@@ -513,6 +513,8 @@ class AnalysisViewModel(app: Application) : AndroidViewModel(app) {
         }
 
         val n = days.size.coerceAtLeast(1)
+        // Leere und künftige Tage würden den Schnitt gegen das Ziel verfälschen.
+        val loggedDays = days.count { it.calories > 0f }.coerceAtLeast(1)
         val weightPoints = days.filter { it.weightKg != null }
 
         val weekBuckets = if (period == AnalysisPeriod.MONAT) {
@@ -538,10 +540,10 @@ class AnalysisViewModel(app: Application) : AndroidViewModel(app) {
             goals                  = profile,
             targetKcal             = targets.values.map { it.kcal }.average().takeIf { !it.isNaN() }?.toInt() ?: 0,
             streak                 = streak,
-            avgCalories            = (days.sumOf { it.calories.toDouble() } / n).toInt(),
-            avgProtein             = (days.sumOf { it.protein.toDouble() } / n).toFloat(),
-            avgCarbs               = (days.sumOf { it.carbs.toDouble() } / n).toFloat(),
-            avgFat                 = (days.sumOf { it.fat.toDouble() } / n).toFloat(),
+            avgCalories            = (days.sumOf { it.calories.toDouble() } / loggedDays).toInt(),
+            avgProtein             = (days.sumOf { it.protein.toDouble() } / loggedDays).toFloat(),
+            avgCarbs               = (days.sumOf { it.carbs.toDouble() } / loggedDays).toFloat(),
+            avgFat                 = (days.sumOf { it.fat.toDouble() } / loggedDays).toFloat(),
             avgActivityCalories    = (days.sumOf { it.activityCalories.toDouble() } / n).toInt(),
             totalCalories          = days.sumOf { it.calories.toDouble() }.toInt(),
             totalActivityCalories  = days.sumOf { it.activityCalories.toDouble() }.toInt(),

@@ -271,14 +271,16 @@ internal fun CaloriesCard(state: AnalysisUiState) {
         if (state.period == AnalysisPeriod.MONAT) {
             BarChart(
                 values = state.weekBuckets.map { it.calories },
-                labels = state.weekBuckets.map { it.label }
+                labels = state.weekBuckets.map { it.label },
+                targetValue = state.targetKcal.toFloat()
             )
         } else {
             val todayIndex = state.days.indexOfFirst { it.date == LocalDate.now() }
             BarChart(
                 values = state.days.map { it.calories },
                 labels = state.days.map { it.label },
-                highlightIndex = if (todayIndex >= 0) todayIndex else null
+                highlightIndex = if (todayIndex >= 0) todayIndex else null,
+                targetValue = state.targetKcal.toFloat()
             )
         }
         Spacer(Modifier.height(NutriSpacing.md))
@@ -289,8 +291,16 @@ internal fun CaloriesCard(state: AnalysisUiState) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                "Ø Ziel: ${state.targetKcal} kcal",
+                "— Ø Ziel: ${state.targetKcal} kcal",
                 fontSize = NutriFont.Small,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        if (state.avgCalories > 0 && state.targetKcal > 0) {
+            val diff = state.avgCalories - state.targetKcal
+            Text(
+                "Differenz: ${if (diff > 0) "+" else ""}$diff kcal/Tag · Schnitt über Tage mit Einträgen",
+                fontSize = NutriFont.Caption,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }

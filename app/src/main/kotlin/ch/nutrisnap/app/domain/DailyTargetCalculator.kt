@@ -132,9 +132,11 @@ object DailyTargetCalculator {
     fun scaleMacros(profile: UserProfile, targetKcal: Int): Triple<Float, Float, Float> {
         val delta = (targetKcal - profile.dailyCalorieGoal).toFloat()
         if (delta == 0f) return Triple(profile.proteinGoalG, profile.carbsGoalG, profile.fatGoalG)
-        val carbs = (profile.carbsGoalG + delta * CARB_SHARE / 4f)
+        // Von Hand festgelegtes Fett bleibt stehen, dann gleichen allein die Kohlenhydrate aus.
+        val carbShare = if (profile.fatGoalFixed) 1f else CARB_SHARE
+        val carbs = (profile.carbsGoalG + delta * carbShare / 4f)
             .coerceAtLeast(minOf(profile.carbsGoalG, MIN_CARBS_G))
-        val fat = (profile.fatGoalG + delta * (1f - CARB_SHARE) / 9f)
+        val fat = if (profile.fatGoalFixed) profile.fatGoalG else (profile.fatGoalG + delta * (1f - CARB_SHARE) / 9f)
             .coerceAtLeast(minOf(profile.fatGoalG, MIN_FAT_G))
         return Triple(profile.proteinGoalG, carbs, fat)
     }
