@@ -64,7 +64,7 @@ jobs:
       - name: Testen
         run: |
           export PATH=$ANDROID_HOME/platform-tools:$PATH; cat apk/*/stand.txt
-          python3 starttest/erinnerung.py apk/alt/app-debug.apk apk/neu/app-debug.apk
+          python3 starttest/sicherung.py apk/alt/app-debug.apk apk/neu/app-debug.apk after,restore,merge
       - name: Ergebnis ablegen
         if: always()
         run: |
