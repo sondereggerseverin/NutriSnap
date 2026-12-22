@@ -344,22 +344,29 @@ internal fun GoalPrognosisPreview(
     ) {
         Column(Modifier.padding(NutriSpacing.md)) {
             Text(
-                if (p.isOnTrack) "Im Plan" else "Vom Plan abgewichen",
+                when {
+                    p.isOnTrack -> "Im Plan"
+                    p.isStalled -> "Noch keine Bewegung Richtung Ziel"
+                    else -> "Vom Plan abgewichen"
+                },
                 fontWeight = FontWeight.SemiBold,
                 fontSize = NutriFont.Body
             )
             Text(
-                "Ziel voraussichtlich erreicht am ${p.estimatedGoalDate} (in ${p.daysRemaining} Tagen)",
+                "${if (p.isStalled) "Mit deinem Wunschtempo erreicht" else "Voraussichtlich erreicht"} am " +
+                    p.estimatedGoalDate.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy")) +
+                    " (in ${p.daysRemaining} Tagen)",
                 fontSize = NutriFont.Small
             )
             Text(
-                "Aktuelles Tempo: ${String.format("%.2f", p.actualWeeklyRateKg)} kg/Woche · Ziel: ${String.format("%.2f", p.targetWeeklyRateKg)} kg/Woche",
+                "Aktuelles Tempo: ${String.format("%+.2f", p.actualWeeklyRateKg)} kg/Woche · Ziel: ${String.format("%+.2f", p.targetWeeklyRateKg)} kg/Woche",
                 fontSize = NutriFont.Caption,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             if (!p.isOnTrack && p.suggestedKcalAdjustment != 0) {
                 Text(
-                    "Empfehlung: Tagesziel um ${p.suggestedKcalAdjustment} kcal anpassen",
+                    "Fürs Wunschtempo: rund ${kotlin.math.abs(p.suggestedKcalAdjustment)} kcal " +
+                        (if (p.suggestedKcalAdjustment > 0) "mehr" else "weniger") + " pro Tag",
                     fontSize = NutriFont.Caption,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

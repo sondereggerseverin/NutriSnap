@@ -35,9 +35,6 @@ fun NotificationSettingsScreen(onBack: () -> Unit) {
 
     val config by NotificationPrefs.flow(context)
         .collectAsStateWithLifecycle(initialValue = NotificationPrefs.Config())
-    val biometricLock by context.notifDataStore.data
-        .map { it[KEY_BIOMETRIC_LOCK] ?: false }
-        .collectAsStateWithLifecycle(initialValue = false)
 
     // Jede Änderung (Schalter oder Zeit) plant die Alarme sofort neu.
     fun applyNow() = NotificationScheduler.applyFromPrefs(context)
@@ -47,7 +44,7 @@ fun NotificationSettingsScreen(onBack: () -> Unit) {
 
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text("Benachrichtigungen & Sicherheit") },
+            title = { Text("Erinnerungen") },
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") } }
         )
     }) { padding ->
@@ -125,12 +122,6 @@ fun NotificationSettingsScreen(onBack: () -> Unit) {
                         timePickerStart = config.expiryMinutes
                         timePickerFor = NotificationPrefs.KEY_TIME_EXPIRY
                     }
-                }
-            }
-            item { Spacer(Modifier.height(16.dp)); SectionTitle("Sicherheit") }
-            item {
-                ToggleCard("Biometrie-Sperre", "App mit Fingerabdruck / PIN entsperren", biometricLock) { on ->
-                    scope.launch { context.notifDataStore.edit { p -> p[KEY_BIOMETRIC_LOCK] = on } }
                 }
             }
         }

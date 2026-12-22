@@ -182,6 +182,7 @@ class MainActivity : ComponentActivity() {
                                         shared = shared,
                                         onSharedConsumed = { shared = SharedContent.EMPTY },
                                         hcVm = hcVm,
+                                        onLogout = { authVm.onLoggedOut() },
                                         onRequestHealthPermission = {
                                             healthConnectPermLauncher.launch(
                                                 HealthConnectManager.REQUESTABLE_PERMISSIONS
@@ -281,7 +282,8 @@ fun MainScaffold(
     shared: SharedContent,
     onSharedConsumed: () -> Unit,
     hcVm: HealthConnectViewModel,
-    onRequestHealthPermission: () -> Unit
+    onRequestHealthPermission: () -> Unit,
+    onLogout: () -> Unit = {}
 ) {
     val navController = rememberNavController()
     val backEntry by navController.currentBackStackEntryAsState()
@@ -493,7 +495,8 @@ fun MainScaffold(
                     onNavigateToShoppingList  = { navController.navigate("shopping_list") },
                     onNavigateToSupplements   = { navController.navigate("supplements") },
                     onNavigateToCrashLog      = { navController.navigate("crash_log") },
-                    onNavigateToWeightLog     = { navController.navigate("weight_log") }
+                    onNavigateToWeightLog     = { navController.navigate("weight_log") },
+                    onLogout                  = onLogout
                 )
             }
             composable(

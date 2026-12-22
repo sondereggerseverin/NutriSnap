@@ -121,12 +121,12 @@ private enum class SettingsHubSection(
     val subtitle: String,
     val icon: androidx.compose.ui.graphics.vector.ImageVector
 ) {
-    Appearance("Design", "Theme & Optik", Icons.Default.Palette),
-    Features("Features", "Scan, Listen, Rezepte", Icons.Default.Apps),
-    Profile("Profil & Ziele", "Körper, Makros, Zielgewicht", Icons.Default.Person),
+    Profile("Profil & Ziele", "Körper, Kalorien, Zielgewicht", Icons.Default.Person),
+    Appearance("Darstellung", "Farben, Startseite, Rezepte", Icons.Default.Palette),
+    AiImport("KI & Import", "Schätzung, Rezept-Import, Gerät", Icons.Default.AutoAwesome),
+    Reminders("Erinnerungen", "Mahlzeiten, Rückblick, Vorrat", Icons.Default.Notifications),
     Health("Gesundheit", "Health Connect & Sport", Icons.Default.Favorite),
-    Data("Daten", "Import, Export, Vorlagen", Icons.Default.Storage),
-    Kitchen("Küche", "Ofen / Dampfgarer", Icons.Default.Kitchen),
+    Data("Daten & Sicherheit", "Listen, Backup, Sperre, Konto", Icons.Default.Storage),
 }
 
 @Composable
@@ -145,7 +145,8 @@ fun SettingsScreen(
     onNavigateToShoppingList: () -> Unit = {},
     onNavigateToSupplements: () -> Unit = {},
     onNavigateToCrashLog: () -> Unit = {},
-    onNavigateToWeightLog: () -> Unit = {}
+    onNavigateToWeightLog: () -> Unit = {},
+    onLogout: () -> Unit = {}
 ) {
     val state   by vm.uiState.collectAsStateWithLifecycle()
     val reanalyze by vm.reanalyze.collectAsStateWithLifecycle()
@@ -169,6 +170,9 @@ fun SettingsScreen(
     var birthDateText by remember(profile.birthDateStr) {
         mutableStateOf(profile.birthDateStr?.let { formatBirthDateForInput(it) } ?: "")
     }
+    var confirmReanalyze by remember { mutableStateOf(false) }
+    var confirmLogout by remember { mutableStateOf(false) }
+    var pendingSync by remember { mutableStateOf(0) }
     var showSaved   by remember { mutableStateOf(false) }
     // Saveable: beim Zurückkommen aus einem Unterscreen (z. B. Gewichtsverlauf) offen bleiben.
     var section     by rememberSaveable { mutableStateOf<SettingsHubSection?>(null) }
@@ -200,6 +204,34 @@ fun SettingsScreen(
         proteinText = q.second.toInt().toString()
         fatText     = q.third.toInt().toString()
         carbsText   = q.fourth.toInt().toString()
+    }
+
+    if (confirmReanalyze) {
+        AlertDialog(
+            onDismissRequest = { confirmReanalyze = false },
+            title = { Text("Alle Rezepte neu analysieren?") },
+            text = { Text("Die Nährwerte aller Rezepte werden neu berechnet. Das dauert einige Minuten und nutzt dein KI-Kontingent.") },
+            confirmButton = {
+                TextButton(onClick = { confirmReanalyze = false; vm.reanalyzeAllRecipes() }) { Text("Starten") }
+            },
+            dismissButton = { TextButton(onClick = { confirmReanalyze = false }) { Text("Abbrechen") } }
+        )
+    }
+    if (confirmLogout) {
+        AlertDialog(
+            onDismissRequest = { confirmLogout = false },
+            title = { Text("Abmelden?") },
+            text = {
+                Text(
+                    "Deine Daten bleiben auf diesem Gerät." +
+                        if (pendingSync > 0) " $pendingSync Änderungen sind noch nicht in der Cloud. Sie werden nach der nächsten Anmeldung gesendet." else ""
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { confirmLogout = false; onLogout() }) { Text("Abmelden") }
+            },
+            dismissButton = { TextButton(onClick = { confirmLogout = false }) { Text("Abbrechen") } }
+        )
     }
 
     val window = ch.nutrisnap.app.ui.rememberWindowInfo()
@@ -255,7 +287,11 @@ fun SettingsScreen(
                             SettingsHubTile(
                                 section = s,
                                 modifier = Modifier.weight(1f),
-                                onClick = { section = s }
+                                onClick = {
+                                    // Erinnerungen sind ein eigener Screen mit Zeitauswahl.
+                                    if (s == SettingsHubSection.Reminders) onNavigateToNotifSettings()
+                                    else section = s
+                                }
                             )
                         }
                         repeat(hubCols - row.size) { Spacer(Modifier.weight(1f)) }
@@ -283,24 +319,16 @@ fun SettingsScreen(
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(NutriSpacing.sm)) {
-                    OutlinedButton(onClick = onNavigateToStats, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Default.BarChart, null, Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Statistik", fontSize = NutriFont.Small)
-                    }
                     OutlinedButton(onClick = onNavigateToAnalysis, modifier = Modifier.weight(1f)) {
                         Icon(Icons.Default.Insights, null, Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Analyse", fontSize = NutriFont.Small)
+                        Text("Auswertung", fontSize = NutriFont.Small)
                     }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(NutriSpacing.sm)) {
-                    OutlinedButton(onClick = onNavigateToNotifSettings, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Default.Notifications, null, Modifier.size(16.dp))
+                    OutlinedButton(onClick = onNavigateToSupplements, modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Default.Medication, null, Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Reminder", fontSize = NutriFont.Small)
+                        Text("Supplements", fontSize = NutriFont.Small)
                     }
-                    Spacer(Modifier.weight(1f))
                 }
             }
 
@@ -363,6 +391,20 @@ fun SettingsScreen(
                         }
                     )
                 }
+
+
+                SettingsCard(title = "Tagebuch", icon = Icons.Default.MenuBook) {
+                    OutlinedButton(onClick = onNavigateToMealOrder, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Default.DragHandle, null, Modifier.size(16.dp))
+                        Spacer(Modifier.width(NutriSpacing.xs)); Text("Reihenfolge der Mahlzeiten")
+                    }
+                }
+
+                // ── Priority-Mikronährstoffe (Home) ──────────────────────────
+                PriorityNutrientsSettingsCard(prefs = prefs, scope = scope, context = context)
+            }
+
+            SettingsHubSection.AiImport -> {
                 SettingsCard(title = "Rezept-Import", icon = Icons.Default.Bolt) {
                     Text(
                         "Der Import läuft zeitbegrenzt. Reicht das Ergebnis nicht, gibt es danach den Button „Gründlicher“ – der nimmt sich die volle Zeit.",
@@ -378,6 +420,19 @@ fun SettingsScreen(
                         onCheckedChange = { checked ->
                             scope.launch {
                                 context.notifDataStore.edit { it[KEY_RECIPE_VIDEO_TRANSCRIPT] = checked }
+                            }
+                        }
+                    )
+                }
+                SettingsCard(title = "Übersetzung", icon = Icons.Default.Translate) {
+                    val autoGerman = prefs?.get(KEY_AUTO_GERMAN_METRIC) ?: false
+                    SettingsSwitchRow(
+                        title = "Import: Deutsch + metrisch",
+                        subtitle = "Neue Rezepte übersetzen und auf ml/g umrechnen",
+                        checked = autoGerman,
+                        onCheckedChange = { checked ->
+                            scope.launch {
+                                context.notifDataStore.edit { it[KEY_AUTO_GERMAN_METRIC] = checked }
                             }
                         }
                     )
@@ -418,7 +473,6 @@ fun SettingsScreen(
                         context = context
                     )
                 }
-
                 // ── BYOK: eigener Groq-API-Key ───────────────────────────────
                 SettingsCard(title = "Eigener Groq-API-Key (BYOK)", icon = Icons.Default.VpnKey) {
                     Text(
@@ -485,57 +539,40 @@ fun SettingsScreen(
                         Text(it, fontSize = NutriFont.Small, color = MaterialTheme.colorScheme.primary)
                     }
                 }
-
-                // ── Priority-Mikronährstoffe (Home) ──────────────────────────
-                PriorityNutrientsSettingsCard(prefs = prefs, scope = scope, context = context)
-            }
-
-            SettingsHubSection.Features -> {
-                SettingsCard(title = "Shortcuts", icon = Icons.Default.Apps) {
-                    Button(onClick = onNavigateToScan, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Default.PhotoCamera, null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(NutriSpacing.sm)); Text("Essen fotografieren / Scannen")
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(NutriSpacing.sm)) {
-                        OutlinedButton(onClick = onNavigateToStats, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Default.BarChart, null, Modifier.size(16.dp))
-                            Spacer(Modifier.width(NutriSpacing.xs)); Text("Statistik", fontSize = NutriFont.Small)
-                        }
-                        OutlinedButton(onClick = onNavigateToAnalysis, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Default.Insights, null, Modifier.size(16.dp))
-                            Spacer(Modifier.width(NutriSpacing.xs)); Text("Analyse", fontSize = NutriFont.Small)
-                        }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(NutriSpacing.sm)) {
-                        OutlinedButton(onClick = onNavigateToNotifSettings, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Default.Notifications, null, Modifier.size(16.dp))
-                            Spacer(Modifier.width(NutriSpacing.xs)); Text("Reminder", fontSize = NutriFont.Small)
-                        }
-                        Spacer(Modifier.weight(1f))
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(NutriSpacing.sm)) {
-                        OutlinedButton(onClick = onNavigateToMealOrder, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Default.DragHandle, null, Modifier.size(16.dp))
-                            Spacer(Modifier.width(NutriSpacing.xs)); Text("Reihenfolge", fontSize = NutriFont.Small)
-                        }
-                        OutlinedButton(onClick = onNavigateToShoppingList, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Default.ShoppingCart, null, Modifier.size(16.dp))
-                            Spacer(Modifier.width(NutriSpacing.xs)); Text("Einkaufsliste", fontSize = NutriFont.Small)
-                        }
-                    }
-                }
-                SettingsCard(title = "Rezepte", icon = Icons.Default.RestaurantMenu) {
-                    val autoGerman = prefs?.get(KEY_AUTO_GERMAN_METRIC) ?: false
-                    SettingsSwitchRow(
-                        title = "Import: Deutsch + metrisch",
-                        subtitle = "Neue Rezepte übersetzen und auf ml/g umrechnen",
-                        checked = autoGerman,
-                        onCheckedChange = { checked ->
-                            scope.launch {
-                                context.notifDataStore.edit { it[KEY_AUTO_GERMAN_METRIC] = checked }
-                            }
-                        }
+                SettingsCard(title = "Backofen / Dampfgarer", icon = Icons.Default.Kitchen) {
+                    Text(
+                        "Optional: Modell hinterlegen, damit KI-Rezepte für Ofen/Dampfgarer echte Programme, Temperaturen und Zeiten deines Geräts nutzen.",
+                        fontSize = NutriFont.Caption,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    Spacer(Modifier.height(NutriSpacing.xs))
+                    GoalField(
+                        "Gerätemodell (z.B. V-ZUG Combi-Steam SL CSTSLc)",
+                        applianceModelText,
+                        KeyboardType.Text
+                    ) { applianceModelText = it }
+                    Spacer(Modifier.height(NutriSpacing.sm))
+                    Button(
+                        onClick = {
+                            vm.save(profile.copy(applianceModel = applianceModelText.trim()))
+                            showSaved = true
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(NutriRadius.md)
+                    ) {
+                        Icon(Icons.Default.Save, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(NutriSpacing.sm))
+                        Text("Speichern")
+                    }
+                    if (showSaved) {
+                        LaunchedEffect(Unit) { kotlinx.coroutines.delay(2000); showSaved = false }
+                        Text(
+                            "\u2713 Gespeichert",
+                            color = NutriColors.calories,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.align(Alignment.CenterHorizontally)
+                        )
+                    }
                 }
             }
 
@@ -912,6 +949,9 @@ fun SettingsScreen(
                 }
             }
 
+            // Öffnet direkt den eigenen Screen, siehe Hub-Kachel.
+            SettingsHubSection.Reminders -> Unit
+
             SettingsHubSection.Health -> {
                 HealthConnectCard()
                 ManualActivitySettingsCard()
@@ -919,7 +959,7 @@ fun SettingsScreen(
             }
 
             SettingsHubSection.Data -> {
-                SettingsCard(title = "Daten & mehr", icon = Icons.Default.Storage) {
+                SettingsCard(title = "Deine Listen", icon = Icons.Default.Bookmark) {
                     Row(horizontalArrangement = Arrangement.spacedBy(NutriSpacing.sm)) {
                         OutlinedButton(onClick = onNavigateToCustomFoods, modifier = Modifier.weight(1f)) {
                             Icon(Icons.Default.Restaurant, null, Modifier.size(16.dp))
@@ -939,12 +979,21 @@ fun SettingsScreen(
                         Icon(Icons.Default.Medication, null, Modifier.size(16.dp))
                         Spacer(Modifier.width(NutriSpacing.xs)); Text("Supplements")
                     }
+                }
+                SettingsCard(title = "Backup & Import", icon = Icons.Default.Storage) {
                     Button(onClick = onNavigateToExport, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Default.Download, null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(NutriSpacing.sm)); Text("Daten exportieren (CSV)")
+                        Spacer(Modifier.width(NutriSpacing.sm)); Text("Backup & Export")
                     }
+                    OutlinedButton(onClick = onNavigateToYazioImport, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Default.UploadFile, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(NutriSpacing.sm)); Text("Yazio-Daten importieren")
+                    }
+                }
+                DataCleanupSection()
+                SettingsCard(title = "Wartung", icon = Icons.Default.Build) {
                     OutlinedButton(
-                        onClick = { if (!reanalyze.running) vm.reanalyzeAllRecipes() },
+                        onClick = { if (!reanalyze.running) confirmReanalyze = true },
                         enabled = !reanalyze.running,
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -988,54 +1037,33 @@ fun SettingsScreen(
                                 .padding(top = 4.dp)
                         )
                     }
-                    OutlinedButton(onClick = onNavigateToYazioImport, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Default.UploadFile, null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(NutriSpacing.sm)); Text("Yazio-Daten importieren")
-                    }
                     OutlinedButton(onClick = onNavigateToCrashLog, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Default.BugReport, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(NutriSpacing.sm)); Text("Absturzprotokoll")
                     }
-                }
-            }
-
-            SettingsHubSection.Kitchen -> {
-                DataCleanupSection()
-
-                SettingsCard(title = "Backofen / Dampfgarer", icon = Icons.Default.Kitchen) {
-                    Text(
-                        "Optional: Modell hinterlegen, damit KI-Rezepte für Ofen/Dampfgarer echte Programme, Temperaturen und Zeiten deines Geräts nutzen.",
-                        fontSize = NutriFont.Caption,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                SettingsCard(title = "Sicherheit & Konto", icon = Icons.Default.Lock) {
+                    SettingsSwitchRow(
+                        title = "Biometrie-Sperre",
+                        subtitle = "App mit Fingerabdruck oder Geräte-PIN entsperren",
+                        checked = prefs?.get(KEY_BIOMETRIC_LOCK) ?: false,
+                        onCheckedChange = { checked ->
+                            scope.launch { context.notifDataStore.edit { it[KEY_BIOMETRIC_LOCK] = checked } }
+                        }
                     )
-                    Spacer(Modifier.height(NutriSpacing.xs))
-                    GoalField(
-                        "Gerätemodell (z.B. V-ZUG Combi-Steam SL CSTSLc)",
-                        applianceModelText,
-                        KeyboardType.Text
-                    ) { applianceModelText = it }
-                    Spacer(Modifier.height(NutriSpacing.sm))
-                    Button(
+                    OutlinedButton(
                         onClick = {
-                            vm.save(profile.copy(applianceModel = applianceModelText.trim()))
-                            showSaved = true
+                            scope.launch {
+                                pendingSync = ch.nutrisnap.app.data.db.NutriDatabase.getInstance(context)
+                                    .syncQueueDao().pendingCountOnce()
+                                confirmLogout = true
+                            }
                         },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(NutriRadius.md)
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(Icons.Default.Save, null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(NutriSpacing.sm))
-                        Text("Speichern")
+                        Icon(Icons.Default.Logout, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(NutriSpacing.sm)); Text("Abmelden")
                     }
-                    if (showSaved) {
-                        LaunchedEffect(Unit) { kotlinx.coroutines.delay(2000); showSaved = false }
-                        Text(
-                            "\u2713 Gespeichert",
-                            color = NutriColors.calories,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.align(Alignment.CenterHorizontally)
-                        )
-                    }
+                }
                 }
             }
         }

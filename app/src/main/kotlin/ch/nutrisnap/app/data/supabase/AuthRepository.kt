@@ -34,6 +34,7 @@ object AuthRepository {
     }
 
     suspend fun signOut() {
-        auth.signOut()
+        // Offline schlägt der Server-Aufruf fehl – lokal trotzdem abmelden.
+        runCatching { auth.signOut() }.onFailure { auth.clearSession() }
     }
 }
