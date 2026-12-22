@@ -1,5 +1,6 @@
 package ch.nutrisnap.app.ui.screens.scan
 
+import ch.nutrisnap.app.utils.toDecimalOrNull
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -131,15 +132,15 @@ private fun LabelResultView(
 
     // Etikett-Werte inkl. Mikros (Vitamine/Mineralstoffe) aus dem Scan, Felder mit Nutzer-Korrekturen
     fun edited() = result.copy(
-        caloriesPer100g = calories.replace(',', '.').toFloatOrNull() ?: 0f,
-        proteinPer100g  = protein.replace(',', '.').toFloatOrNull()  ?: 0f,
-        carbsPer100g    = carbs.replace(',', '.').toFloatOrNull()    ?: 0f,
-        fatPer100g      = fat.replace(',', '.').toFloatOrNull()      ?: 0f,
-        fiberPer100g    = fiber.replace(',', '.').toFloatOrNull()    ?: 0f,
+        caloriesPer100g = calories.toDecimalOrNull() ?: 0f,
+        proteinPer100g  = protein.toDecimalOrNull()  ?: 0f,
+        carbsPer100g    = carbs.toDecimalOrNull()    ?: 0f,
+        fatPer100g      = fat.toDecimalOrNull()      ?: 0f,
+        fiberPer100g    = fiber.toDecimalOrNull()    ?: 0f,
         productName     = name
     )
-    fun portion() = portionG.replace(',', '.').toFloatOrNull() ?: 100f
-    fun amount()  = amountG.replace(',', '.').toFloatOrNull() ?: portion()
+    fun portion() = portionG.toDecimalOrNull() ?: 100f
+    fun amount()  = amountG.toDecimalOrNull() ?: portion()
 
     val nameError = name.isBlank() && saved
 

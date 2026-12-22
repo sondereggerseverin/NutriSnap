@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -152,7 +153,7 @@ fun SettingsScreen(
 
     var weightText  by remember(profile.weightKg)         { mutableStateOf(if (profile.weightKg > 0f) profile.weightKg.toInputText() else "") }
     var heightText  by remember(profile.heightCm)         { mutableStateOf(if (profile.heightCm > 0) profile.heightCm.toString() else "") }
-    var ageText     by remember(profile.ageYears)         { mutableStateOf(if (profile.ageYears > 0) profile.ageYears.toString() else "") }
+    var ageText     by remember(profile.effectiveAgeYears)         { mutableStateOf(if (profile.effectiveAgeYears > 0) profile.effectiveAgeYears.toString() else "") }
     var calorieText by remember(profile.dailyCalorieGoal) { mutableStateOf(profile.dailyCalorieGoal.toString()) }
     var proteinText by remember(profile.proteinGoalG)     { mutableStateOf(profile.proteinGoalG.toInt().toString()) }
     var carbsText   by remember(profile.carbsGoalG)       { mutableStateOf(profile.carbsGoalG.toInt().toString()) }
@@ -169,7 +170,9 @@ fun SettingsScreen(
         mutableStateOf(profile.birthDateStr?.let { formatBirthDateForInput(it) } ?: "")
     }
     var showSaved   by remember { mutableStateOf(false) }
-    var section     by remember { mutableStateOf<SettingsHubSection?>(null) }
+    // Saveable: beim Zurückkommen aus einem Unterscreen (z. B. Gewichtsverlauf) offen bleiben.
+    var section     by rememberSaveable { mutableStateOf<SettingsHubSection?>(null) }
+    androidx.activity.compose.BackHandler(enabled = section != null) { section = null }
 
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
@@ -177,7 +180,7 @@ fun SettingsScreen(
     var showWeightDialog by remember { mutableStateOf(false) }
     var latestWeightKg by remember { mutableStateOf<Float?>(null) }
     val prefs = ch.nutrisnap.app.ui.theme.LocalUiPrefs.current
-    val waterGoalPref = prefs?.get(KEY_WATER_GOAL_ML) ?: ch.nutrisnap.app.ui.screens.home.DEFAULT_WATER_GOAL_ML
+    val waterGoalPref = prefs?.get(KEY_WATER_GOAL_ML) ?: ch.nutrisnap.app.ui.theme.DEFAULT_WATER_GOAL_ML
     // null = unbearbeitet. Kein remember(waterGoalPref): der verzögert zurückkommende
     // gespeicherte Wert würde sonst beim Tippen die Eingabe überschreiben.
     var waterGoalInput by remember { mutableStateOf<String?>(null) }
@@ -840,7 +843,33 @@ fun SettingsScreen(
                     }
                 }
 
+                val problems = ch.nutrisnap.app.domain.InputLimits.profileProblems(
+                    weightText, heightText, ageText, calorieText, proteinText, carbsText, fatText
+                ) + if (birthDateText.isNotBlank() && parseBirthDateInput(birthDateText) == null)
+                    listOf("Geburtsdatum (TT.MM.JJJJ)") else emptyList()
+                if (problems.isNotEmpty()) {
+                    Text(
+                        "Bitte prüfen: " + problems.joinToString(", "),
+                        fontSize = NutriFont.Small,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                } else {
+                    ch.nutrisnap.app.domain.InputLimits.macroKcalMismatch(
+                        goalKcal = calorieText.trim().toIntOrNull() ?: 0,
+                        proteinG = proteinText.toDecimalOrNull() ?: 0f,
+                        carbsG = carbsText.toDecimalOrNull() ?: 0f,
+                        fatG = fatText.toDecimalOrNull() ?: 0f
+                    )?.let { macroKcal ->
+                        Text(
+                            "Hinweis: Deine Makroziele ergeben zusammen $macroKcal kcal, dein Kalorienziel ist $calorieText kcal.",
+                            fontSize = NutriFont.Small,
+                            color = NutriColors.warning
+                        )
+                    }
+                }
+
                 Button(
+                    enabled = problems.isEmpty(),
                     onClick = {
                         // copy statt Neuaufbau: Felder ohne Eingabe hier (Körperfett, Ballaststoffziel …) bleiben.
                         vm.save(profile.copy(

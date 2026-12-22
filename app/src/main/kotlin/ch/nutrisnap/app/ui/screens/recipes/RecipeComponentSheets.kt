@@ -88,20 +88,20 @@ fun MultiComponentAddToDiarySheet(
         }
     } else {
         comps.associate { c ->
-            val g = gramsTexts[c.id]?.replace(',', '.')?.toFloatOrNull()?.coerceAtLeast(0f) ?: 0f
+            val g = gramsTexts[c.id]?.toDecimalOrNull()?.coerceAtLeast(0f) ?: 0f
             c.id to g
         }
     }
 
     val wholeServings = if (wholeUnitGram) {
-        val g = wholeGramsText.replace(',', '.').toFloatOrNull()?.coerceAtLeast(1f)
+        val g = wholeGramsText.toDecimalOrNull()?.coerceAtLeast(1f)
             ?: (wholeGramsPerServing ?: 1f)
         if (wholeGramsPerServing != null && wholeGramsPerServing > 0f) g / wholeGramsPerServing else 1f
     } else {
         wholeServingsText.toDecimalOrNull()?.coerceAtLeast(0.1f) ?: 1f
     }
     val wholeGramsAmount = if (wholeUnitGram) {
-        wholeGramsText.replace(',', '.').toFloatOrNull()?.takeIf { it >= 10f }
+        wholeGramsText.toDecimalOrNull()?.takeIf { it >= 10f }
     } else null
 
     val totalCals = if (wholeMode) {
@@ -362,7 +362,7 @@ fun MultiComponentAddToDiarySheet(
                     modifier = Modifier.weight(1f),
                     enabled = if (wholeMode) {
                         onConfirmWhole != null && (
-                            if (wholeUnitGram) (wholeGramsText.replace(',', '.').toFloatOrNull() ?: 0f) >= 1f
+                            if (wholeUnitGram) (wholeGramsText.toDecimalOrNull() ?: 0f) >= 1f
                             else (wholeServingsText.toDecimalOrNull() ?: 0f) >= 0.1f
                         )
                     } else {

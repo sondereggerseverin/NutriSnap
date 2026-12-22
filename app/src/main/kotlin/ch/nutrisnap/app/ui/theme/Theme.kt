@@ -517,11 +517,10 @@ val LocalAppTheme = staticCompositionLocalOf { AppTheme.HEALTH_TEAL }
 
 val KEY_APP_THEME = stringPreferencesKey("app_theme")
 val KEY_MEAL_ORDER = stringPreferencesKey("meal_order")
-/** Anteil am Tages-Kalorienziel pro Mahlzeit, JSON z.B. {"BREAKFAST":0.25,"LUNCH":0.35,"DINNER":0.30,"SNACK":0.10} */
-val KEY_MEAL_SPLIT = stringPreferencesKey("meal_split_json")
 val KEY_AUTO_GERMAN_METRIC = androidx.datastore.preferences.core.booleanPreferencesKey("auto_german_metric")
 val KEY_MANUAL_ACTIVITY_ENABLED = androidx.datastore.preferences.core.booleanPreferencesKey("manual_activity_enabled")
-/** Tagesziel Wasser in ml (Standard 2500). */
+const val DEFAULT_WATER_GOAL_ML = 2500
+/** Tagesziel Wasser in ml (Standard [DEFAULT_WATER_GOAL_ML]). */
 val KEY_WATER_GOAL_ML = intPreferencesKey("water_goal_ml")
 /** Wasser-Tracker auf Home/Tagebuch anzeigen (default an). */
 val KEY_DAILY_WEIGHT_PROMPT = androidx.datastore.preferences.core.booleanPreferencesKey("daily_weight_prompt")

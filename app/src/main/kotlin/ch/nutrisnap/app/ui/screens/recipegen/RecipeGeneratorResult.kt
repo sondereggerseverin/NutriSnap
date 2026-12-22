@@ -409,7 +409,7 @@ internal fun AddToDiarySheet(
     var mealType by remember { mutableStateOf(MealType.LUNCH) }
     var selectedDate by remember { mutableStateOf(java.time.LocalDate.now()) }
 
-    val servings = servingsText.replace(',', '.').toFloatOrNull()?.coerceAtLeast(0.1f) ?: 1f
+    val servings = servingsText.toDecimalOrNull()?.coerceAtLeast(0.1f) ?: 1f
     val estKcal = recipe.calories * servings
 
     val mealLabels = mapOf(

@@ -45,8 +45,8 @@ object WidgetDataProvider {
         val waterEntry = waterDao.getForDateOnce(today.toString())
         val waterGoal = runCatching {
             val prefs = context.notifDataStore.data.first()
-            prefs[ch.nutrisnap.app.ui.theme.KEY_WATER_GOAL_ML] ?: 2500
-        }.getOrDefault(2500)
+            prefs[ch.nutrisnap.app.ui.theme.KEY_WATER_GOAL_ML] ?: ch.nutrisnap.app.ui.theme.DEFAULT_WATER_GOAL_ML
+        }.getOrDefault(ch.nutrisnap.app.ui.theme.DEFAULT_WATER_GOAL_ML)
 
         return WidgetSnapshot(
             totalCalories = entries.sumOf { it.calories.toDouble() }.toFloat(),

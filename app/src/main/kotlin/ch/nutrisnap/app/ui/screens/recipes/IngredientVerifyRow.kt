@@ -1,5 +1,6 @@
 package ch.nutrisnap.app.ui.screens.recipes
 
+import ch.nutrisnap.app.utils.toDecimalOrNull
 import ch.nutrisnap.app.ui.theme.NutriFont
 import ch.nutrisnap.app.ui.theme.NutriColors
 import androidx.compose.foundation.background
@@ -50,7 +51,7 @@ internal fun ComponentSectionHeader(
             )
         }
         Spacer(Modifier.height(6.dp))
-        val parsed = weightText.replace(',', '.').toFloatOrNull()?.takeIf { it > 0f }
+        val parsed = weightText.toDecimalOrNull()?.takeIf { it > 0f }
         OutlinedTextField(
             value = weightText,
             onValueChange = onWeightChange,
@@ -137,7 +138,7 @@ internal fun IngredientVerifyRow(
     }
 
     fun saveFiber() {
-        fiberInput.replace(',', '.').toFloatOrNull()?.let { onManualFiberSaved(it) }
+        fiberInput.toDecimalOrNull()?.let { onManualFiberSaved(it) }
         editingFiber = false
     }
 

@@ -18,7 +18,7 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.edit
 import ch.nutrisnap.app.ui.screens.settings.notifDataStore
 import ch.nutrisnap.app.ui.theme.KEY_WATER_GOAL_ML
-import ch.nutrisnap.app.ui.screens.home.DEFAULT_WATER_GOAL_ML
+import ch.nutrisnap.app.ui.theme.DEFAULT_WATER_GOAL_ML
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
@@ -40,7 +40,7 @@ data class DiaryUiState(
     val carbsGoal:     Float            = 220f,
     val fatGoal:       Float            = 65f,
     val waterMl:       Int              = 0,
-    val waterGoalMl:   Int              = 2500,
+    val waterGoalMl:   Int              = DEFAULT_WATER_GOAL_ML,
     val isLoading:     Boolean          = false
 )
 
@@ -687,8 +687,14 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun restoreEntry(entry: DiaryEntry) = viewModelScope.launch {
-        repo.restoreEntry(entry)
-        syncEntryToHealthConnect(entry.id)
+        // Der wiederhergestellte Eintrag hat eine neue ID; die alte gibt es nicht mehr.
+        syncEntryToHealthConnect(repo.restoreEntry(entry))
+    }
+
+    /** Macht eine Änderung rückgängig: schreibt den Stand vor der Änderung zurück. */
+    fun revertEntry(previous: DiaryEntry) = viewModelScope.launch {
+        repo.updateEntry(previous)
+        syncEntryToHealthConnect(previous.id)
     }
 
     /** Reihenfolge innerhalb einer Mahlzeit nach Drag-Reorder persistieren. */

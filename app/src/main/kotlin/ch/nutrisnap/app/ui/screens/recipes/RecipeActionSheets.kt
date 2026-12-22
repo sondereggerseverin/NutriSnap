@@ -60,7 +60,7 @@ fun AddToDiarySheet(
     val servings = when (unit) {
         DiaryQuantityUnit.SERVING -> servingsText.toDecimalOrNull()?.coerceAtLeast(0.1f) ?: 1f
         DiaryQuantityUnit.GRAM -> {
-            val grams = gramsText.replace(',', '.').toFloatOrNull()?.coerceAtLeast(1f)
+            val grams = gramsText.toDecimalOrNull()?.coerceAtLeast(1f)
                 ?: (effectiveGPerServing ?: 1f)
             if (effectiveGPerServing != null && effectiveGPerServing > 0f) {
                 grams / effectiveGPerServing
@@ -180,7 +180,7 @@ fun AddToDiarySheet(
                 OutlinedButton(onClick=onDismiss, Modifier.weight(1f)) { Text("Abbrechen") }
                 Button(onClick={
                     val gramsIfGramMode = if (unit == DiaryQuantityUnit.GRAM)
-                        gramsText.replace(',', '.').toFloatOrNull()
+                        gramsText.toDecimalOrNull()
                     else null
                     onConfirm(servings, gramsIfGramMode, selectedMeal, selectedDate)
                 }, Modifier.weight(1f), enabled=servings>0) {
@@ -191,7 +191,7 @@ fun AddToDiarySheet(
                 // Basis-Gramm aus der aktuellen Tagebuch-Menge (eine Packung)
                 val portionFreezeGrams: Float? = when (unit) {
                     DiaryQuantityUnit.GRAM ->
-                        gramsText.replace(',', '.').toFloatOrNull()?.takeIf { it >= 1f }
+                        gramsText.toDecimalOrNull()?.takeIf { it >= 1f }
                     DiaryQuantityUnit.SERVING -> {
                         val per = gramsPerServing
                             ?: yieldTotalG?.div(recipe.servings.coerceAtLeast(1).toFloat())
@@ -253,7 +253,7 @@ fun AddToDiarySheet(
                         }
                     }
                     val freezeReady = if (freezeUnitIsGrams) {
-                        freezeQtyText.replace(',', '.').toFloatOrNull()?.let { it >= 1f } == true
+                        freezeQtyText.toDecimalOrNull()?.let { it >= 1f } == true
                     } else {
                         portionFreezeGrams != null &&
                             (freezeQtyText.toIntOrNull()?.coerceAtLeast(1) ?: 1) >= 1
@@ -261,7 +261,7 @@ fun AddToDiarySheet(
                     OutlinedButton(
                         onClick = {
                             if (freezeUnitIsGrams) {
-                                val g = freezeQtyText.replace(',', '.').toFloatOrNull()
+                                val g = freezeQtyText.toDecimalOrNull()
                                     ?.takeIf { it >= 1f } ?: return@OutlinedButton
                                 onFreeze(g, 1)
                             } else {

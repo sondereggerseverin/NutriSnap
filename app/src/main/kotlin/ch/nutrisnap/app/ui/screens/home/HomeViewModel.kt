@@ -1,5 +1,6 @@
 package ch.nutrisnap.app.ui.screens.home
 
+import ch.nutrisnap.app.ui.theme.DEFAULT_WATER_GOAL_ML
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -127,7 +128,6 @@ data class HomeUiState(
 const val FIBER_GOAL_G = 30f
 
 /** Standard-Trinkziel (2,5 l), orientiert an D-A-CH-Empfehlungen. */
-const val DEFAULT_WATER_GOAL_ML = 2500
 
 class HomeViewModel(app: Application) : AndroidViewModel(app) {
     private val db          = NutriDatabase.getInstance(app)
@@ -425,12 +425,8 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Anteil am Tagesziel für den Mahlzeit-Score (Kalorien/Makros anteilig). */
-    private fun mealCalorieShare(type: MealType): Float = when (type) {
-        MealType.BREAKFAST -> 0.25f
-        MealType.LUNCH -> 0.35f
-        MealType.DINNER -> 0.30f
-        MealType.SNACK -> 0.10f
-    }
+    private fun mealCalorieShare(type: MealType): Float =
+        ch.nutrisnap.app.data.model.DEFAULT_MEAL_SPLIT.getValue(type)
 
     companion object {
         /** Typ, Anzeigename, Icon. Die Akzentfarbe löst die UI über `mealAccent()` auf. */

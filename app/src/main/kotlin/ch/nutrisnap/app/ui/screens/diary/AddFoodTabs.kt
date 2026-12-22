@@ -303,7 +303,7 @@ internal fun AiEstimateTab(
                 vm = vm,
                 food = food,
                 rememberedGrams = null,
-                grams = amountText.replace(',', '.').toFloatOrNull() ?: 0f,
+                grams = amountText.toDecimalOrNull() ?: 0f,
                 onGramsText = { amountText = it }
             )
             Row(
@@ -323,7 +323,7 @@ internal fun AiEstimateTab(
                 MealPicker(selected = selectedMeal) { selectedMeal = it }
             }
 
-            val grams = amountText.replace(',', '.').toFloatOrNull() ?: 0f
+            val grams = amountText.toDecimalOrNull() ?: 0f
             val factor = grams / 100f
             if (grams > 0f) {
                 val kcal = (food.calories ?: 0f) * factor
@@ -602,7 +602,7 @@ internal fun CorrectNutritionDialog(
         if (it == it.toInt().toFloat()) it.toInt().toString() else it.toString()
     } ?: ""
     // Komma-Eingabe (de-CH) muss genauso akzeptiert werden wie der Punkt.
-    fun num(t: String): Float? = t.trim().replace(',', '.').toFloatOrNull()
+    fun num(t: String): Float? = t.toDecimalOrNull()
 
     var name   by remember { mutableStateOf(food.name) }
     var kcal   by remember { mutableStateOf(show(food.calories)) }

@@ -1,5 +1,6 @@
 package ch.nutrisnap.app.ui.screens.recipes
 
+import ch.nutrisnap.app.utils.toDecimalOrNull
 import ch.nutrisnap.app.ui.theme.NutriFont
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -401,7 +402,7 @@ fun ManualRecipeCreateSheet(
     fun formatIngredients(): String = lines.mapNotNull { line ->
         val name = line.name.trim()
         if (name.isBlank()) return@mapNotNull null
-        val amount = line.amountG.replace(',', '.').toFloatOrNull()?.takeIf { it > 0f }
+        val amount = line.amountG.toDecimalOrNull()?.takeIf { it > 0f }
         if (amount != null) "${amount.toInt().coerceAtLeast(1)} g $name" else name
     }.joinToString("\n")
 

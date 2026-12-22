@@ -1,5 +1,6 @@
 package ch.nutrisnap.app.ui.screens.recipes
 
+import ch.nutrisnap.app.utils.toDecimalOrNull
 import ch.nutrisnap.app.ui.theme.NutriFont
 import android.content.Intent
 import android.net.Uri
@@ -836,7 +837,7 @@ fun RecipeDetailSheet(
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedButton(
                                     onClick = {
-                                        val v = cookedText.replace(',', '.').toFloatOrNull()
+                                        val v = cookedText.toDecimalOrNull()
                                         onUpdateCookedWeight(v?.takeIf { it > 0f })
                                     },
                                     modifier = Modifier.weight(1f)
