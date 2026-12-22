@@ -16,7 +16,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ch.nutrisnap.app.data.model.MealTemplate
-import ch.nutrisnap.app.data.model.MealTemplateItem
 import ch.nutrisnap.app.data.model.MealType
 import kotlinx.coroutines.launch
 
@@ -24,8 +23,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun MealTemplateScreen(
     onBack: () -> Unit,
-    onTemplateSelected: (List<MealTemplateItem>) -> Unit,
-    vm: MealTemplateViewModel = viewModel()
+    vm: MealTemplateViewModel = viewModel(),
+    diaryVm: ch.nutrisnap.app.ui.screens.diary.DiaryViewModel = viewModel()
 ) {
     val templates by vm.templates.collectAsStateWithLifecycle()
     val autopilotIds by vm.autopilotIds.collectAsStateWithLifecycle()
@@ -33,12 +32,15 @@ fun MealTemplateScreen(
     var toDelete by remember { mutableStateOf<MealTemplate?>(null) }
     val scope = rememberCoroutineScope()
 
+    val snackbar = remember { SnackbarHostState() }
+
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 title = { Text("Mahlzeit-Vorlagen") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Zurueck") }
+                    IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Zurück") }
                 }
             )
         },
@@ -69,9 +71,14 @@ fun MealTemplateScreen(
                         autopilot = template.id in autopilotIds,
                         onToggleAutopilot = { vm.toggleAutopilot(template.id) },
                         onUse = {
-                            scope.launch {
-                                val items: List<MealTemplateItem> = vm.getItems(template.id)
-                                onTemplateSelected(items)
+                            // Eigenes ViewModel dieses Screens: Datum ist immer heute.
+                            diaryVm.applyAutopilotTemplate(template) { n ->
+                                scope.launch {
+                                    snackbar.showSnackbar(
+                                        if (n > 0) "Heute bei ${template.mealType.label()} eingetragen: ${template.name}"
+                                        else "Diese Vorlage ist noch leer. Speichere im Tagebuch eine Mahlzeit als Vorlage."
+                                    )
+                                }
                             }
                         },
                         onDelete = { toDelete = template }
@@ -94,11 +101,11 @@ fun MealTemplateScreen(
     toDelete?.let { t ->
         AlertDialog(
             onDismissRequest = { toDelete = null },
-            title = { Text("Vorlage loeschen?") },
+            title = { Text("Vorlage löschen?") },
             text = { Text(t.name) },
             confirmButton = {
                 TextButton(onClick = { vm.delete(t); toDelete = null }) {
-                    Text("Loeschen", color = MaterialTheme.colorScheme.error)
+                    Text("Löschen", color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
@@ -127,9 +134,9 @@ private fun TemplateCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                TextButton(onClick = onUse) { Text("Verwenden") }
+                TextButton(onClick = onUse) { Text("Heute eintragen") }
                 IconButton(onClick = onDelete) {
-                    Icon(Icons.Default.DeleteOutline, "Loeschen", tint = MaterialTheme.colorScheme.error)
+                    Icon(Icons.Default.DeleteOutline, "Löschen", tint = MaterialTheme.colorScheme.error)
                 }
             }
             Row(
@@ -188,7 +195,7 @@ private fun CreateTemplateDialog(onDismiss: () -> Unit, onSave: (String, MealTyp
 }
 
 private fun MealType.label(): String = when (this) {
-    MealType.BREAKFAST -> "Fruehstueck"
+    MealType.BREAKFAST -> "Frühstück"
     MealType.LUNCH     -> "Mittagessen"
     MealType.DINNER    -> "Abendessen"
     MealType.SNACK     -> "Snack"

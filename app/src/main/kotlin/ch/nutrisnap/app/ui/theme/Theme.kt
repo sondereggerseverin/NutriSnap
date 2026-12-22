@@ -443,8 +443,9 @@ enum class AppTheme(
     }
 
     fun toColorScheme() = lightColorScheme(
-        primary            = primary,
-        onPrimary          = contrastSafeOnColor(primary),
+        // Als Textfarbe auf Weiss lesbar: helle Akzente (Gelb 1,9:1) werden abgedunkelt.
+        primary            = readableOnWhite(primary),
+        onPrimary          = contrastSafeOnColor(readableOnWhite(primary)),
         primaryContainer   = primaryLight,
         onPrimaryContainer = primaryDark,
         secondary          = accent,
@@ -517,6 +518,35 @@ enum class AppTheme(
 val LocalAppTheme = staticCompositionLocalOf { AppTheme.HEALTH_TEAL }
 
 val KEY_APP_THEME = stringPreferencesKey("app_theme")
+/** Hell/Dunkel: [ThemeMode.name], Standard folgt dem System. */
+val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
+/** Reihenfolge und Sichtbarkeit der Karten auf der Startseite, siehe [parseHomeCards]. */
+val KEY_HOME_CARDS = stringPreferencesKey("home_cards")
+
+enum class ThemeMode(val label: String) { SYSTEM("System"), LIGHT("Hell"), DARK("Dunkel") }
+
+/** Verschiebbare Karten der Startseite. Tagesring und Mahlzeiten stehen immer oben. */
+enum class HomeCard(val label: String) {
+    DETAILS("Score & Nährstoffe"),
+    CALORIES("So rechnet sich dein Ziel"),
+    ACTIVITY("Aktivität & Gewicht"),
+    WATER("Wasser"),
+    SCAN("Scannen"),
+    COOK("Was koche ich?"),
+    ANALYSIS("Auswertung")
+}
+
+/** "WATER,-SCAN" → Wasser sichtbar, Scan ausgeblendet; Fehlendes hängt sichtbar hinten an. */
+fun parseHomeCards(stored: String?): List<Pair<HomeCard, Boolean>> {
+    val parsed = stored.orEmpty().split(',').mapNotNull { raw ->
+        val name = raw.trim()
+        HomeCard.entries.firstOrNull { it.name == name.removePrefix("-") }?.let { it to !name.startsWith("-") }
+    }.distinctBy { it.first }
+    return parsed + HomeCard.entries.filter { c -> parsed.none { it.first == c } }.map { it to true }
+}
+
+fun serializeHomeCards(cards: List<Pair<HomeCard, Boolean>>): String =
+    cards.joinToString(",") { (card, visible) -> if (visible) card.name else "-${card.name}" }
 val KEY_MEAL_ORDER = stringPreferencesKey("meal_order")
 val KEY_AUTO_GERMAN_METRIC = androidx.datastore.preferences.core.booleanPreferencesKey("auto_german_metric")
 val KEY_MANUAL_ACTIVITY_ENABLED = androidx.datastore.preferences.core.booleanPreferencesKey("manual_activity_enabled")
@@ -593,6 +623,16 @@ private fun contrastSafeOnColor(background: Color): Color {
     return if (contrastWithWhite >= 4.5f) Color.White else Color.Black
 }
 
+/** Dunkelt [color] schrittweise ab, bis 4,5:1 auf Weiss erreicht ist (WCAG AA). */
+internal fun readableOnWhite(color: Color): Color {
+    var c = color
+    repeat(40) {
+        if (1.05f / (c.luminance() + 0.05f) >= 4.5f) return c
+        c = Color(c.red * 0.96f, c.green * 0.96f, c.blue * 0.96f)
+    }
+    return c
+}
+
 @Composable
 fun NutriSnapTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current
@@ -600,7 +640,20 @@ fun NutriSnapTheme(content: @Composable () -> Unit) {
         .collectAsStateWithLifecycle(initialValue = UiPrefsBootstrap.initial)
     val themeName = prefs?.get(KEY_APP_THEME) ?: AppTheme.HEALTH_TEAL.name
     val theme = runCatching { AppTheme.valueOf(themeName) }.getOrDefault(AppTheme.HEALTH_TEAL)
-    val useDarkColors = isSystemInDarkTheme()
+    val systemDark = isSystemInDarkTheme()
+    val useDarkColors = when (prefs?.get(KEY_THEME_MODE)) {
+        ThemeMode.LIGHT.name -> false
+        ThemeMode.DARK.name -> true
+        else -> systemDark
+    }
+    // Statusleisten-Symbole folgen der App, nicht dem System.
+    val window = (context as? android.app.Activity)?.window
+    if (window != null) androidx.compose.runtime.SideEffect {
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !useDarkColors
+            isAppearanceLightNavigationBars = !useDarkColors
+        }
+    }
 
     CompositionLocalProvider(
         LocalAppTheme provides theme,

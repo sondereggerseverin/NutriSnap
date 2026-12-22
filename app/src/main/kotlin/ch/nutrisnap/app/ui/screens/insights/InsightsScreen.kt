@@ -23,29 +23,14 @@ import ch.nutrisnap.app.domain.InsightsViewModel
 import ch.nutrisnap.app.ui.theme.NutriRadius
 import ch.nutrisnap.app.ui.theme.NutriSpacing
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Tab „Zusammenhänge" der Auswertung. */
 @Composable
-fun InsightsScreen(
-    onBack: () -> Unit = {},
-    vm: InsightsViewModel = viewModel()
-) {
+fun InsightsContent(vm: InsightsViewModel = viewModel()) {
     val insights by vm.insights.collectAsStateWithLifecycle()
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Insights") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück")
-                    }
-                }
-            )
-        }
-    ) { padding ->
         if (insights.isEmpty()) {
             Column(
-                Modifier.fillMaxSize().padding(padding).padding(NutriSpacing.lg),
+                Modifier.fillMaxSize().padding(NutriSpacing.lg),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
@@ -60,14 +45,13 @@ fun InsightsScreen(
             }
         } else {
             LazyColumn(
-                Modifier.fillMaxSize().padding(padding),
+                Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(NutriSpacing.lg),
                 verticalArrangement = Arrangement.spacedBy(NutriSpacing.md)
             ) {
                 items(insights) { insight -> InsightCard(insight) }
             }
         }
-    }
 }
 
 @Composable

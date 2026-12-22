@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,11 +55,9 @@ import ch.nutrisnap.app.ui.screens.auth.LoginScreen
 import ch.nutrisnap.app.ui.screens.customfood.CreateCustomFoodScreen
 import ch.nutrisnap.app.ui.screens.customfood.CustomFoodListScreen
 import ch.nutrisnap.app.ui.screens.ingredientdefaults.IngredientDefaultsScreen
-import ch.nutrisnap.app.ui.screens.deficiency.DeficiencyTrendScreen
 import ch.nutrisnap.app.ui.screens.nutrient.NutrientDetailScreen
 import ch.nutrisnap.app.ui.screens.diary.DiaryScreen
 import ch.nutrisnap.app.ui.screens.export.ExportScreen
-import ch.nutrisnap.app.ui.screens.insights.InsightsScreen
 import ch.nutrisnap.app.ui.screens.chat.DataChatScreen
 import ch.nutrisnap.app.ui.screens.home.HomeScreen
 import ch.nutrisnap.app.ui.screens.mealtemplate.MealTemplateScreen
@@ -74,8 +73,6 @@ import ch.nutrisnap.app.ui.screens.settings.MealOrderScreen
 import ch.nutrisnap.app.ui.screens.settings.SettingsScreen
 import ch.nutrisnap.app.ui.screens.settings.YazioImportScreen
 import ch.nutrisnap.app.ui.screens.settings.notifDataStore
-import ch.nutrisnap.app.ui.screens.stats.WeeklyStatsScreen
-import ch.nutrisnap.app.ui.screens.stats.WeeklyStatsViewModel
 import ch.nutrisnap.app.ui.theme.NutriSnapTheme
 import ch.nutrisnap.app.ui.viewmodel.HealthConnectViewModel
 import ch.nutrisnap.app.utils.NetworkMonitor
@@ -99,6 +96,9 @@ sealed class Screen(val route: String, val label: String, val icon: ImageVector)
 val bottomNavItems = listOf(
     Screen.Home, Screen.Diary, Screen.Recipes, Screen.Coach, Screen.Settings
 )
+
+/** So lange darf die App im Hintergrund sein, bevor sie sich wieder sperrt. */
+private const val RELOCK_AFTER_MS = 60_000L
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -165,19 +165,47 @@ class MainActivity : ComponentActivity() {
                         val networkMonitor = remember { NetworkMonitor(this) }
                         val isOnline by networkMonitor.isOnline.collectAsStateWithLifecycle(initialValue = true)
                         val biometricEnabled by notifDataStore.data
-                            .map { it[KEY_BIOMETRIC_LOCK] ?: false }.collectAsStateWithLifecycle(initialValue = false)
-                        var isUnlocked by remember { mutableStateOf(true) }
+                            .map<androidx.datastore.preferences.core.Preferences, Boolean?> { it[KEY_BIOMETRIC_LOCK] ?: false }
+                            .collectAsStateWithLifecycle(initialValue = null)
+                        // null = Einstellung noch nicht gelesen: nichts zeigen, statt kurz ungesperrt aufzublitzen.
+                        var isUnlocked by remember { mutableStateOf<Boolean?>(null) }
+                        val screenState = rememberSaveableStateHolder()
 
                         val hcVm: HealthConnectViewModel = viewModel()
                         LaunchedEffect(Unit) { healthConnectViewModel = hcVm }
-                        LaunchedEffect(biometricEnabled) { if (biometricEnabled) isUnlocked = false }
+                        LaunchedEffect(biometricEnabled) {
+                            val enabled = biometricEnabled ?: return@LaunchedEffect
+                            if (isUnlocked == null || !enabled) isUnlocked = !enabled
+                        }
+                        // Nach längerer Zeit im Hintergrund erneut sperren. Die Frist lässt kurze
+                        // Ausflüge zu (Kamera, Dateiauswahl, PIN-Abfrage).
+                        DisposableEffect(lifecycleOwner, biometricEnabled) {
+                            var leftAt = 0L
+                            val lockObserver = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                                when (event) {
+                                    androidx.lifecycle.Lifecycle.Event.ON_STOP ->
+                                        leftAt = android.os.SystemClock.elapsedRealtime()
+                                    androidx.lifecycle.Lifecycle.Event.ON_START ->
+                                        if (biometricEnabled == true && leftAt > 0L &&
+                                            android.os.SystemClock.elapsedRealtime() - leftAt > RELOCK_AFTER_MS
+                                        ) isUnlocked = false
+                                    else -> Unit
+                                }
+                            }
+                            lifecycleOwner.lifecycle.addObserver(lockObserver)
+                            onDispose { lifecycleOwner.lifecycle.removeObserver(lockObserver) }
+                        }
 
                         Box(modifier = Modifier.fillMaxSize()) {
                             Column(modifier = Modifier.fillMaxSize()) {
                                 OfflineBanner(isOnline = isOnline)
-                                if (!isUnlocked) {
+                                if (isUnlocked == null) {
+                                    Box(Modifier.fillMaxSize())
+                                } else if (isUnlocked == false) {
                                     BiometricLockScreen(onUnlocked = { isUnlocked = true })
                                 } else {
+                                    // Navigation überlebt das Sperren.
+                                    screenState.SaveableStateProvider("main") {
                                     MainScaffold(
                                         shared = shared,
                                         onSharedConsumed = { shared = SharedContent.EMPTY },
@@ -189,6 +217,7 @@ class MainActivity : ComponentActivity() {
                                             )
                                         }
                                     )
+                                    }
                                 }
                             }
                             // Overlay: nimmt keinen Layout-Platz, schwebt über dem Content
@@ -463,18 +492,7 @@ fun MainScaffold(
                 enterTransition = { pushEnter }, exitTransition = { pushExit },
                 popEnterTransition = { popEnter }, popExitTransition = { popExit }
             ) {
-                AnalysisScreen(
-                    onBack = { navController.popBackStack() },
-                    onNavigateToInsights = { navController.navigate("insights") },
-                    onNavigateToChat      = {
-                        navController.navigate(Screen.Coach.route) {
-                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    },
-                    onNavigateToDeficiencyTrend = { navController.navigate("deficiency_trend") }
-                )
+                AnalysisScreen(onBack = { navController.popBackStack() })
             }
             composable(
                 Screen.Settings.route,
@@ -483,7 +501,6 @@ fun MainScaffold(
             ) {
                 SettingsScreen(
                     onNavigateToNotifSettings = { navController.navigate("notif_settings") },
-                    onNavigateToStats         = { navController.navigate("stats") },
                     onNavigateToAnalysis      = { navController.navigate(Screen.Analysis.route) },
                     onNavigateToExport        = { navController.navigate("export") },
                     onNavigateToCustomFoods   = { navController.navigate("custom_foods") },
@@ -519,33 +536,11 @@ fun MainScaffold(
                 )
             }
             composable(
-                "stats",
-                enterTransition = { pushEnter }, exitTransition = { pushExit },
-                popEnterTransition = { popEnter }, popExitTransition = { popExit }
-            ) {
-                val vm: WeeklyStatsViewModel = viewModel()
-                WeeklyStatsScreen(viewModel = vm)
-            }
-            composable(
                 "export",
                 enterTransition = { pushEnter }, exitTransition = { pushExit },
                 popEnterTransition = { popEnter }, popExitTransition = { popExit }
             ) {
                 ExportScreen(onBack = { navController.popBackStack() })
-            }
-            composable(
-                "insights",
-                enterTransition = { pushEnter }, exitTransition = { pushExit },
-                popEnterTransition = { popEnter }, popExitTransition = { popExit }
-            ) {
-                InsightsScreen(onBack = { navController.popBackStack() })
-            }
-            composable(
-                "deficiency_trend",
-                enterTransition = { pushEnter }, exitTransition = { pushExit },
-                popEnterTransition = { popEnter }, popExitTransition = { popExit }
-            ) {
-                DeficiencyTrendScreen(onBack = { navController.popBackStack() })
             }
             composable(
                 route = "nutrient_detail/{key}",
@@ -628,8 +623,7 @@ fun MainScaffold(
                 popEnterTransition = { popEnter }, popExitTransition = { popExit }
             ) {
                 MealTemplateScreen(
-                    onBack = { navController.popBackStack() },
-                    onTemplateSelected = { navController.popBackStack() }
+                    onBack = { navController.popBackStack() }
                 )
             }
             composable(

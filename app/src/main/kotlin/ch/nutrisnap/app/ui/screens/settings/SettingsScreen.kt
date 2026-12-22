@@ -133,7 +133,6 @@ private enum class SettingsHubSection(
 fun SettingsScreen(
     vm: SettingsViewModel = viewModel(),
     onNavigateToNotifSettings: () -> Unit = {},
-    onNavigateToStats: () -> Unit = {},
     onNavigateToAnalysis: () -> Unit = {},
     onNavigateToExport: () -> Unit = {},
     onNavigateToCustomFoods: () -> Unit = {},
@@ -334,6 +333,24 @@ fun SettingsScreen(
 
             SettingsHubSection.Appearance -> {
                 SettingsCard(title = "App-Design", icon = Icons.Default.Palette) {
+                    val themeMode = prefs?.get(ch.nutrisnap.app.ui.theme.KEY_THEME_MODE)
+                        ?: ch.nutrisnap.app.ui.theme.ThemeMode.SYSTEM.name
+                    Row(horizontalArrangement = Arrangement.spacedBy(NutriSpacing.sm)) {
+                        ch.nutrisnap.app.ui.theme.ThemeMode.entries.forEach { mode ->
+                            FilterChip(
+                                selected = themeMode == mode.name,
+                                onClick = {
+                                    scope.launch {
+                                        context.notifDataStore.edit {
+                                            it[ch.nutrisnap.app.ui.theme.KEY_THEME_MODE] = mode.name
+                                        }
+                                    }
+                                },
+                                label = { Text(mode.label, fontSize = NutriFont.Small) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
                     ThemePickerSection(
                         currentTheme = currentTheme,
                         onThemeSelected = { theme ->
@@ -345,6 +362,14 @@ fun SettingsScreen(
                         }
                     )
                 }
+                HomeCardsSettingsCard(
+                    raw = prefs?.get(ch.nutrisnap.app.ui.theme.KEY_HOME_CARDS),
+                    onChange = { value ->
+                        scope.launch {
+                            context.notifDataStore.edit { it[ch.nutrisnap.app.ui.theme.KEY_HOME_CARDS] = value }
+                        }
+                    }
+                )
                 SettingsCard(title = "Rezept-Übersicht", icon = Icons.Default.RestaurantMenu) {
                     val density4 = (prefs?.get(KEY_RECIPE_GRID_DENSITY) ?: 6) == 4
                     val cols3 = (prefs?.get(KEY_RECIPE_GRID_COLUMNS) ?: 2) >= 3
@@ -1113,6 +1138,44 @@ private fun SettingsHubTile(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 lineHeight = 14.sp
             )
+        }
+    }
+}
+
+/** Karten der Startseite ein-/ausblenden und sortieren. */
+@Composable
+private fun HomeCardsSettingsCard(raw: String?, onChange: (String) -> Unit) {
+    // Lokaler Stand, damit schnelles Tippen nicht auf den gespeicherten Wert warten muss.
+    var cards by remember { mutableStateOf(ch.nutrisnap.app.ui.theme.parseHomeCards(raw)) }
+    LaunchedEffect(raw) { cards = ch.nutrisnap.app.ui.theme.parseHomeCards(raw) }
+    fun update(next: List<Pair<ch.nutrisnap.app.ui.theme.HomeCard, Boolean>>) {
+        cards = next
+        onChange(ch.nutrisnap.app.ui.theme.serializeHomeCards(next))
+    }
+    fun swap(a: Int, b: Int) = update(cards.toMutableList().apply { val x = this[a]; this[a] = this[b]; this[b] = x })
+
+    SettingsCard(title = "Startseite", icon = Icons.Default.Home) {
+        Text(
+            "Tagesring und Mahlzeiten stehen immer oben. Den Rest ordnest du selbst.",
+            fontSize = NutriFont.Small,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Column {
+            cards.forEachIndexed { index, (card, visible) ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(card.label, fontSize = NutriFont.Body, modifier = Modifier.weight(1f))
+                    IconButton(onClick = { swap(index, index - 1) }, enabled = index > 0) {
+                        Icon(Icons.Default.KeyboardArrowUp, "${card.label} nach oben")
+                    }
+                    IconButton(onClick = { swap(index, index + 1) }, enabled = index < cards.lastIndex) {
+                        Icon(Icons.Default.KeyboardArrowDown, "${card.label} nach unten")
+                    }
+                    Switch(
+                        checked = visible,
+                        onCheckedChange = { on -> update(cards.map { if (it.first == card) card to on else it }) }
+                    )
+                }
+            }
         }
     }
 }
