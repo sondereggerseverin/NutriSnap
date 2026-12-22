@@ -43,7 +43,7 @@ jobs:
           nohup $ANDROID_HOME/emulator/emulator -avd t -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none > emulator.log 2>&1 &
           $ANDROID_HOME/platform-tools/adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
       - uses: actions/download-artifact@v4
-        with: { name: neu, path: apk/alt, run-id: '51009420632', github-token: '${{ github.token }}' }
+        with: { name: alt, path: apk/alt, run-id: '50967841281', github-token: '${{ github.token }}' }
       - uses: actions/download-artifact@v4
         with: { name: neu, path: apk/neu, run-id: '51033693581', github-token: '${{ github.token }}' }
       - name: Testen
