@@ -30,6 +30,7 @@ import ch.nutrisnap.app.ui.theme.NutriColors
 import ch.nutrisnap.app.ui.theme.NutriSpacing
 import java.time.LocalDate
 import ch.nutrisnap.app.ui.theme.NutriRadius
+import ch.nutrisnap.app.utils.toDecimalOrNull
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -97,7 +98,7 @@ fun MultiComponentAddToDiarySheet(
             ?: (wholeGramsPerServing ?: 1f)
         if (wholeGramsPerServing != null && wholeGramsPerServing > 0f) g / wholeGramsPerServing else 1f
     } else {
-        wholeServingsText.toFloatOrNull()?.coerceAtLeast(0.1f) ?: 1f
+        wholeServingsText.toDecimalOrNull()?.coerceAtLeast(0.1f) ?: 1f
     }
     val wholeGramsAmount = if (wholeUnitGram) {
         wholeGramsText.replace(',', '.').toFloatOrNull()?.takeIf { it >= 10f }
@@ -362,7 +363,7 @@ fun MultiComponentAddToDiarySheet(
                     enabled = if (wholeMode) {
                         onConfirmWhole != null && (
                             if (wholeUnitGram) (wholeGramsText.replace(',', '.').toFloatOrNull() ?: 0f) >= 1f
-                            else (wholeServingsText.toFloatOrNull() ?: 0f) >= 0.1f
+                            else (wholeServingsText.toDecimalOrNull() ?: 0f) >= 0.1f
                         )
                     } else {
                         effectiveGrams.any { it.value >= 1f }

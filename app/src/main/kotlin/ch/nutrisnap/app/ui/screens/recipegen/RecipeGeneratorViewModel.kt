@@ -28,6 +28,7 @@ import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import kotlin.math.roundToInt
 import java.time.LocalDate
+import ch.nutrisnap.app.utils.toDecimalOrNull
 
 /** Wie das aktuell angezeigte Rezept erzeugt wurde – steuert Tab-Auswahl in der UI. */
 enum class RecipeGenMode { FREITEXT, ZUTATEN, FILL_UP, ZUFALL, TAGESPLAN }
@@ -277,13 +278,13 @@ class RecipeGeneratorViewModel(app: Application) : AndroidViewModel(app) {
 
     fun generateDayPlan() {
         val s = _state.value
-        val calories = s.dayPlanTargetCalories.toFloatOrNull()
-        val protein = s.dayPlanTargetProtein.toFloatOrNull()
+        val calories = s.dayPlanTargetCalories.toDecimalOrNull()
+        val protein = s.dayPlanTargetProtein.toDecimalOrNull()
         if (calories == null || protein == null) {
             _state.update { it.copy(dayPlanError = "Bitte Kalorien- und Proteinziel angeben") }
             return
         }
-        val fiber = s.dayPlanTargetFiber.toFloatOrNull() ?: 25f
+        val fiber = s.dayPlanTargetFiber.toDecimalOrNull() ?: 25f
         val ingredients = s.dayPlanMustUseIngredients.split(",").map { it.trim() }.filter { it.isNotBlank() }
 
         viewModelScope.launch {

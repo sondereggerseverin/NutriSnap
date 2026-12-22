@@ -64,6 +64,8 @@ import ch.nutrisnap.app.domain.parsePriorityNutrientKeys
 import ch.nutrisnap.app.domain.serializePriorityNutrientKeys
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import ch.nutrisnap.app.utils.toDecimalOrNull
+import ch.nutrisnap.app.utils.toInputText
 
 
 /**
@@ -78,7 +80,7 @@ private fun computeGoals(
     val weekly = when (goal) {
         FitnessGoal.LOSE_WEIGHT -> -(weeklyTargetLossKg?.takeIf { it > 0f } ?: 0.5f)
         FitnessGoal.GAIN_WEIGHT -> (weeklyTargetLossKg?.takeIf { it > 0f } ?: 0.5f)
-        FitnessGoal.BUILD_MUSCLE -> 0.25f
+        FitnessGoal.BUILD_MUSCLE -> (weeklyTargetLossKg?.takeIf { it > 0f } ?: 0.25f)
         FitnessGoal.MAINTAIN, FitnessGoal.SPORT -> 0f
     }
     val g = FudCalorieCalculator.compute(
@@ -137,7 +139,7 @@ fun SettingsScreen(
     val reanalyze by vm.reanalyze.collectAsStateWithLifecycle()
     val profile  = state.profile
 
-    var weightText  by remember(profile.weightKg)         { mutableStateOf(if (profile.weightKg > 0f) profile.weightKg.toInt().toString() else "") }
+    var weightText  by remember(profile.weightKg)         { mutableStateOf(if (profile.weightKg > 0f) profile.weightKg.toInputText() else "") }
     var heightText  by remember(profile.heightCm)         { mutableStateOf(if (profile.heightCm > 0) profile.heightCm.toString() else "") }
     var ageText     by remember(profile.ageYears)         { mutableStateOf(if (profile.ageYears > 0) profile.ageYears.toString() else "") }
     var calorieText by remember(profile.dailyCalorieGoal) { mutableStateOf(profile.dailyCalorieGoal.toString()) }
@@ -147,8 +149,8 @@ fun SettingsScreen(
     var activity    by remember(profile.activityFactor)   { mutableStateOf(profile.activityFactor) }
     var sex         by remember(profile.sex)               { mutableStateOf(profile.sex) }
     var applianceModelText by remember(profile.applianceModel) { mutableStateOf(profile.applianceModel) }
-    var targetWeightText by remember(profile.targetWeightKg) { mutableStateOf(profile.targetWeightKg?.toString() ?: "") }
-    var weeklyTargetLossText by remember(profile.weeklyTargetLossKg) { mutableStateOf(profile.weeklyTargetLossKg?.toString() ?: "") }
+    var targetWeightText by remember(profile.targetWeightKg) { mutableStateOf(profile.targetWeightKg?.toInputText() ?: "") }
+    var weeklyTargetLossText by remember(profile.weeklyTargetLossKg) { mutableStateOf(profile.weeklyTargetLossKg?.toInputText() ?: "") }
     // Die Ziel-Auswahl kommt jetzt aus dem Profil, statt bei jedem Öffnen auf "Halten"
     // zurückzufallen – vorher rechnete das Tagesziel deshalb immer mit Defizit.
     var selectedGoal by remember(profile.fitnessGoal) { mutableStateOf(profile.fitnessGoal) }
@@ -170,10 +172,10 @@ fun SettingsScreen(
     val currentTheme = runCatching { AppTheme.valueOf(currentThemeName) }.getOrDefault(AppTheme.HEALTH_TEAL)
 
     fun applyGoal() {
-        val w = weightText.toFloatOrNull() ?: return
+        val w = weightText.toDecimalOrNull() ?: return
         val h = heightText.toIntOrNull()   ?: return
         val a = ageText.toIntOrNull()      ?: return
-        val q = computeGoals(w, h, a, activity, selectedGoal, sex, profile.weeklyTargetLossKg)
+        val q = computeGoals(w, h, a, activity, selectedGoal, sex, weeklyTargetLossText.toDecimalOrNull())
         calorieText = q.first.toString()
         proteinText = q.second.toInt().toString()
         fatText     = q.third.toInt().toString()
@@ -583,7 +585,7 @@ fun SettingsScreen(
                         }
                     }
                     Spacer(Modifier.height(NutriSpacing.sm))
-                    GoalField("Gewicht (kg)",  weightText, KeyboardType.Number) {
+                    GoalField("Gewicht (kg)",  weightText, KeyboardType.Decimal) {
                         weightText = it; applyGoal()
                     }
                     GoalField("Grösse (cm)",   heightText, KeyboardType.Number) {
@@ -722,13 +724,15 @@ fun SettingsScreen(
                     Spacer(Modifier.height(NutriSpacing.xs))
                     GoalField("Zielgewicht (kg)", targetWeightText, KeyboardType.Decimal) { targetWeightText = it }
                     Spacer(Modifier.height(NutriSpacing.xs))
-                    GoalField("Wochenziel (kg/Woche, z.B. 0.5)", weeklyTargetLossText, KeyboardType.Decimal) { weeklyTargetLossText = it }
+                    GoalField("Wochenziel (kg/Woche, z.B. 0.5)", weeklyTargetLossText, KeyboardType.Decimal) {
+                        weeklyTargetLossText = it; applyGoal()
+                    }
                     Spacer(Modifier.height(NutriSpacing.xs))
                     GoalPrognosisPreview()
                 }
 
                 val previewProfile = UserProfile(
-                    weightKg       = weightText.toFloatOrNull() ?: profile.weightKg,
+                    weightKg       = weightText.toDecimalOrNull() ?: profile.weightKg,
                     heightCm       = heightText.toIntOrNull()   ?: profile.heightCm,
                     ageYears       = ageText.toIntOrNull()      ?: profile.ageYears,
                     activityFactor = activity,
@@ -776,18 +780,22 @@ fun SettingsScreen(
                             }
                         }
                         vm.save(UserProfile(
-                            weightKg         = weightText.toFloatOrNull()  ?: 0f,
-                            heightCm         = heightText.toIntOrNull()    ?: 0,
-                            ageYears         = ageText.toIntOrNull()       ?: 0,
-                            dailyCalorieGoal = calorieText.toIntOrNull()   ?: 2000,
-                            proteinGoalG     = proteinText.toFloatOrNull() ?: 120f,
-                            carbsGoalG       = carbsText.toFloatOrNull()   ?: 220f,
-                            fatGoalG         = fatText.toFloatOrNull()     ?: 65f,
+                            // Ungültige Eingaben behalten den bisherigen Wert, statt ihn mit 0 zu überschreiben.
+                            weightKg         = weightText.toDecimalOrNull()?.takeIf { it > 0f } ?: profile.weightKg,
+                            heightCm         = heightText.toIntOrNull()?.takeIf { it > 0 } ?: profile.heightCm,
+                            ageYears         = ageText.toIntOrNull()?.takeIf { it > 0 } ?: profile.ageYears,
+                            dailyCalorieGoal = calorieText.toIntOrNull()?.takeIf { it > 0 } ?: profile.dailyCalorieGoal,
+                            proteinGoalG     = proteinText.toDecimalOrNull() ?: profile.proteinGoalG,
+                            carbsGoalG       = carbsText.toDecimalOrNull()   ?: profile.carbsGoalG,
+                            fatGoalG         = fatText.toDecimalOrNull()     ?: profile.fatGoalG,
                             activityFactor   = activity,
                             sex              = sex,
                             applianceModel   = applianceModelText.trim(),
-                            targetWeightKg     = targetWeightText.toFloatOrNull(),
-                            weeklyTargetLossKg = weeklyTargetLossText.toFloatOrNull(),
+                            targetWeightKg     = if (targetWeightText.isBlank()) null
+                                else targetWeightText.toDecimalOrNull() ?: profile.targetWeightKg,
+                            weeklyTargetLossKg = if (weeklyTargetLossText.isBlank()) null
+                                else weeklyTargetLossText.toDecimalOrNull() ?: profile.weeklyTargetLossKg,
+                            lastPrognosisDateStr = profile.lastPrognosisDateStr,
                             birthDateStr       = parseBirthDateInput(birthDateText),
                             fitnessGoal        = selectedGoal
                         ))

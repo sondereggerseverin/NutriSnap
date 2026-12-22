@@ -24,6 +24,7 @@ import ch.nutrisnap.app.data.model.MacroField
 import ch.nutrisnap.app.data.model.valueOf
 import ch.nutrisnap.app.ui.theme.NutriColors
 import ch.nutrisnap.app.ui.theme.NutriSpacing
+import ch.nutrisnap.app.utils.toDecimalOrNull
 
 /** Schrittweite fuer die Plus/Minus-Buttons, abhaengig vom Feld (Kalorien in
  *  groesseren Schritten als Gramm-Makros). */
@@ -95,7 +96,7 @@ fun MacroEditSheet(
 
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NutriSpacing.md)) {
                 FilledTonalIconButton(onClick = {
-                    val v = (valueText.toFloatOrNull() ?: 0f) - step
+                    val v = (valueText.toDecimalOrNull() ?: 0f) - step
                     valueText = v.coerceAtLeast(0f).let { if (it == it.toInt().toFloat()) it.toInt().toString() else "%.1f".format(it) }
                 }) { Icon(Icons.Default.Remove, "Weniger") }
 
@@ -112,7 +113,7 @@ fun MacroEditSheet(
                 )
 
                 FilledTonalIconButton(onClick = {
-                    val v = (valueText.toFloatOrNull() ?: 0f) + step
+                    val v = (valueText.toDecimalOrNull() ?: 0f) + step
                     valueText = v.let { if (it == it.toInt().toFloat()) it.toInt().toString() else "%.1f".format(it) }
                 }) { Icon(Icons.Default.Add, "Mehr") }
             }
@@ -127,7 +128,7 @@ fun MacroEditSheet(
             Spacer(Modifier.height(NutriSpacing.xl))
 
             Button(
-                onClick = { valueText.toFloatOrNull()?.let { if (it >= 0f) onSave(it) } },
+                onClick = { valueText.toDecimalOrNull()?.let { if (it >= 0f) onSave(it) } },
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Speichern") }
 

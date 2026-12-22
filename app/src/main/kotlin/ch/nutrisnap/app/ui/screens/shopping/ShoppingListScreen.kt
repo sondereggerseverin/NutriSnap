@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import ch.nutrisnap.app.domain.ShoppingAisle
 import ch.nutrisnap.app.data.model.ShoppingListItem
+import ch.nutrisnap.app.utils.toDecimalOrNull
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -319,7 +320,7 @@ private fun AddShoppingItemDialog(onDismiss: () -> Unit, onSave: (String, Float?
         },
         confirmButton = {
             TextButton(
-                onClick = { onSave(name, amount.toFloatOrNull(), unit.ifBlank { null }) },
+                onClick = { onSave(name, amount.toDecimalOrNull(), unit.ifBlank { null }) },
                 enabled = name.isNotBlank()
             ) { Text("Hinzufügen") }
         },

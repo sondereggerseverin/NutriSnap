@@ -50,6 +50,7 @@ import ch.nutrisnap.app.ui.theme.NutriSpacing
 import java.time.LocalTime
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
+import ch.nutrisnap.app.utils.toDecimalOrNull
 
 /** Pattern-Parsing ist teuer – Formatter einmal pro Datei, nicht pro Rekomposition. */
 
@@ -368,10 +369,10 @@ internal fun ManualEntryTab(
     var selectedMeal by remember { mutableStateOf(initialMeal ?: defaultMealForNow()) }
     var manualWarning by remember { mutableStateOf<String?>(null) }
 
-    val kcal    = kcalText.toFloatOrNull() ?: 0f
-    val protein = proteinText.toFloatOrNull() ?: 0f
-    val carbs   = carbsText.toFloatOrNull() ?: 0f
-    val fat     = fatText.toFloatOrNull() ?: 0f
+    val kcal    = kcalText.toDecimalOrNull() ?: 0f
+    val protein = proteinText.toDecimalOrNull() ?: 0f
+    val carbs   = carbsText.toDecimalOrNull() ?: 0f
+    val fat     = fatText.toDecimalOrNull() ?: 0f
     val isValid = name.isNotBlank() && kcal > 0f
 
     Column(verticalArrangement = Arrangement.spacedBy(NutriSpacing.md)) {

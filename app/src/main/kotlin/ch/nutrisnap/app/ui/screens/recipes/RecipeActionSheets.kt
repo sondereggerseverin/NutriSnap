@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.sp
 import ch.nutrisnap.app.data.model.MealType
 import ch.nutrisnap.app.data.model.Recipe
 import ch.nutrisnap.app.data.model.RecipeCategory
+import ch.nutrisnap.app.utils.toDecimalOrNull
 
 internal enum class DiaryQuantityUnit { SERVING, GRAM }
 
@@ -57,7 +58,7 @@ fun AddToDiarySheet(
     // Immer in Portionen umrechnen, egal welche Einheit der Nutzer eingibt — die
     // Datenschicht (addRecipeAsMeal) erwartet weiterhin einen Portionsfaktor.
     val servings = when (unit) {
-        DiaryQuantityUnit.SERVING -> servingsText.toFloatOrNull()?.coerceAtLeast(0.1f) ?: 1f
+        DiaryQuantityUnit.SERVING -> servingsText.toDecimalOrNull()?.coerceAtLeast(0.1f) ?: 1f
         DiaryQuantityUnit.GRAM -> {
             val grams = gramsText.replace(',', '.').toFloatOrNull()?.coerceAtLeast(1f)
                 ?: (effectiveGPerServing ?: 1f)
@@ -585,7 +586,7 @@ internal fun CookWithWhatIHaveSheet(
                 )
                 Button(
                     onClick = {
-                        val kcal = kcalText.toFloatOrNull()
+                        val kcal = kcalText.toDecimalOrNull()
                         onSearch(ingredients, category, kcal)
                     },
                     modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
