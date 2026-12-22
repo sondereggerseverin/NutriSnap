@@ -1,0 +1,41 @@
+name: Starttest im Emulator (temporär)
+on:
+  push:
+    branches: [starttest]
+permissions:
+  contents: write
+concurrency:
+  group: starttest
+  cancel-in-progress: true
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: KVM freigeben
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Emulator einrichten
+        run: |
+          SDK=$ANDROID_HOME/cmdline-tools/latest/bin
+          yes | $SDK/sdkmanager --install "platform-tools" "emulator" "system-images;android-34;google_apis;x86_64" > /dev/null 2>&1 || true
+          echo no | $SDK/avdmanager create avd -n t -k "system-images;android-34;google_apis;x86_64" --device pixel_6 --force
+          echo "hw.ramSize=4096" >> ~/.android/avd/t.avd/config.ini
+          echo "disk.dataPartition.size=6G" >> ~/.android/avd/t.avd/config.ini
+          nohup $ANDROID_HOME/emulator/emulator -avd t -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none > emulator.log 2>&1 &
+          $ANDROID_HOME/platform-tools/adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
+          $ANDROID_HOME/platform-tools/adb shell getprop ro.product.cpu.abilist
+      - name: APK holen und testen
+        run: |
+          export PATH=$ANDROID_HOME/platform-tools:$PATH
+          curl -sL -o new.apk https://github.com/sondereggerseverin/NutriSnap/releases/download/debug-latest/app-debug.apk
+          ls -la new.apk
+          python3 starttest/test.py new.apk neu
+      - name: Ergebnis ablegen
+        if: always()
+        run: |
+          tail -50 emulator.log || true
+          git config user.email "severin@nutrisnap.dev" && git config user.name "Severin Sonderegger"
+          git add -f out && git commit -qm "Starttest-Ergebnis ${{ github.run_number }}" && git push -q origin HEAD:starttest-ergebnis --force
