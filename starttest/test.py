@@ -40,6 +40,10 @@ def crashes():
     open(f'{OUT}/logcat.txt', 'w').write('\n'.join(l for l in log.splitlines() if re.search(r'AndroidRuntime|FATAL|ANR in|NutriSync|nutrisnap|HealthConnect', l))[-400000:])
     return [l for l in log.splitlines() if ('FATAL EXCEPTION' in l or 'ANR in' in l)]
 def start(): return sh(f'am start -W -n {PKG}/.MainActivity')
+def later(): tap('Später'); time.sleep(1.5)
+def scroll(n=1):
+    for _ in range(n): sh('input swipe 540 1700 540 600 300'); time.sleep(1)
+def back(): sh('input keyevent BACK'); time.sleep(1.5)
 def ms(r): m = re.search(r'TotalTime: (\d+)', r); return int(m.group(1)) if m else None
 
 def session(expires_in_s):
@@ -65,6 +69,9 @@ def seed():
         q.append(f"INSERT INTO recipes(title,description,ingredients,instructions,totalCalories,proteinPerServing,carbsPerServing,fatPerServing,servings,tags,mealCategory,isFavorite,showNutrition,savedAt,timesCooked,cookRating,nextTimeNote,isArchived) VALUES('Testrezept {i}','Beschreibung','- 200 g Zutat {i}\n- 100 g Reis','1. Kochen',{800+i},30,60,15,2,'','{['LUNCH','DINNER','DESSERT','BREAKFAST'][i%4]}',0,1,{1700000000000+i},0,0,'',0);")
     for i in range(60):
         q.append(f"INSERT OR REPLACE INTO weight_entries(dateStr,weightKg) VALUES('{today-datetime.timedelta(days=i)}',{80+i*0.05:.2f});")
+    for i in range(1, 40):
+        q.append(f"INSERT OR REPLACE INTO health_connect_cache(date,steps,activeCaloriesKcal,sleepMinutes,lastUpdated) VALUES('{today-datetime.timedelta(days=i)}',{6000+i*100},{250+(i*37)%300},{330 if i%4==0 else 460},0);")
+    q.append("UPDATE recipes SET isFavorite=1 WHERE id%30=0;")
     q.append("INSERT OR REPLACE INTO user_profile(id,weightKg,heightCm,ageYears,dailyCalorieGoal,proteinGoalG,carbsGoalG,fatGoalG,activityFactor,sex,fitnessGoal) VALUES(1,80,180,35,2400,150,280,70,1.55,'MALE','LOSE_WEIGHT');")
     q.append('COMMIT;'); open('seed.sql', 'w').write('\n'.join(q))
     adb('push', 'seed.sql', '/data/local/tmp/seed.sql')
@@ -88,20 +95,40 @@ t = texts(); say('   sichtbar:', t[:12]); say('   Anmeldung erscheint:', any('An
 
 sh('cmd connectivity airplane-mode enable'); sh('svc wifi disable; svc data disable'); time.sleep(3)
 for label, secs in (('2) Ohne Netz, Token vor 3 Tagen abgelaufen', -3 * 86400), ('3) Ohne Netz, Token zu 85 % verbraucht', 540)):
-    sh(f'am force-stop {PKG}'); session(secs); say(label + ':', ms(start()), 'ms'); time.sleep(12); shot(label[0] + '_offline')
+    sh(f'am force-stop {PKG}'); session(secs); say(label + ':', ms(start()), 'ms'); time.sleep(10); later(); shot(label[0] + '_offline')
     t = texts(); say('   sichtbar:', t[:14]); say('   App statt Anmeldung:', 'Tagebuch' in t and not any(x == 'Anmelden' for x in t))
 
 sh(f'am force-stop {PKG}'); time.sleep(2); seed(); session(3600)
 measure('4) Mit 24 000 Einträgen')
-sh(f'am force-stop {PKG}'); time.sleep(2); start(); time.sleep(12); p0 = pid(); shot('5a_home')
-steps = [] if ONLY else [('Tagebuch', '5b_tagebuch', 6), ('Rezepte', '5c_rezepte', 8), ('Coach', '5d_coach', 5), ('Mehr', '5e_mehr', 4), ('Auswertung', '5f_auswertung_woche', 7),
-         ('Monat', '5g_auswertung_monat', 5), ('Tag', '5h_auswertung_tag', 4), ('Nährstoffe', '5i_naehrstoffe', 5), ('Zusammenhänge', '5j_zusammenhaenge', 4)]
-for label, name, wait in steps:
-    ok = tap(label); time.sleep(wait); shot(name); say(f'5) {label}: getippt={ok}, läuft={pid() == p0}', '| ' + ' · '.join(texts())[:260])
-if not ONLY: tap('Verlauf'); time.sleep(2); ok = tap('Wochen- & Tagesübersicht'); time.sleep(5); shot('5k_uebersicht'); say('5) Übersicht: getippt=', ok)
-sh('input keyevent BACK'); time.sleep(1); sh('input keyevent BACK'); time.sleep(2)
-tap('Rezepte'); time.sleep(5); sh(f'dumpsys gfxinfo {PKG} reset')
-for _ in range(8): sh('input swipe 540 1700 540 500 180'); time.sleep(0.5)
-g = sh(f'dumpsys gfxinfo {PKG}'); say('6) Rezeptliste scrollen:', ' | '.join(l.strip() for l in g.splitlines() if re.search(r'Total frames|Janky frames:|50th|90th|99th', l))[:300]); shot('6_rezepte_gescrollt')
+sh(f'am force-stop {PKG}'); time.sleep(2); start(); time.sleep(10); later(); p0 = pid()
+def look(name, wait=0):
+    time.sleep(wait); shot(name)
+    if pid() != p0: say('   PROZESS WEG bei', name)
+def go(label, name, wait=4, exact=True):
+    ok = tap(label, exact); look(name, wait); say(f'5) {label}: getippt={ok}, läuft={pid() == p0}')
+if not ONLY:
+    look('a1_home'); scroll(); look('a2_home_unten'); scroll(2); look('a3_home_ende')
+    go('Tagebuch', 'b1_tagebuch'); tap('Eintrag hinzufügen', False) or sh('input tap 960 1980'); look('b2_hinzufuegen', 4)
+    sh('input text hafer'); look('b3_suche', 5); say('   Suche:', ' · '.join(texts())[:300]); back(); back(); time.sleep(1); shot('b4_zurueck')
+    go('Rezepte', 'c1_rezepte', 6); go('Testrezept 744', 'c2_rezept', 5); back()
+    go('Mehr', 'd1_mehr'); scroll(2); look('d2_mehr_unten'); say('   Fusszeile:', [t for t in texts() if 'Build' in t])
+    for k, label in enumerate(['Profil & Ziele', 'Darstellung', 'KI & Import', 'Erinnerungen', 'Gesundheit', 'Daten & Sicherheit']):
+        tap('Mehr'); time.sleep(1); sh('input swipe 540 700 540 1800 200'); time.sleep(1)
+        go(label, f'd{k+3}_{k}a'); scroll(2); look(f'd{k+3}_{k}b'); back()
+    tap('Mehr'); time.sleep(1); sh('input swipe 540 700 540 1800 200'); time.sleep(1)
+    go('Auswertung', 'e1_woche', 6); scroll(); look('e2_woche_unten'); sh('input swipe 540 700 540 1800 200'); time.sleep(1)
+    go('Monat', 'e3_monat', 4); scroll(2); look('e4_monat_unten'); go('Nährstoffe', 'e5_naehrstoffe', 4); go('Zusammenhänge', 'e6_zusammenhaenge', 4); back()
+    sh('settings put system accelerometer_rotation 0; settings put system user_rotation 1'); tap('Start'); look('f1_quer', 5); say('5) Quer: läuft=', pid() == p0)
+    sh('settings put system user_rotation 0'); time.sleep(4)
+    sh('cmd uimode night yes'); time.sleep(4); later(); look('g1_dunkel_home', 2); go('Tagebuch', 'g2_dunkel_tagebuch'); go('Rezepte', 'g3_dunkel_rezepte', 5); go('Mehr', 'g4_dunkel_mehr'); go('Auswertung', 'g5_dunkel_auswertung', 5); back()
+    sh('cmd uimode night no; settings put system font_scale 1.3'); time.sleep(5); tap('Start'); later(); look('h1_gross_home', 3); go('Tagebuch', 'h2_gross_tagebuch'); go('Rezepte', 'h3_gross_rezepte', 5); go('Mehr', 'h4_gross_mehr'); go('Auswertung', 'h5_gross_auswertung', 5); back()
+    sh('settings put system font_scale 1.0'); time.sleep(4); p0 = pid()
+tap('Rezepte'); time.sleep(6); sh(f'dumpsys gfxinfo {PKG} reset')
+for _ in range(14): sh('input swipe 540 1700 540 500 180'); time.sleep(0.4)
+g = sh(f'dumpsys gfxinfo {PKG}'); say('6) Rezeptliste scrollen:', ' | '.join(l.strip() for l in g.splitlines() if re.search(r'Total frames|Janky frames:|50th percentile|90th percentile|99th percentile', l) and 'gpu' not in l)[:300]); shot('i1_rezepte_gescrollt')
+tap('Tagebuch'); time.sleep(4); sh(f'dumpsys gfxinfo {PKG} reset')
+for _ in range(8): sh('input swipe 540 1700 540 500 180'); time.sleep(0.4)
+g = sh(f'dumpsys gfxinfo {PKG}'); say('7) Tagebuch scrollen:', ' | '.join(l.strip() for l in g.splitlines() if re.search(r'Total frames|Janky frames:|50th percentile|90th percentile|99th percentile', l) and 'gpu' not in l)[:300])
+say('8) Speicher:', [l.strip() for l in sh(f'dumpsys meminfo {PKG}').splitlines() if 'TOTAL PSS' in l][:1])
 c = crashes(); say('Abstürze/ANR:', len(c), c[:6]); say('Prozess unverändert:', pid() == p0)
 sh('cmd connectivity airplane-mode disable')
