@@ -25,7 +25,6 @@ object ServerKeys {
     val gemini get() = orServer(BuildConfig.GEMINI_API_KEY)
     val grok get() = orServer(BuildConfig.GROK_API_KEY)
     val zenmux get() = orServer(BuildConfig.ZENMUX_API_KEY)
-    val usda get() = orServer(BuildConfig.USDA_API_KEY)
 
     /** Zwei Werte, die zusammengehören: nur gemeinsam aus dem Build, sonst beide vom Server. */
     private val cloudflareInBuild
@@ -33,10 +32,11 @@ object ServerKeys {
     val cloudflareToken get() = orServer(if (cloudflareInBuild) BuildConfig.CLOUDFLARE_API_TOKEN else "")
     val cloudflareAccount get() = orServer(if (cloudflareInBuild) BuildConfig.CLOUDFLARE_ACCOUNT_ID else "")
 
-    private val nutritionixInBuild
-        get() = BuildConfig.NUTRITIONIX_API_KEY.isNotBlank() && BuildConfig.NUTRITIONIX_APP_ID.isNotBlank()
-    val nutritionixKey get() = orServer(if (nutritionixInBuild) BuildConfig.NUTRITIONIX_API_KEY else "")
-    val nutritionixApp get() = orServer(if (nutritionixInBuild) BuildConfig.NUTRITIONIX_APP_ID else "")
+    // Für USDA und Nutritionix ist kein Key eingerichtet. Ohne Key gleich leer bleiben,
+    // sonst wartet jede Lebensmittelsuche vergeblich auf den Server. Sobald es Keys gibt: orServer().
+    val usda get() = BuildConfig.USDA_API_KEY
+    val nutritionixKey get() = BuildConfig.NUTRITIONIX_API_KEY
+    val nutritionixApp get() = BuildConfig.NUTRITIONIX_APP_ID
 
     fun orServer(buildKey: String): String = buildKey.ifBlank {
         if (BuildConfig.SUPABASE_URL.isNotBlank() && BuildConfig.SUPABASE_ANON_KEY.isNotBlank()) VIA_SERVER else ""
