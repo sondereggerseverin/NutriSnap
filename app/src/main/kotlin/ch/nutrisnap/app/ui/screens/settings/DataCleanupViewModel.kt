@@ -23,6 +23,9 @@ data class DataCleanupState(
     val importUpTo: String? = null,
     val duplicates: Int = 0,
     val placeholders: Int = 0,
+    /** So viele Einträge entfernt das Aufräumen. Weniger als die Summe der beiden Zahlen oben,
+     *  weil namenlose Einträge oft auch doppelt sind. */
+    val removable: Int = 0,
     val implausible: Int = 0,
     val implausibleSamples: List<DiaryEntry> = emptyList(),
     val duplicateRecipes: List<Recipe> = emptyList(),
@@ -42,9 +45,12 @@ class DataCleanupViewModel(app: Application) : AndroidViewModel(app) {
     private val _state = MutableStateFlow(DataCleanupState())
     val state: StateFlow<DataCleanupState> = _state
 
-    fun check() {
+    fun check() = refresh(result = null)
+
+    /** Prüft neu; [result] bleibt als Meldung stehen (sonst verschwände «… Einträge entfernt» sofort). */
+    private fun refresh(result: String?) {
         viewModelScope.launch {
-            _state.value = _state.value.copy(running = true, lastResult = null)
+            _state.value = _state.value.copy(running = true, lastResult = result)
             runCatching {
                 val upTo = diaryDao.lastImportPlaceholderDate()
                 DataCleanupState(
@@ -52,9 +58,11 @@ class DataCleanupViewModel(app: Application) : AndroidViewModel(app) {
                     importUpTo = upTo,
                     duplicates = upTo?.let { diaryDao.countDuplicateEntries(it) } ?: 0,
                     placeholders = upTo?.let { diaryDao.countPlaceholderEntries(it) } ?: 0,
+                    removable = upTo?.let { diaryDao.removableImportIds(it).size } ?: 0,
                     implausible = diaryDao.countImplausibleEntries(IMPLAUSIBLE_KCAL),
                     implausibleSamples = diaryDao.getImplausibleEntries(IMPLAUSIBLE_KCAL, SAMPLE_LIMIT),
-                    duplicateRecipes = recipeDao.getRemovableDuplicateRecipes()
+                    duplicateRecipes = recipeDao.getRemovableDuplicateRecipes(),
+                    lastResult = result
                 )
             }.onSuccess { _state.value = it }
                 .onFailure {
@@ -76,12 +84,8 @@ class DataCleanupViewModel(app: Application) : AndroidViewModel(app) {
                 diaryRepo.deleteEntries(ids)
                 ids.size
             }.getOrNull()
-            _state.value = _state.value.copy(
-                running = false,
-                lastResult = if (removed == null) "Aufräumen fehlgeschlagen"
-                else "$removed Einträge entfernt"
-            )
-            if (removed != null) check()
+            if (removed != null) refresh("$removed Einträge entfernt")
+            else _state.value = _state.value.copy(running = false, lastResult = "Aufräumen fehlgeschlagen")
         }
     }
 
@@ -103,8 +107,7 @@ class DataCleanupViewModel(app: Application) : AndroidViewModel(app) {
             for (recipe in recipes) {
                 if (runCatching { recipeRepo.deleteRecipe(recipe) }.isSuccess) removed++
             }
-            _state.value = _state.value.copy(running = false, lastResult = "$removed Rezepte entfernt")
-            check()
+            refresh("$removed Rezepte entfernt")
         }
     }
 

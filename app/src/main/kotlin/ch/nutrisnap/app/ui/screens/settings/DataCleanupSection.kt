@@ -80,7 +80,7 @@ fun DataCleanupSection(vm: DataCleanupViewModel = viewModel()) {
                 )
             }
 
-            if (state.duplicates + state.placeholders > 0) {
+            if (state.removable > 0) {
                 Spacer(Modifier.height(NutriSpacing.sm))
                 Button(
                     onClick = { confirmDiary = true },
@@ -152,7 +152,7 @@ fun DataCleanupSection(vm: DataCleanupViewModel = viewModel()) {
             title = { Text("Aufräumen?") },
             text = {
                 Text(
-                    "${state.duplicates + state.placeholders} Einträge werden gelöscht. " +
+                    "${state.removable} Einträge werden gelöscht. " +
                         "Von mehrfach vorhandenen Einträgen bleibt jeweils einer."
                 )
             },
