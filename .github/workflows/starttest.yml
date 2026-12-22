@@ -45,13 +45,13 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: alt, path: apk/alt, run-id: '50967841281', github-token: '${{ github.token }}' }
       - uses: actions/download-artifact@v4
-        with: { name: neu, path: apk/neu, run-id: '50982697763', github-token: '${{ github.token }}' }
+        with: { name: neu, path: apk/neu, run-id: '50986760062', github-token: '${{ github.token }}' }
       - name: Testen
         run: |
           export PATH=$ANDROID_HOME/platform-tools:$PATH; cat apk/*/stand.txt
           # gleiche Signatur wie im echten Build, sonst lehnt Android das Update ab
           for a in alt neu; do $ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)/apksigner sign --ks app/nutrisnap-debug.keystore --ks-pass pass:nutrisnap123 --key-pass pass:nutrisnap123 apk/$a/app-debug.apk; done
-          python3 starttest/e2e.py apk/alt/app-debug.apk apk/neu/app-debug.apk
+          python3 starttest/suche.py apk/alt/app-debug.apk apk/neu/app-debug.apk
       - name: Ergebnis ablegen
         if: always()
         run: |
