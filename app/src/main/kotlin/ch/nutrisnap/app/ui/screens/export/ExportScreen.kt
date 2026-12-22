@@ -24,10 +24,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.room.withTransaction
 import ch.nutrisnap.app.data.db.NutriDatabase
 import ch.nutrisnap.app.data.api.WebDavClient
 import ch.nutrisnap.app.data.repository.PdfReportGenerator
+import ch.nutrisnap.app.data.supabase.SyncManager
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -127,8 +130,8 @@ class ExportViewModel(app: Application) : AndroidViewModel(app) {
 
 
     /**
-     * Vollbackup: Tagebuch + Gewicht + Inventar (nutrisnap-backup-v1).
-     * Rezepte/Profil bewusst ausgelassen – die haben eigene Sync-/Export-Pfade.
+     * Vollbackup (nutrisnap-backup-v1): Tagebuch, Gewicht, Inventar, Rezepte samt
+     * Komponenten und Profil. API-Keys und Zugangsdaten bleiben bewusst draussen.
      */
     suspend fun buildFullBackupJson(): String = withContext(Dispatchers.IO) {
         val diary = db.diaryDao().getAllOnce()
@@ -181,14 +184,29 @@ class ExportViewModel(app: Application) : AndroidViewModel(app) {
             })
         }
         root.put("inventory", iArr)
+        val gson = com.google.gson.Gson()
+        val recipes = db.recipeDao().getAllOnce()
+        root.put("recipes", JSONArray(gson.toJson(recipes)))
+        root.put(
+            "recipeComponents",
+            JSONArray(gson.toJson(recipes.flatMap { db.recipeComponentDao().getForRecipeOnce(it.id) }))
+        )
+        val profile = ch.nutrisnap.app.data.repository.UserProfileRepository(db).get().first()
+        if (profile.weightKg > 0f) root.put("profile", JSONObject(gson.toJson(profile)))
         root.toString(2)
     }
 
     data class BackupImportResult(
         val diaryAdded: Int,
         val weightsUpserted: Int,
-        val inventoryAdded: Int
-    )
+        val inventoryAdded: Int,
+        val recipesAdded: Int = 0,
+        val profileRestored: Boolean = false
+    ) {
+        val summary: String
+            get() = "$diaryAdded Tagebuch, $weightsUpserted Gewicht, $inventoryAdded Inventar, $recipesAdded Rezepte" +
+                if (profileRestored) ", Profil" else ""
+    }
 
     /**
      * Importiert nutrisnap-backup-v1 (Merge: Tagebuch anhängen, Gewicht ersetzen pro Datum,
@@ -199,7 +217,46 @@ class ExportViewModel(app: Application) : AndroidViewModel(app) {
         val format = root.optString("format")
         require(format == "nutrisnap-backup-v1") { "Unbekanntes Format: $format" }
 
-        var diaryAdded = 0
+        val gson = com.google.gson.Gson()
+        // Rezepte zuerst: Tagebuch-Einträge verweisen über die ID darauf.
+        val recipeRepo = ch.nutrisnap.app.data.repository.RecipeRepository(db, getApplication<Application>())
+        val recipeArr = root.optJSONArray("recipes") ?: JSONArray()
+        val knownIds = db.recipeDao().getAllOnce().map { it.id }.toMutableSet()
+        val recipeIds = HashMap<Long, Long>()
+        val newRecipeIds = HashSet<Long>()
+        for (i in 0 until recipeArr.length()) {
+            val recipe = gson.fromJson(recipeArr.getJSONObject(i).toString(), ch.nutrisnap.app.data.model.Recipe::class.java)
+            // ID nur behalten, wenn sie frei ist – sonst würde ein anderes Rezept ersetzt.
+            // Sammlungen sind nicht Teil des Backups.
+            val newId = recipeRepo.saveRecipe(
+                recipe.copy(id = if (recipe.id in knownIds) 0L else recipe.id, collectionId = null)
+            )
+            recipeIds[recipe.id] = newId
+            if (knownIds.add(newId)) newRecipeIds.add(newId)
+        }
+        val componentArr = root.optJSONArray("recipeComponents") ?: JSONArray()
+        val components = (0 until componentArr.length()).mapNotNull { i ->
+            val c = gson.fromJson(
+                componentArr.getJSONObject(i).toString(), ch.nutrisnap.app.data.model.RecipeComponent::class.java
+            )
+            recipeIds[c.recipeId]?.takeIf { it in newRecipeIds }?.let { c.copy(id = 0, recipeId = it) }
+        }
+        if (components.isNotEmpty()) db.recipeComponentDao().insertAll(components)
+
+        var profileRestored = false
+        root.optJSONObject("profile")?.let { o ->
+            // Nur auf einem frischen Gerät – ein bestehendes Profil wird nie überschrieben.
+            val profileRepo = ch.nutrisnap.app.data.repository.UserProfileRepository(db)
+            if (profileRepo.get().first().weightKg <= 0f) {
+                profileRepo.update(gson.fromJson(o.toString(), ch.nutrisnap.app.data.repository.UserProfile::class.java))
+                profileRestored = true
+            }
+        }
+
+        // Schon vorhandene Einträge überspringen, damit ein zweiter Import nichts verdoppelt.
+        val existingDiary = db.diaryDao().getAllOnce()
+            .mapTo(HashSet()) { listOf(it.dateStr, it.mealType.name, it.foodName, it.calories.toInt()) }
+        val newEntries = mutableListOf<ch.nutrisnap.app.data.model.DiaryEntry>()
         val diaryArr = root.optJSONArray("diary") ?: JSONArray()
         for (i in 0 until diaryArr.length()) {
             val o = diaryArr.getJSONObject(i)
@@ -207,7 +264,10 @@ class ExportViewModel(app: Application) : AndroidViewModel(app) {
                 ch.nutrisnap.app.data.model.MealType.valueOf(o.getString("meal"))
             }.getOrDefault(ch.nutrisnap.app.data.model.MealType.LUNCH)
             val entry = ch.nutrisnap.app.data.model.DiaryEntry(
-                foodItemId = o.optInt("foodItemId", -999),
+                foodItemId = o.optInt("foodItemId", -999).let { old ->
+                    val mapped = if (old < 0 && old != ch.nutrisnap.app.data.model.MANUAL_FOOD_ITEM_ID) recipeIds[-old.toLong()] else null
+                    mapped?.let { ch.nutrisnap.app.data.model.recipeDiaryFoodItemId(it) } ?: old
+                },
                 foodName = o.getString("name"),
                 amountGrams = o.optDouble("amountGrams", 0.0).toFloat(),
                 mealType = meal,
@@ -224,20 +284,20 @@ class ExportViewModel(app: Application) : AndroidViewModel(app) {
                 snapshotBrand = o.optString("brand").takeIf { it.isNotBlank() },
                 snapshotBarcode = o.optString("barcode").takeIf { it.isNotBlank() }
             )
-            db.diaryDao().insert(entry)
-            diaryAdded++
+            if (listOf(entry.dateStr, entry.mealType.name, entry.foodName, entry.calories.toInt()) in existingDiary) continue
+            newEntries += entry
         }
+        // Am Stück: einzeln löst jeder Eintrag eine Aktualisierung aller offenen Ansichten aus.
+        db.withTransaction { newEntries.forEach { db.diaryDao().insert(it) } }
 
         var weightsUpserted = 0
+        val weightRepo = ch.nutrisnap.app.data.repository.WeightRepository(db)
         val wArr = root.optJSONArray("weights") ?: JSONArray()
         for (i in 0 until wArr.length()) {
             val o = wArr.getJSONObject(i)
-            db.weightDao().upsert(
-                ch.nutrisnap.app.data.model.WeightEntry(
-                    dateStr = o.getString("date"),
-                    weightKg = o.getDouble("weightKg").toFloat()
-                )
-            )
+            val date = runCatching { java.time.LocalDate.parse(o.getString("date")) }.getOrNull() ?: continue
+            // Über das Repository: Sonst überschreibt der nächste Abgleich das Gewicht mit dem Cloud-Stand.
+            weightRepo.logWeight(date, o.getDouble("weightKg").toFloat())
             weightsUpserted++
         }
 
@@ -267,10 +327,11 @@ class ExportViewModel(app: Application) : AndroidViewModel(app) {
                 inventoryAdded++
             }
         }
-        BackupImportResult(diaryAdded, weightsUpserted, inventoryAdded)
+        SyncManager.requestFullSync(getApplication<Application>())
+        BackupImportResult(newEntries.size, weightsUpserted, inventoryAdded, newRecipeIds.size, profileRestored)
     }
 
-    suspend fun diaryCount(): Int = withContext(Dispatchers.IO) { db.diaryDao().getAllOnce().size }
+    suspend fun diaryCount(): Int = db.diaryDao().getAllIds().size
     suspend fun weightCount(): Int = withContext(Dispatchers.IO) { db.weightDao().getAllOnce().size }
     suspend fun inventoryCount(): Int = withContext(Dispatchers.IO) { db.inventoryDao().getAllOnce().size }
 }
@@ -326,7 +387,7 @@ fun ExportScreen(
                 weightCount = vm.weightCount()
                 inventoryCount = vm.inventoryCount()
                 snackbar.showSnackbar(
-                    "Import: ${result.diaryAdded} Tagebuch, ${result.weightsUpserted} Gewicht, ${result.inventoryAdded} Inventar"
+                    "Import: ${result.summary}"
                 )
             }.onFailure { e ->
                 snackbar.showSnackbar("Import fehlgeschlagen: ${e.message?.take(80) ?: "unbekannt"}")
@@ -432,7 +493,7 @@ fun ExportScreen(
 
             ExportCard(
                 title = "Vollbackup (JSON)",
-                subtitle = "Tagebuch + Gewicht + Inventar · nutrisnap-backup-v1",
+                subtitle = "Tagebuch, Gewicht, Inventar, Rezepte und Profil",
                 icon = Icons.Default.Backup,
                 onSave = {
                     scope.launch {
@@ -597,7 +658,7 @@ fun ExportScreen(
                                                 diaryCount = vm.diaryCount()
                                                 weightCount = vm.weightCount()
                                                 inventoryCount = vm.inventoryCount()
-                                                webdavStatus = "✓ Import: ${result.diaryAdded} Tagebuch, ${result.weightsUpserted} Gewicht, ${result.inventoryAdded} Inventar"
+                                                webdavStatus = "✓ Import: ${result.summary}"
                                             }.onFailure {
                                                 webdavStatus = "Import: ${it.message?.take(60)}"
                                             }

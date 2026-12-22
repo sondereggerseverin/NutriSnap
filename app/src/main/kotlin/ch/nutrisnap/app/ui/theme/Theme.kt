@@ -134,28 +134,28 @@ data class NutriColorSet(
     val mealSnack: Color
 )
 
-private val LightColorSet = NutriColorSet(
+internal val LightColorSet = NutriColorSet(
     protein    = Color(0xFF2563EB),
-    carbs      = Color(0xFFD97706),
-    fat        = Color(0xFFDC2626),
-    calories   = Color(0xFF059669),
+    carbs      = Color(0xFFB45309),
+    fat        = Color(0xFFC81E1E),
+    calories   = Color(0xFF047857),
     fiber      = Color(0xFF7C3AED),
     good       = Color(0xFF15803D),
-    goodBright = Color(0xFF16A34A),
+    goodBright = Color(0xFF15803D),
     warning    = Color(0xFFB45309),
     bad        = Color(0xFFB91C1C),
     info       = Color(0xFF1D4ED8),
-    activity   = Color(0xFFEA580C),
+    activity   = Color(0xFFC2410C),
     weight     = Color(0xFF7E22CE),
     sleep      = Color(0xFF4338CA),
-    water      = Color(0xFF0284C7),
+    water      = Color(0xFF0369A1),
     mealBreakfast = Color(0xFFC2410C),
     mealLunch     = Color(0xFF1D4ED8),
     mealDinner    = Color(0xFF6D28D9),
     mealSnack     = Color(0xFF15803D)
 )
 
-private val DarkColorSet = NutriColorSet(
+internal val DarkColorSet = NutriColorSet(
     protein    = Color(0xFF60A5FA),
     carbs      = Color(0xFFFBBF24),
     fat        = Color(0xFFF87171),
@@ -222,15 +222,30 @@ object NutriColors {
 }
 
 /**
- * Statische Hell-Variante für Nicht-Compose-Kontexte (Glance-Widget, das kein
- * MaterialTheme sieht). Innerhalb der App immer `NutriColors` verwenden.
+ * Verläufe für Rezept-Platzhalter je Quelle. Bewusst in Hell und Dunkel gleich: Es sind
+ * Bildflächen, darauf liegen nur weisse Icons und Texte. Nie als Text- oder
+ * Flächenfarbe in der übrigen Oberfläche verwenden – dafür gibt es [NutriColors].
+ */
+object RecipeSourceColors {
+    val instagram = listOf(Color(0xFFFEDA77), Color(0xFFDC2743), Color(0xFF962FBF))
+    val tiktok    = listOf(Color(0xFF25F4EE), Color(0xFF000000), Color(0xFFFE2C55))
+    val ai        = listOf(Color(0xFFFF9B45), Color(0xFFD9633B))
+    val photo     = listOf(Color(0xFF5B8DEF), Color(0xFF3A6BC7))
+    val manual    = listOf(Color(0xFF457B9D), Color(0xFF1D3557))
+    val default   = listOf(Color(0xFF2D6A4F), Color(0xFF40916C))
+}
+
+/**
+ * Statische Variante für das Glance-Widget, das kein MaterialTheme sieht. Das Widget hat
+ * immer einen dunklen Hintergrund, deshalb das helle (Dark-Mode-)Set. Innerhalb der App
+ * immer `NutriColors` verwenden.
  */
 object MacroColors {
-    val protein = LightColorSet.protein
-    val carbs = LightColorSet.carbs
-    val fat = LightColorSet.fat
-    val calories = LightColorSet.calories
-    val fiber = LightColorSet.fiber
+    val protein = DarkColorSet.protein
+    val carbs = DarkColorSet.carbs
+    val fat = DarkColorSet.fat
+    val calories = DarkColorSet.calories
+    val fiber = DarkColorSet.fiber
 }
 
 @Composable
@@ -428,8 +443,9 @@ enum class AppTheme(
     }
 
     fun toColorScheme() = lightColorScheme(
-        primary            = primary,
-        onPrimary          = contrastSafeOnColor(primary),
+        // Als Textfarbe auf Weiss lesbar: helle Akzente (Gelb 1,9:1) werden abgedunkelt.
+        primary            = readableOnWhite(primary),
+        onPrimary          = contrastSafeOnColor(readableOnWhite(primary)),
         primaryContainer   = primaryLight,
         onPrimaryContainer = primaryDark,
         secondary          = accent,
@@ -502,12 +518,42 @@ enum class AppTheme(
 val LocalAppTheme = staticCompositionLocalOf { AppTheme.HEALTH_TEAL }
 
 val KEY_APP_THEME = stringPreferencesKey("app_theme")
+/** Hell/Dunkel: [ThemeMode.name], Standard folgt dem System. */
+val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
+/** Reihenfolge und Sichtbarkeit der Karten auf der Startseite, siehe [parseHomeCards]. */
+val KEY_HOME_CARDS = stringPreferencesKey("home_cards")
+
+enum class ThemeMode(val label: String) { SYSTEM("System"), LIGHT("Hell"), DARK("Dunkel") }
+
+/** Verschiebbare Karten der Startseite. Tagesring und Mahlzeiten stehen immer oben. */
+enum class HomeCard(val label: String) {
+    DETAILS("Score & Nährstoffe"),
+    CALORIES("So rechnet sich dein Ziel"),
+    ACTIVITY("Aktivität & Gewicht"),
+    WATER("Wasser"),
+    SCAN("Scannen"),
+    COOK("Was koche ich?"),
+    ANALYSIS("Auswertung")
+}
+
+/** "WATER,-SCAN" → Wasser sichtbar, Scan ausgeblendet; Fehlendes hängt sichtbar hinten an. */
+fun parseHomeCards(stored: String?): List<Pair<HomeCard, Boolean>> {
+    val parsed = stored.orEmpty().split(',').mapNotNull { raw ->
+        val name = raw.trim()
+        HomeCard.entries.firstOrNull { it.name == name.removePrefix("-") }?.let { it to !name.startsWith("-") }
+    }.distinctBy { it.first }
+    return parsed + HomeCard.entries.filter { c -> parsed.none { it.first == c } }.map { it to true }
+}
+
+fun serializeHomeCards(cards: List<Pair<HomeCard, Boolean>>): String =
+    cards.joinToString(",") { (card, visible) -> if (visible) card.name else "-${card.name}" }
 val KEY_MEAL_ORDER = stringPreferencesKey("meal_order")
-/** Anteil am Tages-Kalorienziel pro Mahlzeit, JSON z.B. {"BREAKFAST":0.25,"LUNCH":0.35,"DINNER":0.30,"SNACK":0.10} */
-val KEY_MEAL_SPLIT = stringPreferencesKey("meal_split_json")
+/** Selbst gewählter Kalorienanteil je Mahlzeit; fehlt = automatisch aus dem Essverhalten. */
+val KEY_MEAL_SPLIT = stringPreferencesKey("meal_split_percent")
 val KEY_AUTO_GERMAN_METRIC = androidx.datastore.preferences.core.booleanPreferencesKey("auto_german_metric")
 val KEY_MANUAL_ACTIVITY_ENABLED = androidx.datastore.preferences.core.booleanPreferencesKey("manual_activity_enabled")
-/** Tagesziel Wasser in ml (Standard 2500). */
+const val DEFAULT_WATER_GOAL_ML = 2500
+/** Tagesziel Wasser in ml (Standard [DEFAULT_WATER_GOAL_ML]). */
 val KEY_WATER_GOAL_ML = intPreferencesKey("water_goal_ml")
 /** Wasser-Tracker auf Home/Tagebuch anzeigen (default an). */
 val KEY_DAILY_WEIGHT_PROMPT = androidx.datastore.preferences.core.booleanPreferencesKey("daily_weight_prompt")
@@ -516,6 +562,10 @@ val KEY_WEIGHT_PROMPT_SKIPPED_DATE = stringPreferencesKey("weight_prompt_skipped
 val KEY_WATER_TRACKER_ENABLED = androidx.datastore.preferences.core.booleanPreferencesKey("water_tracker_enabled")
 /** Inventar-Tab im Rezepte-Hub anzeigen (default an). */
 val KEY_INVENTORY_TAB_ENABLED = androidx.datastore.preferences.core.booleanPreferencesKey("inventory_tab_enabled")
+/** Tagesziel: "ADAPTIVE" (Standard) oder "FIXED" (Wert aus dem Profil gilt unverändert). */
+val KEY_GOAL_MODE = stringPreferencesKey("goal_mode")
+/** Untergrenze für das adaptive Tagesziel in kcal (Standard 2000). */
+val KEY_MIN_TARGET_KCAL = intPreferencesKey("min_target_kcal")
 val KEY_AGGRESSIVE_SPORT_DAY = androidx.datastore.preferences.core.booleanPreferencesKey("aggressive_sport_day")
 /**
  * Ziel-Zeilen sichtbarer Rezept-Kacheln auf einem Phone-Bildschirm (Grid).
@@ -531,7 +581,7 @@ val KEY_RECIPE_GRID_COLUMNS = intPreferencesKey("recipe_grid_columns")
 /** Bei schwacher Caption Video via Groq-Whisper transkribieren (default aus). */
 val KEY_RECIPE_VIDEO_TRANSCRIPT = androidx.datastore.preferences.core.booleanPreferencesKey("recipe_video_transcript")
 
-// ── Experimentell: Ernährung / AI (Yazio-Vergleich) ───────────────────────────
+// ── KI-Funktionen ───────────────────────────
 /** Foto → Gesamtschätzung Gericht (Name + Makros), Yazio-ähnlich (default an). */
 val KEY_MEAL_PHOTO_SUMMARY = androidx.datastore.preferences.core.booleanPreferencesKey("meal_photo_summary")
 /** Bei Gerichtsnamen in „KI schätzen“ Meal-Summary statt Einzelzutaten-Fail (default an). */
@@ -575,6 +625,16 @@ private fun contrastSafeOnColor(background: Color): Color {
     return if (contrastWithWhite >= 4.5f) Color.White else Color.Black
 }
 
+/** Dunkelt [color] schrittweise ab, bis 4,5:1 auf Weiss erreicht ist (WCAG AA). */
+internal fun readableOnWhite(color: Color): Color {
+    var c = color
+    repeat(40) {
+        if (1.05f / (c.luminance() + 0.05f) >= 4.5f) return c
+        c = Color(c.red * 0.96f, c.green * 0.96f, c.blue * 0.96f)
+    }
+    return c
+}
+
 @Composable
 fun NutriSnapTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current
@@ -582,7 +642,20 @@ fun NutriSnapTheme(content: @Composable () -> Unit) {
         .collectAsStateWithLifecycle(initialValue = UiPrefsBootstrap.initial)
     val themeName = prefs?.get(KEY_APP_THEME) ?: AppTheme.HEALTH_TEAL.name
     val theme = runCatching { AppTheme.valueOf(themeName) }.getOrDefault(AppTheme.HEALTH_TEAL)
-    val useDarkColors = isSystemInDarkTheme()
+    val systemDark = isSystemInDarkTheme()
+    val useDarkColors = when (prefs?.get(KEY_THEME_MODE)) {
+        ThemeMode.LIGHT.name -> false
+        ThemeMode.DARK.name -> true
+        else -> systemDark
+    }
+    // Statusleisten-Symbole folgen der App, nicht dem System.
+    val window = (context as? android.app.Activity)?.window
+    if (window != null) androidx.compose.runtime.SideEffect {
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !useDarkColors
+            isAppearanceLightNavigationBars = !useDarkColors
+        }
+    }
 
     CompositionLocalProvider(
         LocalAppTheme provides theme,

@@ -1,5 +1,6 @@
 package ch.nutrisnap.app.ui.screens.recipes
 
+import ch.nutrisnap.app.utils.toDecimalOrNull
 import ch.nutrisnap.app.ui.theme.NutriFont
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -144,10 +145,9 @@ fun RecipeEditSheet(
     ModalBottomSheet(
         onDismissRequest = { if (!suppressDismiss) onDismiss() },
         sheetState = sheetState,
-        modifier = Modifier.fillMaxHeight(0.96f),
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) }
     ) {
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxWidth().fillMaxHeight(0.96f)) {
             // ── Header ──────────────────────────────────────────────────────
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -401,7 +401,7 @@ fun ManualRecipeCreateSheet(
     fun formatIngredients(): String = lines.mapNotNull { line ->
         val name = line.name.trim()
         if (name.isBlank()) return@mapNotNull null
-        val amount = line.amountG.replace(',', '.').toFloatOrNull()?.takeIf { it > 0f }
+        val amount = line.amountG.toDecimalOrNull()?.takeIf { it > 0f }
         if (amount != null) "${amount.toInt().coerceAtLeast(1)} g $name" else name
     }.joinToString("\n")
 
@@ -421,12 +421,12 @@ fun ManualRecipeCreateSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        modifier = Modifier.fillMaxHeight(0.96f),
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) }
     ) {
         Column(
             Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
+                .fillMaxHeight(0.96f)
                 .imePadding()
                 .navigationBarsPadding()
         ) {

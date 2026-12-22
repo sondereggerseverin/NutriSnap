@@ -26,12 +26,17 @@ internal object FoodSearchIndex {
     private fun norm(col: String) =
         "REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE($col,''),'ä','a'),'Ä','a'),'ö','o'),'Ö','o'),'ü','u'),'Ü','u'),'ß','ss')"
 
-    /** Legt Tabelle + Trigger an (idempotent). Füllt den Index NICHT. */
-    fun createStructure(db: SupportSQLiteDatabase) {
+    fun createTable(db: SupportSQLiteDatabase, prefixIndex: Boolean = true) {
+        val prefix = if (prefixIndex) ", prefix=\"2,3,4\"" else ""
         db.execSQL(
             "CREATE VIRTUAL TABLE IF NOT EXISTS $TABLE USING fts4(" +
-                "name_norm, brand_norm, tokenize=unicode61, prefix=\"2,3,4\")"
+                "name_norm, brand_norm, tokenize=unicode61$prefix)"
         )
+    }
+
+    /** Legt Tabelle + Trigger an (idempotent). Füllt den Index NICHT. */
+    fun createStructure(db: SupportSQLiteDatabase) {
+        createTable(db)
         db.execSQL(
             """CREATE TRIGGER IF NOT EXISTS food_search_ai AFTER INSERT ON food_items BEGIN
                 INSERT OR REPLACE INTO $TABLE(docid, name_norm, brand_norm)
@@ -73,10 +78,22 @@ internal object FoodSearchIndex {
         }
     }
 
+    /** Führt eine Suchabfrage aus: auf den eigenen Lebensmitteln oder auf dem mitgelieferten Katalog. */
+    private fun interface Source {
+        suspend fun run(sql: String, args: Array<String>): List<FoodItem>
+    }
+
+    private fun ownFoods(dao: FoodItemDao) = Source { sql, args -> dao.rawFoodQuery(SimpleSQLiteQuery(sql, args)) }
+    private val catalog = Source { sql, args -> FoodCatalog.query(sql, args) }
+
+    /** Die IDs des Katalogs gelten nur dort. */
+    private fun List<FoodItem>.withoutIds() = map { it.copy(id = 0) }
+
     /**
-     * Kandidaten für die Suche: erst Präfix-Treffer über den FTS-Index (schnell), bei zu wenig
-     * Treffern zusätzlich Teilstring-Treffer (z. B. "brot" → "Vollkornbrot"). Fehlertolerant:
-     * bei jedem Fehler leere Liste, der Aufrufer fällt dann auf die bisherige Suche zurück.
+     * Kandidaten für die Suche, eigene Lebensmittel vor dem Katalog: erst Präfix-Treffer über den
+     * FTS-Index (schnell), bei zu wenig Treffern zusätzlich Teilstring-Treffer (z. B. "brot" →
+     * "Vollkornbrot"). Fehlertolerant: bei jedem Fehler leere Liste, der Aufrufer fällt dann auf die
+     * bisherige Suche zurück.
      */
     suspend fun candidates(
         dao: FoodItemDao,
@@ -84,9 +101,14 @@ internal object FoodSearchIndex {
         limit: Int = CANDIDATE_LIMIT,
         allowInfix: Boolean = true
     ): List<FoodItem> {
+        val own = search(ownFoods(dao), query, limit, allowInfix)
+        return own + search(catalog, query, limit, allowInfix && own.size < MIN_BEFORE_INFIX).withoutIds()
+    }
+
+    private suspend fun search(source: Source, query: String, limit: Int, allowInfix: Boolean): List<FoodItem> {
         val found = LinkedHashMap<Int, FoodItem>()
         for (m in FoodSearchText.matchQueries(query)) {
-            runCatching { dao.rawFoodQuery(SimpleSQLiteQuery(matchSql(limit), arrayOf<Any>(m))) }
+            runCatching { source.run(matchSql(limit), arrayOf(m)) }
                 .getOrDefault(emptyList()).forEach { found.putIfAbsent(it.id, it) }
         }
         val tokens = FoodSearchText.tokens(query)
@@ -94,7 +116,7 @@ internal object FoodSearchIndex {
             val where = tokens.joinToString(" AND ") { "($TABLE.name_norm || ' ' || $TABLE.brand_norm) LIKE ?" }
             val sql = "SELECT food_items.* FROM $TABLE JOIN food_items ON food_items.id = $TABLE.docid " +
                 "WHERE $where $ORDER LIMIT $limit"
-            runCatching { dao.rawFoodQuery(SimpleSQLiteQuery(sql, tokens.map { "%$it%" }.toTypedArray<Any>())) }
+            runCatching { source.run(sql, tokens.map { "%$it%" }.toTypedArray()) }
                 .getOrDefault(emptyList()).forEach { found.putIfAbsent(it.id, it) }
         }
         return found.values.toList()
@@ -110,6 +132,10 @@ internal object FoodSearchIndex {
         query: String,
         limit: Int = CANDIDATE_LIMIT
     ): List<FoodItem> {
+        return fuzzySearch(ownFoods(dao), query, limit) + fuzzySearch(catalog, query, limit).withoutIds()
+    }
+
+    private suspend fun fuzzySearch(source: Source, query: String, limit: Int): List<FoodItem> {
         val tokens = FoodSearchText.tokens(query)
         if (tokens.isEmpty()) return emptyList()
         val found = LinkedHashMap<Int, FoodItem>()
@@ -117,7 +143,7 @@ internal object FoodSearchIndex {
         // dritten Buchstaben ("spagetti" vs. "spaghetti") noch mit.
         for (prefixLen in intArrayOf(3, 2)) {
             val match = FoodSearchText.fuzzyPrefixQuery(query, prefixLen) ?: continue
-            runCatching { dao.rawFoodQuery(SimpleSQLiteQuery(matchSql(limit), arrayOf<Any>(match))) }
+            runCatching { source.run(matchSql(limit), arrayOf(match)) }
                 .getOrDefault(emptyList())
                 .filter { FoodFuzzy.matchesAll(tokens, it.name) }
                 .forEach { found.putIfAbsent(it.id, it) }

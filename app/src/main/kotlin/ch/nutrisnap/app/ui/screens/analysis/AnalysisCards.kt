@@ -218,7 +218,7 @@ internal fun DayCaloriesCard(state: AnalysisUiState) {
     val macros = rememberMacroColors()
     AnalysisCard(title = "Kalorien gegessen") {
         val eaten = day?.calories?.toInt() ?: 0
-        val goal  = state.goals.computedTdee()?.toInt() ?: state.goals.dailyCalorieGoal
+        val goal  = state.targetKcal
         Text("$eaten kcal", fontSize = NutriFont.HeadlineLarge, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(NutriSpacing.xs))
         Text("Ziel: $goal kcal", fontSize = NutriFont.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -271,14 +271,16 @@ internal fun CaloriesCard(state: AnalysisUiState) {
         if (state.period == AnalysisPeriod.MONAT) {
             BarChart(
                 values = state.weekBuckets.map { it.calories },
-                labels = state.weekBuckets.map { it.label }
+                labels = state.weekBuckets.map { it.label },
+                targetValue = state.targetKcal.toFloat()
             )
         } else {
             val todayIndex = state.days.indexOfFirst { it.date == LocalDate.now() }
             BarChart(
                 values = state.days.map { it.calories },
                 labels = state.days.map { it.label },
-                highlightIndex = if (todayIndex >= 0) todayIndex else null
+                highlightIndex = if (todayIndex >= 0) todayIndex else null,
+                targetValue = state.targetKcal.toFloat()
             )
         }
         Spacer(Modifier.height(NutriSpacing.md))
@@ -289,8 +291,18 @@ internal fun CaloriesCard(state: AnalysisUiState) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                "Ziel: ${state.goals.computedTdee()?.toInt() ?: state.goals.dailyCalorieGoal} kcal",
+                "— Ø Ziel: ${state.targetKcal} kcal",
                 fontSize = NutriFont.Small,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        // Ein erst angefangener Tag läge immer weit unter dem Ziel, das sagt nichts aus.
+        if (state.completeDays > 0 && state.targetKcal > 0) {
+            val diff = state.avgCalories - state.targetKcal
+            val basis = if (state.completeDays == 1) "1 vollständiger Tag" else "${state.completeDays} vollständige Tage"
+            Text(
+                "Differenz: ${if (diff > 0) "+" else ""}$diff kcal/Tag · $basis",
+                fontSize = NutriFont.Caption,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
@@ -301,6 +313,14 @@ internal fun CaloriesCard(state: AnalysisUiState) {
 internal fun ActivityCaloriesCard(state: AnalysisUiState) {
     val macros = rememberMacroColors()
     AnalysisCard(title = "Aktivit\u00E4tskalorien pro Tag") {
+        if (state.days.none { it.activityCalories > 0f }) {
+            Text(
+                "Keine Aktivit\u00E4tsdaten in diesem Zeitraum. Sie kommen aus Health Connect.",
+                fontSize = NutriFont.Body,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            return@AnalysisCard
+        }
         if (state.period == AnalysisPeriod.MONAT) {
             BarChart(
                 values = state.weekBuckets.map { it.activityCalories },

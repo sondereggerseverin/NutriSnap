@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,6 +42,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import ch.nutrisnap.app.data.model.MealType
+import ch.nutrisnap.app.domain.SharedContent
 import ch.nutrisnap.app.health.HealthConnectManager
 import ch.nutrisnap.app.service.NotificationHelper
 import ch.nutrisnap.app.service.NotificationScheduler
@@ -53,11 +55,9 @@ import ch.nutrisnap.app.ui.screens.auth.LoginScreen
 import ch.nutrisnap.app.ui.screens.customfood.CreateCustomFoodScreen
 import ch.nutrisnap.app.ui.screens.customfood.CustomFoodListScreen
 import ch.nutrisnap.app.ui.screens.ingredientdefaults.IngredientDefaultsScreen
-import ch.nutrisnap.app.ui.screens.deficiency.DeficiencyTrendScreen
 import ch.nutrisnap.app.ui.screens.nutrient.NutrientDetailScreen
 import ch.nutrisnap.app.ui.screens.diary.DiaryScreen
 import ch.nutrisnap.app.ui.screens.export.ExportScreen
-import ch.nutrisnap.app.ui.screens.insights.InsightsScreen
 import ch.nutrisnap.app.ui.screens.chat.DataChatScreen
 import ch.nutrisnap.app.ui.screens.home.HomeScreen
 import ch.nutrisnap.app.ui.screens.mealtemplate.MealTemplateScreen
@@ -73,14 +73,10 @@ import ch.nutrisnap.app.ui.screens.settings.MealOrderScreen
 import ch.nutrisnap.app.ui.screens.settings.SettingsScreen
 import ch.nutrisnap.app.ui.screens.settings.YazioImportScreen
 import ch.nutrisnap.app.ui.screens.settings.notifDataStore
-import ch.nutrisnap.app.ui.screens.stats.WeeklyStatsScreen
-import ch.nutrisnap.app.ui.screens.stats.WeeklyStatsViewModel
 import ch.nutrisnap.app.ui.theme.NutriSnapTheme
 import ch.nutrisnap.app.ui.viewmodel.HealthConnectViewModel
 import ch.nutrisnap.app.utils.NetworkMonitor
-import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 import ch.nutrisnap.app.ui.theme.NutriFont
 import ch.nutrisnap.app.ui.theme.NutriRadius
 
@@ -89,21 +85,23 @@ sealed class Screen(val route: String, val label: String, val icon: ImageVector)
     object Diary     : Screen("diary",      "Tagebuch", Icons.Default.MenuBook)
     object Coach     : Screen("coach",      "Coach",    Icons.Default.AutoAwesome)
     object Recipes   : Screen("recipes",    "Rezepte",  Icons.Default.RestaurantMenu)
-    object Analysis  : Screen("analysis",   "Analyse",  Icons.Default.BarChart)
+    object Analysis  : Screen("analysis",   "Auswertung",  Icons.Default.BarChart)
     object Settings  : Screen("settings",   "Mehr",     Icons.Default.Settings)
 }
 
-// 5 Tabs (Material-Empfehlung). Analyse bleibt als Stack-Screen unter «Mehr» erreichbar.
+// 5 Tabs (Material-Empfehlung). Auswertung bleibt als Stack-Screen unter «Mehr» erreichbar.
 // KI-Koch weiter als zweiter Tab in RecipesHubScreen.
 val bottomNavItems = listOf(
     Screen.Home, Screen.Diary, Screen.Recipes, Screen.Coach, Screen.Settings
 )
 
+/** So lange darf die App im Hintergrund sein, bevor sie sich wieder sperrt. */
+private const val RELOCK_AFTER_MS = 60_000L
+
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
-    private var sharedUrl: String? = null
-    private var sharedBatchUrls: List<String> = emptyList()
-    private var sharedRecipeJson: String? = null
+    /** Compose-State, damit auch ein Teilen in die bereits offene App ankommt. */
+    private var shared by mutableStateOf(SharedContent.EMPTY)
 
     private val notifPermLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -123,11 +121,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        sharedRecipeJson = extractSharedRecipeJson(intent)
-        if (sharedRecipeJson == null) {
-            val extractedUrls = extractSharedUrls(intent)
-            if (extractedUrls.size > 1) sharedBatchUrls = extractedUrls else sharedUrl = extractedUrls.firstOrNull()
-        }
+        // Nur beim echten Start auswerten: nach Drehen oder aus «Letzte Apps» liefert Android
+        // denselben Intent erneut, und der alte Link würde noch einmal importiert.
+        val fromHistory = (intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (savedInstanceState == null && !fromHistory) shared = readShared(intent)
         NotificationHelper.createChannels(this)
         // Nur fragen, wenn die Erlaubnis wirklich noch fehlt – vorher lief der Dialog
         // bei jedem Kaltstart los.
@@ -144,7 +141,7 @@ class MainActivity : ComponentActivity() {
 
                 when (isLoggedIn) {
                     null  -> Box(modifier = Modifier.fillMaxSize())
-                    false -> LoginScreen(onLoggedIn = { authVm.onLoggedIn() })
+                    false -> LoginScreen()
                     true  -> {
                         // Pull remote (web-created) rows on first composition AND every time
                         // the app comes back to the foreground. Previously this only ran once
@@ -152,12 +149,9 @@ class MainActivity : ComponentActivity() {
                         // never showed up on the phone unless you logged out/in again.
                         val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
                         DisposableEffect(lifecycleOwner) {
-                            val db = ch.nutrisnap.app.data.db.NutriDatabase.getInstance(this@MainActivity)
                             val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
                                 if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
-                                    (lifecycleOwner.lifecycleScope).launch {
-                                        runCatching { ch.nutrisnap.app.data.supabase.SyncManager.syncOnResume(db) }
-                                    }
+                                    ch.nutrisnap.app.data.supabase.SyncManager.requestSync(this@MainActivity)
                                 }
                             }
                             lifecycleOwner.lifecycle.addObserver(observer)
@@ -165,35 +159,76 @@ class MainActivity : ComponentActivity() {
                         }
                         val networkMonitor = remember { NetworkMonitor(this) }
                         val isOnline by networkMonitor.isOnline.collectAsStateWithLifecycle(initialValue = true)
-                        val biometricEnabled by notifDataStore.data
-                            .map { it[KEY_BIOMETRIC_LOCK] ?: false }.collectAsStateWithLifecycle(initialValue = false)
-                        var isUnlocked by remember { mutableStateOf(true) }
+                        // Zurück im Netz, während die App offen ist: gleich nachholen.
+                        LaunchedEffect(isOnline) {
+                            if (isOnline) ch.nutrisnap.app.data.supabase.SyncManager.requestSync(this@MainActivity)
+                        }
+                        val biometricEnabled by remember {
+                            notifDataStore.data
+                                .map<androidx.datastore.preferences.core.Preferences, Boolean?> { it[KEY_BIOMETRIC_LOCK] ?: false }
+                        }.collectAsStateWithLifecycle(initialValue = null)
+                        // null = Einstellung noch nicht gelesen: nichts zeigen, statt kurz ungesperrt aufzublitzen.
+                        var isUnlocked by remember { mutableStateOf<Boolean?>(null) }
+                        val screenState = rememberSaveableStateHolder()
 
                         val hcVm: HealthConnectViewModel = viewModel()
                         LaunchedEffect(Unit) { healthConnectViewModel = hcVm }
-                        LaunchedEffect(biometricEnabled) { if (biometricEnabled) isUnlocked = false }
+                        LaunchedEffect(biometricEnabled) {
+                            val enabled = biometricEnabled ?: return@LaunchedEffect
+                            if (isUnlocked == null || !enabled) isUnlocked = !enabled
+                        }
+                        // Nach längerer Zeit im Hintergrund erneut sperren. Die Frist lässt kurze
+                        // Ausflüge zu (Kamera, Dateiauswahl, PIN-Abfrage).
+                        DisposableEffect(lifecycleOwner, biometricEnabled) {
+                            var leftAt = 0L
+                            val lockObserver = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                                when (event) {
+                                    androidx.lifecycle.Lifecycle.Event.ON_STOP ->
+                                        leftAt = android.os.SystemClock.elapsedRealtime()
+                                    androidx.lifecycle.Lifecycle.Event.ON_START ->
+                                        if (biometricEnabled == true && leftAt > 0L &&
+                                            android.os.SystemClock.elapsedRealtime() - leftAt > RELOCK_AFTER_MS
+                                        ) isUnlocked = false
+                                    else -> Unit
+                                }
+                            }
+                            lifecycleOwner.lifecycle.addObserver(lockObserver)
+                            onDispose { lifecycleOwner.lifecycle.removeObserver(lockObserver) }
+                        }
 
                         Box(modifier = Modifier.fillMaxSize()) {
                             Column(modifier = Modifier.fillMaxSize()) {
                                 OfflineBanner(isOnline = isOnline)
-                                if (!isUnlocked) {
+                                // Der Balken steht schon unter der Statusleiste, der Inhalt soll den
+                                // Abstand dann nicht ein zweites Mal einrechnen.
+                                Box(
+                                    if (isOnline) Modifier.fillMaxSize()
+                                    else Modifier.fillMaxSize().consumeWindowInsets(WindowInsets.statusBars)
+                                ) {
+                                if (isUnlocked == null) {
+                                    Box(Modifier.fillMaxSize())
+                                } else if (isUnlocked == false) {
                                     BiometricLockScreen(onUnlocked = { isUnlocked = true })
                                 } else {
+                                    // Navigation überlebt das Sperren.
+                                    screenState.SaveableStateProvider("main") {
                                     MainScaffold(
-                                        sharedUrl = sharedUrl,
-                                        sharedBatchUrls = sharedBatchUrls,
-                                        sharedRecipeJson = sharedRecipeJson,
+                                        shared = shared,
+                                        onSharedConsumed = { shared = SharedContent.EMPTY },
                                         hcVm = hcVm,
+                                        onLogout = { authVm.onLoggedOut() },
                                         onRequestHealthPermission = {
                                             healthConnectPermLauncher.launch(
                                                 HealthConnectManager.REQUESTABLE_PERMISSIONS
                                             )
                                         }
                                     )
+                                    }
+                                }
                                 }
                             }
                             // Overlay: nimmt keinen Layout-Platz, schwebt über dem Content
-                            SyncStatusBanner()
+                            if (isOnline) SyncStatusBanner()
                         }
                     }
                 }
@@ -203,16 +238,23 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        val recipeJson = extractSharedRecipeJson(intent)
-        if (recipeJson != null) {
-            sharedRecipeJson = recipeJson
-            sharedUrl = null; sharedBatchUrls = emptyList()
-            return
+        setIntent(intent)
+        val incoming = readShared(intent)
+        if (incoming != SharedContent.EMPTY) shared = incoming
+    }
+
+    private fun readShared(intent: Intent?): SharedContent {
+        if (intent == null) return SharedContent.EMPTY
+        if (intent.action == Intent.ACTION_VIEW) return SharedContent.fromViewLink(intent.dataString)
+        extractSharedRecipeJson(intent)?.let { return SharedContent(recipeJson = it) }
+        val content = SharedContent.fromUrls(extractSharedUrls(intent))
+        val isShare = intent.action == Intent.ACTION_SEND || intent.action == Intent.ACTION_SEND_MULTIPLE
+        if (isShare && !content.isRecipeShare) {
+            android.widget.Toast.makeText(
+                this, "Kein Link oder NutriSnap-Rezept im geteilten Inhalt gefunden", android.widget.Toast.LENGTH_LONG
+            ).show()
         }
-        sharedRecipeJson = null
-        val extractedUrls = extractSharedUrls(intent)
-        if (extractedUrls.size > 1) { sharedBatchUrls = extractedUrls; sharedUrl = null }
-        else { sharedUrl = extractedUrls.firstOrNull(); sharedBatchUrls = emptyList() }
+        return content
     }
 
     /**
@@ -243,7 +285,6 @@ class MainActivity : ComponentActivity() {
      *   deckt den Fall ab, dass mehrere Insta/TikTok-Links in einer Notiz zusammen geteilt werden.
      * - ACTION_SEND_MULTIPLE (text/plain): manche Apps hängen mehrere Texte als
      *   EXTRA_TEXT-ArrayList an; falls nicht vorhanden, wird der einzelne EXTRA_TEXT genutzt.
-     * - ACTION_VIEW: einzelner Deep-Link.
      */
     private fun extractSharedUrls(intent: Intent?): List<String> {
         if (intent == null) return emptyList()
@@ -256,7 +297,6 @@ class MainActivity : ComponentActivity() {
                     ?: intent.getStringExtra(Intent.EXTRA_TEXT) ?: ""
                 ch.nutrisnap.app.domain.UrlExtractor.extractAll(texts)
             }
-            intent.action == Intent.ACTION_VIEW -> listOfNotNull(intent.dataString)
             else -> emptyList()
         }
     }
@@ -275,22 +315,31 @@ private val popExit   = slideOutHorizontally(tween(280)) { it / 4 } + fadeOut(tw
 
 @Composable
 fun MainScaffold(
-    sharedUrl: String?,
-    sharedBatchUrls: List<String> = emptyList(),
-    sharedRecipeJson: String? = null,
+    shared: SharedContent,
+    onSharedConsumed: () -> Unit,
     hcVm: HealthConnectViewModel,
-    onRequestHealthPermission: () -> Unit
+    onRequestHealthPermission: () -> Unit,
+    onLogout: () -> Unit = {}
 ) {
     val navController = rememberNavController()
     val backEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backEntry?.destination?.route
 
-    LaunchedEffect(sharedUrl, sharedBatchUrls, sharedRecipeJson) {
-        if (!sharedUrl.isNullOrBlank() || sharedBatchUrls.isNotEmpty() || !sharedRecipeJson.isNullOrBlank()) {
-            navController.navigate(Screen.Recipes.route) {
-                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                launchSingleTop = true; restoreState = true
+    LaunchedEffect(shared) {
+        when {
+            shared.openQuickAdd -> {
+                navController.navigate("diary?open=true") {
+                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                    launchSingleTop = true
+                }
+                onSharedConsumed()
             }
+            // Rezepte: verbraucht wird der Inhalt erst im RecipesScreen.
+            shared.isRecipeShare && currentRoute?.startsWith(Screen.Recipes.route) != true ->
+                navController.navigate(Screen.Recipes.route) {
+                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                    launchSingleTop = true; restoreState = true
+                }
         }
     }
 
@@ -353,7 +402,9 @@ fun MainScaffold(
         NavHost(
             navController = navController,
             startDestination = Screen.Home.route,
-            modifier = Modifier.padding(innerPadding)
+            // Statusleiste und Navigationsleiste sind damit erledigt. Ohne «consume» rechnete jeder
+            // Bildschirm sie nochmals ein, und die Tastatur verdeckte Felder am unteren Rand.
+            modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding).imePadding()
         ) {
             composable(
                 Screen.Home.route,
@@ -433,22 +484,9 @@ fun MainScaffold(
             ) { backStackEntry ->
                 val openCook = backStackEntry.arguments?.getBoolean("cook") ?: false
                 RecipesHubScreen(
-                    sharedUrl = sharedUrl,
-                    sharedBatchUrls = sharedBatchUrls,
-                    sharedRecipeJson = sharedRecipeJson,
+                    shared = shared,
+                    onSharedConsumed = onSharedConsumed,
                     openCookSheet = openCook
-                )
-            }
-            // Deep-Link / Bottom-Nav ohne Query: gleiche Destination
-            composable(
-                Screen.Recipes.route,
-                enterTransition = { tabEnter }, exitTransition = { tabExit },
-                popEnterTransition = { tabEnter }, popExitTransition = { tabExit }
-            ) {
-                RecipesHubScreen(
-                    sharedUrl = sharedUrl,
-                    sharedBatchUrls = sharedBatchUrls,
-                    sharedRecipeJson = sharedRecipeJson
                 )
             }
             composable(
@@ -463,18 +501,7 @@ fun MainScaffold(
                 enterTransition = { pushEnter }, exitTransition = { pushExit },
                 popEnterTransition = { popEnter }, popExitTransition = { popExit }
             ) {
-                AnalysisScreen(
-                    onBack = { navController.popBackStack() },
-                    onNavigateToInsights = { navController.navigate("insights") },
-                    onNavigateToChat      = {
-                        navController.navigate(Screen.Coach.route) {
-                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    },
-                    onNavigateToDeficiencyTrend = { navController.navigate("deficiency_trend") }
-                )
+                AnalysisScreen(onBack = { navController.popBackStack() })
             }
             composable(
                 Screen.Settings.route,
@@ -483,7 +510,6 @@ fun MainScaffold(
             ) {
                 SettingsScreen(
                     onNavigateToNotifSettings = { navController.navigate("notif_settings") },
-                    onNavigateToStats         = { navController.navigate("stats") },
                     onNavigateToAnalysis      = { navController.navigate(Screen.Analysis.route) },
                     onNavigateToExport        = { navController.navigate("export") },
                     onNavigateToCustomFoods   = { navController.navigate("custom_foods") },
@@ -495,7 +521,8 @@ fun MainScaffold(
                     onNavigateToShoppingList  = { navController.navigate("shopping_list") },
                     onNavigateToSupplements   = { navController.navigate("supplements") },
                     onNavigateToCrashLog      = { navController.navigate("crash_log") },
-                    onNavigateToWeightLog     = { navController.navigate("weight_log") }
+                    onNavigateToWeightLog     = { navController.navigate("weight_log") },
+                    onLogout                  = onLogout
                 )
             }
             composable(
@@ -518,33 +545,11 @@ fun MainScaffold(
                 )
             }
             composable(
-                "stats",
-                enterTransition = { pushEnter }, exitTransition = { pushExit },
-                popEnterTransition = { popEnter }, popExitTransition = { popExit }
-            ) {
-                val vm: WeeklyStatsViewModel = viewModel()
-                WeeklyStatsScreen(viewModel = vm)
-            }
-            composable(
                 "export",
                 enterTransition = { pushEnter }, exitTransition = { pushExit },
                 popEnterTransition = { popEnter }, popExitTransition = { popExit }
             ) {
                 ExportScreen(onBack = { navController.popBackStack() })
-            }
-            composable(
-                "insights",
-                enterTransition = { pushEnter }, exitTransition = { pushExit },
-                popEnterTransition = { popEnter }, popExitTransition = { popExit }
-            ) {
-                InsightsScreen(onBack = { navController.popBackStack() })
-            }
-            composable(
-                "deficiency_trend",
-                enterTransition = { pushEnter }, exitTransition = { pushExit },
-                popEnterTransition = { popEnter }, popExitTransition = { popExit }
-            ) {
-                DeficiencyTrendScreen(onBack = { navController.popBackStack() })
             }
             composable(
                 route = "nutrient_detail/{key}",
@@ -557,14 +562,6 @@ fun MainScaffold(
                     nutrientKey = key,
                     onBack = { navController.popBackStack() }
                 )
-            }
-            composable(
-                "chat",
-                enterTransition = { pushEnter }, exitTransition = { pushExit },
-                popEnterTransition = { popEnter }, popExitTransition = { popExit }
-            ) {
-                // Legacy-Route: weiter mit Zurück-Button (z.B. Deep Links)
-                DataChatScreen(onBack = { navController.popBackStack() })
             }
             composable(
                 "health",
@@ -635,8 +632,7 @@ fun MainScaffold(
                 popEnterTransition = { popEnter }, popExitTransition = { popExit }
             ) {
                 MealTemplateScreen(
-                    onBack = { navController.popBackStack() },
-                    onTemplateSelected = { navController.popBackStack() }
+                    onBack = { navController.popBackStack() }
                 )
             }
             composable(
@@ -661,14 +657,6 @@ fun MainScaffold(
                     initialMeal = mealArg
                 )
             }
-            // Alias ohne Query, damit bestehende navigate("food_scan") Calls weiter funktionieren
-            composable(
-                "food_scan",
-                enterTransition = { pushEnter }, exitTransition = { pushExit },
-                popEnterTransition = { popEnter }, popExitTransition = { popExit }
-            ) {
-                FoodScanScreen(onNavigateBack = { navController.popBackStack() })
-            }
             composable(
                 "nutrition_label_scan?barcode={barcode}",
                 arguments = listOf(
@@ -686,14 +674,6 @@ fun MainScaffold(
                     onNavigateBack = { navController.popBackStack() },
                     barcode = bc
                 )
-            }
-            // Alias ohne Query (Deep-Links / alte Aufrufe)
-            composable(
-                "nutrition_label_scan",
-                enterTransition = { pushEnter }, exitTransition = { pushExit },
-                popEnterTransition = { popEnter }, popExitTransition = { popExit }
-            ) {
-                NutritionLabelScanScreen(onNavigateBack = { navController.popBackStack() })
             }
             composable(
                 "shopping_list",

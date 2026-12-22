@@ -9,6 +9,7 @@ import ch.nutrisnap.app.data.model.DiaryEntry
 import ch.nutrisnap.app.data.model.GeneratedRecipeEntity
 import ch.nutrisnap.app.data.model.MealType
 import ch.nutrisnap.app.data.model.Recipe
+import ch.nutrisnap.app.data.repository.DailyTargetRepository
 import ch.nutrisnap.app.data.repository.DiaryRepository
 import ch.nutrisnap.app.data.repository.RecipeRepository
 import ch.nutrisnap.app.data.repository.UserProfileRepository
@@ -28,6 +29,7 @@ import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import kotlin.math.roundToInt
 import java.time.LocalDate
+import ch.nutrisnap.app.utils.toDecimalOrNull
 
 /** Wie das aktuell angezeigte Rezept erzeugt wurde – steuert Tab-Auswahl in der UI. */
 enum class RecipeGenMode { FREITEXT, ZUTATEN, FILL_UP, ZUFALL, TAGESPLAN }
@@ -112,8 +114,8 @@ class RecipeGeneratorViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             combine(
                 diaryRepo.getEntriesForDate(LocalDate.now()),
-                profileRepo.get()
-            ) { entries, profile ->
+                DailyTargetRepository(app, db).observe(LocalDate.now())
+            ) { entries, target ->
                 val eaten = FillUpBudget(
                     calories = entries.sumOf { it.calories.toDouble() }.toFloat(),
                     protein  = entries.sumOf { it.protein.toDouble() }.toFloat(),
@@ -121,10 +123,10 @@ class RecipeGeneratorViewModel(app: Application) : AndroidViewModel(app) {
                     fat      = entries.sumOf { it.fat.toDouble() }.toFloat()
                 )
                 FillUpBudget(
-                    calories = (profile.dailyCalorieGoal - eaten.calories).coerceAtLeast(0f),
-                    protein  = (profile.proteinGoalG - eaten.protein).coerceAtLeast(0f),
-                    carbs    = (profile.carbsGoalG - eaten.carbs).coerceAtLeast(0f),
-                    fat      = (profile.fatGoalG - eaten.fat).coerceAtLeast(0f)
+                    calories = (target.kcal - eaten.calories).coerceAtLeast(0f),
+                    protein  = (target.proteinG - eaten.protein).coerceAtLeast(0f),
+                    carbs    = (target.carbsG - eaten.carbs).coerceAtLeast(0f),
+                    fat      = (target.fatG - eaten.fat).coerceAtLeast(0f)
                 )
             }.collect { budget ->
                 _state.update { it.copy(fillUpBudget = budget) }
@@ -277,13 +279,13 @@ class RecipeGeneratorViewModel(app: Application) : AndroidViewModel(app) {
 
     fun generateDayPlan() {
         val s = _state.value
-        val calories = s.dayPlanTargetCalories.toFloatOrNull()
-        val protein = s.dayPlanTargetProtein.toFloatOrNull()
+        val calories = s.dayPlanTargetCalories.toDecimalOrNull()
+        val protein = s.dayPlanTargetProtein.toDecimalOrNull()
         if (calories == null || protein == null) {
             _state.update { it.copy(dayPlanError = "Bitte Kalorien- und Proteinziel angeben") }
             return
         }
-        val fiber = s.dayPlanTargetFiber.toFloatOrNull() ?: 25f
+        val fiber = s.dayPlanTargetFiber.toDecimalOrNull() ?: 25f
         val ingredients = s.dayPlanMustUseIngredients.split(",").map { it.trim() }.filter { it.isNotBlank() }
 
         viewModelScope.launch {

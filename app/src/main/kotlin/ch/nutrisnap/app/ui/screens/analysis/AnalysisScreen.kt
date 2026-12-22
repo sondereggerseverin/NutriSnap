@@ -17,12 +17,15 @@ import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -37,17 +40,19 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 
+private enum class AnalysisTab(val label: String) {
+    HISTORY("Verlauf"), NUTRIENTS("Nährstoffe"), INSIGHTS("Zusammenhänge")
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AnalysisScreen(
     vm: AnalysisViewModel = viewModel(),
-    onBack: (() -> Unit)? = null,
-    onNavigateToInsights: () -> Unit = {},
-    onNavigateToChat: () -> Unit = {},
-    onNavigateToDeficiencyTrend: () -> Unit = {}
+    onBack: (() -> Unit)? = null
 ) {
     val state by vm.uiState.collectAsStateWithLifecycle()
     var showDatePicker by remember { mutableStateOf(false) }
+    var tab by rememberSaveable { mutableStateOf(AnalysisTab.HISTORY) }
     var showWeekOverview by remember { mutableStateOf(false) }
 
     val historyPermissionLauncher = rememberLauncherForActivityResult(
@@ -77,82 +82,48 @@ fun AnalysisScreen(
 
     val window = ch.nutrisnap.app.ui.rememberWindowInfo()
     ch.nutrisnap.app.ui.AdaptiveContent(window = window) {
-    LazyColumn(
+    Column(Modifier.fillMaxSize()) {
+    Row(
+        Modifier.padding(start = if (onBack != null) NutriSpacing.xs else NutriSpacing.lg, top = NutriSpacing.sm),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (onBack != null) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück")
+            }
+        }
+        Text("Auswertung", fontWeight = FontWeight.Bold, fontSize = NutriFont.Display)
+        // Oben statt als eigene Zeile zwischen den Karten: So verrutscht nichts, wenn er verschwindet.
+        if (state.isSyncingHistory) {
+            Spacer(Modifier.width(NutriSpacing.md))
+            CircularProgressIndicator(
+                Modifier.size(16.dp).semantics { contentDescription = "Lade Health-Connect-Daten" },
+                strokeWidth = 2.dp
+            )
+        }
+    }
+    TabRow(selectedTabIndex = tab.ordinal, containerColor = Color.Transparent) {
+        AnalysisTab.entries.forEach { t ->
+            Tab(
+                selected = tab == t,
+                onClick = { tab = t },
+                text = { Text(t.label, fontSize = NutriFont.Small, maxLines = 1) }
+            )
+        }
+    }
+    when (tab) {
+    AnalysisTab.NUTRIENTS -> ch.nutrisnap.app.ui.screens.deficiency.DeficiencyTrendContent()
+    AnalysisTab.INSIGHTS -> ch.nutrisnap.app.ui.screens.insights.InsightsContent()
+    AnalysisTab.HISTORY -> LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             start = NutriSpacing.lg,
             end = NutriSpacing.lg,
-            top = NutriSpacing.xxl,
+            top = NutriSpacing.lg,
             bottom = 100.dp
         ),
         verticalArrangement = Arrangement.spacedBy(NutriSpacing.md)
     ) {
-        item {
-            if (onBack != null) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück")
-                    }
-                    Text("Analyse", fontWeight = FontWeight.Bold, fontSize = NutriFont.Display)
-                }
-            } else {
-                Text("Analyse", fontWeight = FontWeight.Bold, fontSize = NutriFont.Display)
-            }
-        }
-
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(NutriSpacing.sm)) {
-                Card(
-                    modifier = Modifier.weight(1f).clickable(onClick = onNavigateToInsights),
-                    shape = RoundedCornerShape(NutriRadius.md)
-                ) {
-                    Column(Modifier.padding(NutriSpacing.md)) {
-                        Icon(Icons.Default.Insights, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Spacer(Modifier.height(NutriSpacing.xs))
-                        Text("Insights", fontWeight = FontWeight.SemiBold, fontSize = NutriFont.Body)
-                        Text("Zusammenhänge in deinen Daten", fontSize = NutriFont.Caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                Card(
-                    modifier = Modifier.weight(1f).clickable(onClick = onNavigateToChat),
-                    shape = RoundedCornerShape(NutriRadius.md)
-                ) {
-                    Column(Modifier.padding(NutriSpacing.md)) {
-                        Icon(Icons.Default.Chat, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Spacer(Modifier.height(NutriSpacing.xs))
-                        Text("Coach", fontWeight = FontWeight.SemiBold, fontSize = NutriFont.Body)
-                        Text("Chat über deine Daten", fontSize = NutriFont.Caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
-        }
-
-        item {
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onNavigateToDeficiencyTrend),
-                shape = RoundedCornerShape(NutriRadius.md)
-            ) {
-                Row(
-                    Modifier.padding(NutriSpacing.md),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Default.WarningAmber, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.width(NutriSpacing.md))
-                    Column(Modifier.weight(1f)) {
-                        Text("Nährstoffmangel-Trend", fontWeight = FontWeight.SemiBold, fontSize = NutriFont.BodyLarge)
-                        Text(
-                            "Vitamine & Mineralstoffe der letzten 14 Tage",
-                            fontSize = NutriFont.Small,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        }
-
         item {
             Card(
                 modifier = Modifier
@@ -205,20 +176,6 @@ fun AnalysisScreen(
             )
         }
 
-        if (state.isSyncingHistory) {
-            item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
-                    Spacer(Modifier.width(NutriSpacing.sm))
-                    Text(
-                        "Lade Health-Connect-Daten\u2026",
-                        fontSize = NutriFont.Small,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-
         if (state.showHistoryPermissionPrompt) {
             item {
                 HistoryPermissionBanner {
@@ -240,6 +197,8 @@ fun AnalysisScreen(
 
         item { StreakCard(streak = state.streak) }
     }
+    } // when
+    } // Column
     } // AdaptiveContent
 }
 

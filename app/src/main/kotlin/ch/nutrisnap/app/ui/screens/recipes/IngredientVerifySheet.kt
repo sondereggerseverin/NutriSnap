@@ -304,14 +304,14 @@ fun IngredientVerifySheet(
     }
     ModalBottomSheet(
         onDismissRequest = { requestDismiss() },
-        sheetState = sheetState,
-        modifier = Modifier.fillMaxHeight(0.95f)
+        sheetState = sheetState
     ) {
         LazyColumn(
             state = listState,
             contentPadding = PaddingValues(bottom = 32.dp),
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
+                .fillMaxHeight(0.95f)
                 .imePadding()
                 .navigationBarsPadding()
         ) {
@@ -553,7 +553,8 @@ fun IngredientVerifySheet(
                             }
                         }
                     ) {
-                        row()
+                        // Deckender Hintergrund, sonst scheint das Löschsymbol dauernd durch.
+                        Box(Modifier.fillMaxWidth().background(BottomSheetDefaults.ContainerColor)) { row() }
                     }
                 }
                 HorizontalDivider(

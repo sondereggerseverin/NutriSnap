@@ -1,15 +1,18 @@
 package ch.nutrisnap.app.ui.screens.home
 
+import ch.nutrisnap.app.ui.theme.DEFAULT_WATER_GOAL_ML
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import ch.nutrisnap.app.data.db.NutriDatabase
 import ch.nutrisnap.app.data.model.MealType
+import ch.nutrisnap.app.data.repository.DailyTargetRepository
 import ch.nutrisnap.app.data.repository.DiaryRepository
 import ch.nutrisnap.app.data.repository.StatsRepository
 import ch.nutrisnap.app.data.repository.UserProfileRepository
 import ch.nutrisnap.app.data.repository.WeightRepository
-import ch.nutrisnap.app.domain.AdaptiveTdeeCalculator
+import ch.nutrisnap.app.domain.DayTarget
+import ch.nutrisnap.app.domain.GoalMode
 import ch.nutrisnap.app.ui.screens.settings.notifDataStore
 import ch.nutrisnap.app.ui.theme.KEY_MEAL_ORDER
 import ch.nutrisnap.app.ui.theme.KEY_WATER_GOAL_ML
@@ -92,6 +95,8 @@ data class HomeUiState(
     // nicht nochmal addiert. Wenn false (z.B. Profil unvollständig, zu wenig
     // Verlaufsdaten), gilt die alte, einfache Logik: statisches Ziel + voller Kalorienverbrauch.
     val isAdaptiveTarget: Boolean = false,
+    /** Einstellung „Fix": Profilziel gilt unverändert, Sport wird nicht dazugerechnet. */
+    val isFixedTarget: Boolean = false,
     // 0-100, nur relevant wenn isAdaptiveTarget true ist.
     val tdeeConfidence: Int = 0,
     /** Vollständige Rechnung für transparente Anzeige auf dem Home-Screen. */
@@ -111,7 +116,7 @@ data class HomeUiState(
     val waterGoalMl: Int = DEFAULT_WATER_GOAL_ML
 ) {
     /** Budget = Basis-Ziel + verbrannte Aktivitätskalorien (nur wenn nicht schon im adaptiven Ziel enthalten) */
-    val adjustedGoal: Float get() = if (isAdaptiveTarget) calorieGoal else calorieGoal + burnedKcal
+    val adjustedGoal: Float get() = if (isAdaptiveTarget || isFixedTarget) calorieGoal else calorieGoal + burnedKcal
     /** Übrig = Budget - gegessen (nie negativ) */
     val remaining:    Float get() = (adjustedGoal - totalCalories).coerceAtLeast(0f)
     val remainingProtein: Float get() = (proteinGoal - totalProtein).coerceAtLeast(0f)
@@ -123,7 +128,6 @@ data class HomeUiState(
 const val FIBER_GOAL_G = 30f
 
 /** Standard-Trinkziel (2,5 l), orientiert an D-A-CH-Empfehlungen. */
-const val DEFAULT_WATER_GOAL_ML = 2500
 
 class HomeViewModel(app: Application) : AndroidViewModel(app) {
     private val db          = NutriDatabase.getInstance(app)
@@ -131,7 +135,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     private val profileRepo = UserProfileRepository(db)
     private val weightRepo  = WeightRepository(db)
     private val statsRepo   = StatsRepository(db)
-    private val hcDao       = db.healthConnectDao()
+    private val targetRepo  = DailyTargetRepository(app, db)
     private val manualActivityDao = db.manualActivityDao()
     private val waterDao = db.waterDao()
     private val microAggregator = DailyMicronutrientAggregator(
@@ -174,10 +178,6 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         _selectedDate.value = LocalDate.now()
     }
 
-    // Rolling window for the adaptive trend: long enough to smooth out noise, short
-    // enough to reflect a recent change in routine (e.g. ramping up ride volume).
-    private val trendWindowDays = 21
-
     /**
      * Nur die Preferences, die dieser Screen auswertet.
      *
@@ -188,6 +188,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
      */
     private data class HomePrefs(
         val mealOrderRaw: String?,
+        val mealSplitRaw: String?,
         val manualActivityEnabled: Boolean,
         val aggressiveSportDay: Boolean,
         val waterGoalMl: Int?
@@ -197,6 +198,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         .map { p ->
             HomePrefs(
                 mealOrderRaw = p[KEY_MEAL_ORDER],
+                mealSplitRaw = p[ch.nutrisnap.app.ui.theme.KEY_MEAL_SPLIT],
                 manualActivityEnabled = p[KEY_MANUAL_ACTIVITY_ENABLED] ?: false,
                 aggressiveSportDay = p[KEY_AGGRESSIVE_SPORT_DAY] ?: false,
                 waterGoalMl = p[KEY_WATER_GOAL_ML]
@@ -215,93 +217,35 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             diaryRepo.getEntriesForDate(selected),
             profileRepo.get(),
             _streak,
-            hcDao.getCacheForDate(selected),
-            weightRepo.getRecent(trendWindowDays),
-            diaryRepo.getWeeklySummary(selected.minusDays(trendWindowDays.toLong())),
-            hcDao.getLast30Days(),
+            targetRepo.observe(selected),
             homePrefs,
-            manualActivityDao.getSince(selected.minusDays(29).toString()),
             waterDao.getForDate(selected.toString())
         ) { args ->
         val entries       = args[0] as List<ch.nutrisnap.app.data.model.DiaryEntry>
         val viewingToday  = selected == LocalDate.now()
         val profile        = args[1] as ch.nutrisnap.app.data.repository.UserProfile
         val streak         = args[2] as Int
-        val hcCache        = args[3] as ch.nutrisnap.app.data.model.HealthConnectCache?
-        val trendWeights   = args[4] as List<ch.nutrisnap.app.data.model.WeightEntry>
-        val dailySummaries = args[5] as List<ch.nutrisnap.app.data.db.DailySummary>
-        val activityDays   = args[6] as List<ch.nutrisnap.app.data.model.HealthConnectCache>
-        val prefs          = args[7] as HomePrefs
-        @Suppress("UNCHECKED_CAST")
-        val manualActivities = args[8] as List<ManualActivityEntry>
-        val waterEntry     = args[9] as WaterEntry?
+        val target         = args[3] as DayTarget
+        val prefs          = args[4] as HomePrefs
+        val waterEntry     = args[5] as WaterEntry?
 
+        val mealSplit = ch.nutrisnap.app.data.model.parseMealSplit(prefs.mealSplitRaw)
+            ?: ch.nutrisnap.app.data.model.DEFAULT_MEAL_SPLIT
         val mealOrder = ch.nutrisnap.app.data.model.parseMealOrder(prefs.mealOrderRaw)
         val orderedMealMeta = mealOrder.map { type -> MEAL_META.first { it.first == type } }
 
         val byMeal = entries.groupBy { it.mealType }
 
-        val manualWeightByDate = trendWeights.associate { LocalDate.parse(it.dateStr) to it.weightKg }
-        // HC-Gewicht aus dem Cache (Waage-Sync) — gleiche Quelle wie Analyse-Gewichtsverlauf
-        val hcWeightByDate = activityDays
-            .mapNotNull { c -> c.weightKg?.let { kg -> c.date to kg.toFloat() } }
-            .toMap()
-        val weightByDate = AdaptiveTdeeCalculator.mergeWeightByDate(manualWeightByDate, hcWeightByDate)
+        val weightByDate = target.weightByDate
         // Neuestes Gewicht unabhängig von Quelle (manuell oder HC), nicht nur "heute erfasst".
         val sortedWeightDates = weightByDate.keys.sortedDescending()
         val mergedLastWeightKg = sortedWeightDates.getOrNull(0)?.let { weightByDate[it] }
         val mergedPreviousWeightKg = sortedWeightDates.getOrNull(1)?.let { weightByDate[it] }
-        val intakeByDate = dailySummaries.associate { LocalDate.parse(it.dateStr) to it.calories }
-        val trend = AdaptiveTdeeCalculator.computeTrendTdee(weightByDate, intakeByDate)
-
         val manualEnabled = prefs.manualActivityEnabled
-        // Einträge immer anwenden (auch ohne Toggle) — Toggle steuert nur die permanente Karte.
-        // So kann man z. B. für Gestern einmalig fehlende Samsung-kcal nachtragen.
-        val manualByDate = manualActivities.associate {
-            LocalDate.parse(it.dateStr) to it.activeCaloriesKcal.toDouble()
-        }
-        val manualToday = manualByDate[selected]
-        val hcToday = hcCache?.activeCaloriesKcal
-        // HC + manuell = eine Aktivitätsquelle, beide 1:1 in der Ziel-Rechnung
-        val todayActiveCombined = run {
-            val sum = (hcToday ?: 0.0) + (manualToday ?: 0.0)
-            sum.takeIf { it > 0.0 }
-        }
-        val avgActiveCombined = run {
-            val byDate = linkedMapOf<LocalDate, Double>()
-            for (c in activityDays) {
-                c.activeCaloriesKcal?.let { byDate[c.date] = it }
-            }
-            for ((d, kcal) in manualByDate) {
-                byDate[d] = (byDate[d] ?: 0.0) + kcal
-            }
-            byDate.values.takeIf { it.isNotEmpty() }?.average()
-        }
-        val displayActiveKcal = todayActiveCombined ?: 0.0
-
-        // Abzug oder Aufschlag richtet sich nach der gewählten Ziel-Art. Beim Halten
-        // bleibt das Tagesziel auf dem Verbrauch – vorher wurden immer 500 kcal
-        // abgezogen, auch ohne Abnehmziel, und das Ergebnis landete auf der Untergrenze.
-        val weeklyLoss = profile.weeklyTargetLossKg?.takeIf { it > 0f }
-        val deficitKcal = profile.fitnessGoal.dailyDeficitKcal(
-            weeklyKg = weeklyLoss,
-            defaultDeficit = AdaptiveTdeeCalculator.DEFAULT_DEFICIT_KCAL
-        )
-
+        val manualToday = target.manualActiveKcal
         val aggressiveSport = prefs.aggressiveSportDay
-        val activityFactor = if (aggressiveSport) 1.0 else AdaptiveTdeeCalculator.ACTIVITY_ADJUSTMENT_FACTOR
-
-        val adaptiveTarget = AdaptiveTdeeCalculator.computeDailyTarget(
-            trend = trend,
-            formulaTdee = profile.computedTdee(),
-            todayActiveKcal = todayActiveCombined,
-            avgActiveKcal = avgActiveCombined,
-            deficitKcal = deficitKcal,
-            formulaBmr = profile.computedBmr(),
-            activityFactor = activityFactor
-        )
-
-        val finalTarget = adaptiveTarget?.targetKcal ?: profile.dailyCalorieGoal
+        val weeklyGoalKg = profile.weeklyTargetLossKg?.takeIf { it > 0f }
+        val adaptiveTarget = target.adaptive
 
         val breakdown = adaptiveTarget?.let { t ->
             CalorieBreakdown(
@@ -311,7 +255,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 maintenanceKcal = t.maintenanceKcal,
                 deficitKcal = t.deficitKcal,
                 activityBonusKcal = t.activityBonusKcal,
-                targetKcal = finalTarget,
+                targetKcal = target.kcal,
                 rawTargetKcal = t.rawTargetKcal,
                 isTrendBased = t.isTrendBased,
                 confidencePercent = t.confidencePercent,
@@ -321,7 +265,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 todayActiveKcal = t.todayActiveKcal,
                 trendOverlapDays = t.trendOverlapDays,
                 trendSpanDays = t.trendSpanDays,
-                weeklyTargetLossKg = weeklyLoss,
+                weeklyTargetLossKg = weeklyGoalKg,
                 manualActivityKcal = manualToday?.toInt()?.takeIf { it > 0 }
             )
         }
@@ -333,19 +277,18 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             totalCarbs    = entries.sumOf { it.carbs.toDouble() }.toFloat(),
             totalFat      = entries.sumOf { it.fat.toDouble() }.toFloat(),
             totalFiber    = entries.sumOf { it.fiber.toDouble() }.toFloat(),
-            // Adaptiv: BMR − Defizit + Aktivitäts-Zuschlag (HC+manuell).
-            // Nicht-adaptiv: klassisches Ziel + burned via adjustedGoal.
-            calorieGoal   = if (adaptiveTarget != null) finalTarget.toFloat()
+            calorieGoal   = if (adaptiveTarget != null) target.kcal.toFloat()
                             else profile.dailyCalorieGoal.toFloat(),
-            burnedKcal    = displayActiveKcal.toFloat(),
-            proteinGoal   = profile.proteinGoalG,
-            carbsGoal     = profile.carbsGoalG,
-            fatGoal       = profile.fatGoalG,
+            burnedKcal    = target.activeKcal.toFloat(),
+            proteinGoal   = target.proteinG,
+            carbsGoal     = target.carbsG,
+            fatGoal       = target.fatG,
             streak        = streak,
             lastWeightKg  = mergedLastWeightKg ?: profile.weightKg.takeIf { it > 0f },
             previousWeightKg = mergedPreviousWeightKg,
             weeklyWeightRateKg = ch.nutrisnap.app.domain.WeightTrend.weeklyRateKg(weightByDate, LocalDate.now()),
             isAdaptiveTarget = adaptiveTarget != null,
+            isFixedTarget = target.mode == GoalMode.FIXED,
             tdeeConfidence   = adaptiveTarget?.confidencePercent ?: 0,
             calorieBreakdown = breakdown,
             manualActivityEnabled = manualEnabled,
@@ -354,6 +297,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             aggressiveSportDay = aggressiveSport,
             selectedDate = selected,
             isViewingToday = viewingToday,
+            fiberGoal = profile.fiberGoalG,
             waterMl = waterEntry?.amountMl ?: 0,
             waterGoalMl = (prefs.waterGoalMl ?: DEFAULT_WATER_GOAL_ML).coerceIn(500, 6000),
             meals         = orderedMealMeta.map { (type, label, icon) ->
@@ -363,22 +307,21 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 val mealCarbs = mealEntries.sumOf { it.carbs.toDouble() }.toFloat()
                 val mealFat = mealEntries.sumOf { it.fat.toDouble() }.toFloat()
                 val mealFiber = mealEntries.sumOf { it.fiber.toDouble() }.toFloat()
-                val share = mealCalorieShare(type)
-                val dayGoal = if (adaptiveTarget != null) finalTarget.toFloat()
-                else profile.dailyCalorieGoal.toFloat().coerceAtLeast(1f)
-                val mealScore = if (mealKcal >= HealthScoreCalculator.MIN_KCAL_FOR_SCORE) {
+                val share = mealSplit[type] ?: 0f
+                val dayGoal = target.kcal.toFloat().coerceAtLeast(1f)
+                val mealScore = if (share > 0f && mealKcal >= HealthScoreCalculator.MIN_KCAL_FOR_SCORE) {
                     HealthScoreCalculator.compute(
                         HealthScoreInput(
                             caloriesEaten = mealKcal,
                             calorieGoal = dayGoal * share,
                             proteinEaten = mealProtein,
-                            proteinGoal = profile.proteinGoalG * share,
+                            proteinGoal = target.proteinG * share,
                             carbsEaten = mealCarbs,
-                            carbsGoal = profile.carbsGoalG * share,
+                            carbsGoal = target.carbsG * share,
                             fatEaten = mealFat,
-                            fatGoal = profile.fatGoalG * share,
+                            fatGoal = target.fatG * share,
                             fiberEaten = mealFiber,
-                            fiberGoal = 30f * share,
+                            fiberGoal = profile.fiberGoalG * share,
                             priorityNutrientPcts = emptyList()
                         )
                     ).score
@@ -403,11 +346,12 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         _selectedDate.flatMapLatest { selected ->
             combine(
                 diaryRepo.getEntriesForDate(selected),
-                priorityNutrientKeys
-            ) { entries, keys ->
-                entries to keys
-            }.mapLatest { (entries, keys) ->
-                runCatching { microAggregator.priorityStatuses(entries, keys) }
+                priorityNutrientKeys,
+                profileRepo.get().map { it.fiberGoalG }.distinctUntilChanged()
+            ) { entries, keys, fiberGoal ->
+                Triple(entries, keys, fiberGoal)
+            }.mapLatest { (entries, keys, fiberGoal) ->
+                runCatching { microAggregator.priorityStatuses(entries, keys, fiberGoal) }
                     .getOrDefault(emptyList())
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -482,14 +426,6 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             hour < 18 -> "Guten Tag"
             else      -> "Guten Abend"
         }
-    }
-
-    /** Anteil am Tagesziel für den Mahlzeit-Score (Kalorien/Makros anteilig). */
-    private fun mealCalorieShare(type: MealType): Float = when (type) {
-        MealType.BREAKFAST -> 0.25f
-        MealType.LUNCH -> 0.35f
-        MealType.DINNER -> 0.30f
-        MealType.SNACK -> 0.10f
     }
 
     companion object {

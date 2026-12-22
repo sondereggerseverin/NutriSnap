@@ -13,8 +13,10 @@ import ch.nutrisnap.app.data.model.*
 import ch.nutrisnap.app.data.db.entity.SyncEntity
 import ch.nutrisnap.app.data.db.entity.SyncOperation
 import ch.nutrisnap.app.data.supabase.SupabaseSync
+import ch.nutrisnap.app.data.supabase.SyncOutbox
 import ch.nutrisnap.app.data.supabase.SyncStatusHolder
 import ch.nutrisnap.app.service.SyncQueueWorker
+import ch.nutrisnap.app.data.db.FoodCatalog
 import ch.nutrisnap.app.data.db.FoodSearchIndex
 import ch.nutrisnap.app.domain.FoodRanker
 import ch.nutrisnap.app.domain.RecipeScraper
@@ -27,6 +29,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 /** Fire-and-forget scope for pushing local changes to Supabase. Local save
@@ -62,10 +66,12 @@ internal fun humanizeSyncError(raw: String?): String {
     val lower = raw.lowercase()
     return when {
         isBenignSyncConflict(Exception(raw)) -> "Bereits synchronisiert"
-        "keine session" in lower || "not authenticated" in lower || "jwt" in lower ->
+        "keine session" in lower || "not authenticated" in lower || "logged in" in lower || "jwt" in lower ->
             "Nicht angemeldet"
         "timeout" in lower || "timed out" in lower -> "Netz-Timeout"
-        "unable to resolve host" in lower || "unknownhost" in lower ||
+        // «token has expired»: Es liess sich nicht erneuern, fast immer fehlt nur das Netz.
+        "keine verbindung" in lower || "token has expired" in lower ||
+            "unable to resolve host" in lower || "unknownhost" in lower ||
             "failed to connect" in lower || "network" in lower -> "Keine Verbindung"
         "permission" in lower || "rls" in lower || "row-level" in lower ->
             "Keine Cloud-Berechtigung"
@@ -82,11 +88,10 @@ internal fun humanizeSyncError(raw: String?): String {
  * Banner nur bei finalem Fehler — kein Dauer-„Synchronisiert…“ pro Tipp.
  * Duplicate-Key / Unique-Konflikt = Daten schon in Cloud → still OK.
  *
- * Scheitert der Push endgültig, landet die Operation in der Outbox
- * ([ch.nutrisnap.app.data.supabase.SyncOutbox]) und wird vom
- * [SyncQueueWorker] wiederholt, sobald wieder Netz da ist – auch nach einem
- * App-Neustart. Vorher war die Änderung nach diesen ~2,4 s verloren und wurde
- * erst beim nächsten Voll-Sync zufällig mitgenommen.
+ * Die Änderung steht schon vor dem ersten Versuch in der Outbox
+ * ([ch.nutrisnap.app.data.supabase.SyncOutbox]) und verlässt sie erst nach Erfolg. Damit
+ * übersteht sie auch einen App-Abbruch mitten im Push; endgültig Gescheitertes wiederholt
+ * der [SyncQueueWorker], sobald wieder Netz da ist.
  */
 internal fun pushSafely(
     entity: SyncEntity,
@@ -95,39 +100,28 @@ internal fun pushSafely(
     block: suspend () -> Unit
 ) {
     syncScope.launch {
-        var lastError: Throwable? = null
-        repeat(4) { attempt ->
-            val result = runCatching { block() }
-            if (result.isSuccess) {
-                if (attempt > 0) {
-                    Log.i("NutriSync", "Push OK nach ${attempt + 1}. Versuch")
-                    SyncQueueWorker.markSynced(entity, operation, localId)
+        val queueId = SyncQueueWorker.record(entity, operation, localId)
+        SyncOutbox.lockFor(entity, localId).withLock {
+            var lastError: Throwable? = null
+            for (attempt in 1..4) {
+                // Neuere Änderung am selben Datensatz: deren Push sendet den aktuellen Stand.
+                if (queueId != null && !SyncQueueWorker.isQueued(queueId)) return@launch
+                val error = runCatching { block() }.exceptionOrNull()
+                if (error == null || isBenignSyncConflict(error)) {
+                    if (error != null) Log.i("NutriSync", "Push: Duplikat – bereits in Cloud (${error.message?.take(80)})")
+                    else if (attempt > 1) Log.i("NutriSync", "Push OK nach $attempt. Versuch")
+                    queueId?.let { SyncQueueWorker.complete(it) }
+                    return@launch
                 }
-                return@launch
+                lastError = error
+                Log.w("NutriSync", "Push Versuch $attempt/4 fehlgeschlagen: ${error.message}")
+                if (attempt < 4) kotlinx.coroutines.delay(400L * attempt)
             }
-            lastError = result.exceptionOrNull()
-            if (isBenignSyncConflict(lastError)) {
-                Log.i(
-                    "NutriSync",
-                    "Push: Duplikat/Konflikt – bereits in Cloud, ignoriere (${lastError?.message?.take(80)})"
-                )
-                SyncQueueWorker.markSynced(entity, operation, localId)
-                return@launch
-            }
-            Log.w(
-                "NutriSync",
-                "Push Versuch ${attempt + 1}/4 fehlgeschlagen: ${lastError?.message}"
-            )
-            kotlinx.coroutines.delay(400L * (attempt + 1))
+            Log.e("NutriSync", "Push endgültig fehlgeschlagen: ${lastError?.message}", lastError)
+            val message = humanizeSyncError(lastError?.message)
+            SyncStatusHolder.opFailed(message)
+            queueId?.let { SyncQueueWorker.fail(it, message) }
         }
-        if (isBenignSyncConflict(lastError)) {
-            Log.i("NutriSync", "Push: finaler Konflikt als OK gewertet")
-            return@launch
-        }
-        Log.e("NutriSync", "Push endgültig fehlgeschlagen: ${lastError?.message}", lastError)
-        val message = humanizeSyncError(lastError?.message)
-        SyncStatusHolder.opFailed(message)
-        SyncQueueWorker.enqueue(entity, operation, localId, message)
     }
 }
 
@@ -198,6 +192,7 @@ class DiaryRepository(db: NutriDatabase) {
         )
         val id = dao.insert(copy)
         dao.getById(id)?.let { e -> pushSafely(SyncEntity.DIARY, SyncOperation.UPSERT, e.id.toString()) { SupabaseSync.upsertDiaryEntry(e) } }
+        notifyWidget()
         return id
     }
 
@@ -343,7 +338,9 @@ class DiaryRepository(db: NutriDatabase) {
         amountGrams: Float = 0f,
         matchedCustomFoodId: Int? = null,
         matchedRecipeId: Long? = null,
-        snapshotImageUrl: String? = null
+        snapshotImageUrl: String? = null,
+        /** false bei Massen-Importen, die danach einen vollen Abgleich anstossen. */
+        upload: Boolean = true
     ): Long {
         val id = dao.insert(
             DiaryEntry(
@@ -366,6 +363,7 @@ class DiaryRepository(db: NutriDatabase) {
                 snapshotImageUrl    = snapshotImageUrl
             )
         )
+        if (!upload) return id
         dao.getById(id)?.let { entry -> pushSafely(SyncEntity.DIARY, SyncOperation.UPSERT, entry.id.toString()) { SupabaseSync.upsertDiaryEntry(entry) } }
         notifyWidget()
         return id
@@ -484,6 +482,8 @@ class DiaryRepository(db: NutriDatabase) {
     }
 
     companion object {
+        private const val DELETE_BLOCK = 500
+
         /**
          * Inhaltlicher Fingerprint für Dedup (Import + Sync-Pull).
          * foodItemId und feinere Rundung reduzieren False-Positives bei ähnlichen Mengen.
@@ -504,10 +504,19 @@ class DiaryRepository(db: NutriDatabase) {
     suspend fun restoreEntry(entry: DiaryEntry): Long {
         val id = dao.insert(entry.copy(id = 0))
         pushSafely(SyncEntity.DIARY, SyncOperation.UPSERT, id.toString()) { SupabaseSync.upsertDiaryEntry(entry.copy(id = id)) }
+        notifyWidget()
         return id
     }
 
-    suspend fun deleteAllEntries() = dao.deleteAll()
+    /** Hier und in der Cloud, sonst holte der nächste Abgleich alles wieder zurück. */
+    suspend fun deleteAllEntries() = deleteEntries(dao.getAllIds())
+
+    /** Viele Einträge auf einmal löschen (Aufräumen), hier und in der Cloud. */
+    suspend fun deleteEntries(ids: List<Long>) {
+        SyncQueueWorker.recordDeletes(SyncEntity.DIARY, ids.map { it.toString() })
+        ids.chunked(DELETE_BLOCK).forEach { dao.deleteByIds(it) }
+        notifyWidget()
+    }
 
     /** Einmaliger Snapshot aller Tagebuch-Eintraege, u.a. fuer Dedup-Checks beim Bulk-Import. */
     suspend fun getAllEntriesOnce() = dao.getAllOnce()
@@ -535,6 +544,45 @@ class RecipeRepository(db: NutriDatabase, private val context: Context) {
 
     fun getAll():          Flow<List<Recipe>> = dao.getAll()
     fun search(q: String): Flow<List<Recipe>> = dao.search(q)
+
+    /**
+     * Räumt den Bestand auf: Duplikate, «null»-Titel, fehlende Kategorien. Höchstens einmal pro
+     * App-Start und im Hintergrund – vorher lief das bei jedem Öffnen von Tagebuch und Rezepten
+     * über sämtliche Rezepte, auf dem UI-Thread.
+     */
+    fun maintainOnce() {
+        if (!maintenanceStarted.compareAndSet(false, true)) return
+        syncScope.launch {
+            runCatching {
+                val n = deduplicateRecipes()
+                if (n > 0) Log.i("Recipes", "Rezept-Dedup: $n Duplikate entfernt")
+            }
+            runCatching {
+                val n = repairNullTitleArtifacts()
+                if (n > 0) Log.i("Recipes", "Null-Titel bereinigt: $n Rezepte")
+            }
+            runCatching {
+                val n = correctCategories()
+                if (n > 0) Log.i("Recipes", "Kategorien korrigiert: $n Rezepte")
+            }
+        }
+    }
+
+    /** @return Anzahl geänderter Rezepte */
+    private suspend fun correctCategories(): Int {
+        val prefs = context.getSharedPreferences("recipe_cleanup", Context.MODE_PRIVATE)
+        val recheckDessert = !prefs.getBoolean(PREF_DESSERT_RECHECKED, false)
+        var changed = 0
+        for (r in dao.getAllOnce()) {
+            val category = r.categoryCorrection(recheckDessert) ?: continue
+            val current = dao.getById(r.id) ?: continue
+            // Ohne Cloud-Push: die Kategorie gibt es nur lokal.
+            dao.update(current.copy(mealCategory = category.name))
+            changed++
+        }
+        prefs.edit().putBoolean(PREF_DESSERT_RECHECKED, true).apply()
+        return changed
+    }
 
     fun getComponents(recipeId: Long): Flow<List<RecipeComponent>> =
         componentDao.getForRecipe(recipeId)
@@ -1010,6 +1058,9 @@ class RecipeRepository(db: NutriDatabase, private val context: Context) {
     }
 
     companion object {
+        private val maintenanceStarted = java.util.concurrent.atomic.AtomicBoolean(false)
+        private const val PREF_DESSERT_RECHECKED = "dessert_recheck_done"
+
         /**
          * Inhalts-Fingerprint: bevorzugt normalisierte sourceUrl, sonst
          * Titel + Zutaten-Anfang + kcal — stabil über Sync-Runden.
@@ -1135,8 +1186,8 @@ class FoodItemRepository(db: NutriDatabase) {
      * auch wenn sie hohe timesUsed haben — sonst landen oft getrackte Zutaten wie
      * „Würstchen“ oder „Zucker“ bei einer Suche nach „french dressing“ oben.
      */
-    suspend fun searchLocalOnly(query: String): List<FoodItem> {
-        if (query.isBlank()) return emptyList()
+    suspend fun searchLocalOnly(query: String): List<FoodItem> = withContext(Dispatchers.Default) {
+        if (query.isBlank()) return@withContext emptyList()
         val variants = SearchUtils.localQueryVariants(query)
         val local = withFuzzyFallback(query, variants.withIndex().flatMap { (i, q) ->
             localFoodSearch(dao, q, allowInfix = i == 0)
@@ -1145,7 +1196,8 @@ class FoodItemRepository(db: NutriDatabase) {
             runCatching { customFoodDao.searchOnce(q) }.getOrDefault(emptyList())
         }.map { it.toFoodItem() }
             .distinctBy { it.barcode ?: it.name.lowercase().trim() }
-        return (local + custom)
+        val combined = local + custom
+        combined
             .distinctBy { it.barcode ?: (it.name.lowercase().trim() + "|" + (it.brand?.lowercase()?.trim() ?: "")) }
             .mapNotNull { with(ch.nutrisnap.app.domain.NutritionSanity) { it.sanitized() } }
             .let { FoodSearchRepository.cleanSearchResults(it) }
@@ -1156,11 +1208,11 @@ class FoodItemRepository(db: NutriDatabase) {
             .take(20)
     }
 
-    suspend fun searchAll(query: String): List<FoodItem> {
+    suspend fun searchAll(query: String): List<FoodItem> = withContext(Dispatchers.Default) {
         // Barcode shortcut: pure digit string 8–14 chars
         if (query.all { it.isDigit() } && query.length in 8..14) {
             val barcodeResult = remoteRepo.searchByBarcode(query)
-            if (barcodeResult != null) return listOf(barcodeResult)
+            if (barcodeResult != null) return@withContext listOf(barcodeResult)
         }
         // Lokale Queries mit Varianten (Kompositum-Split, Tokens, Synonyme),
         // damit z.B. "kalbsplätzli" auch "Kalbs Plätzli" in custom_foods findet.
@@ -1175,7 +1227,7 @@ class FoodItemRepository(db: NutriDatabase) {
         val remoteList = remoteRepo.search(query)
         val names = (local + custom).map { it.name.lowercase() }.toSet()
         val combined = local + custom + remoteList.filter { it.name.lowercase() !in names }
-        return combined
+        combined
             .distinctBy { it.barcode ?: (it.name.lowercase().trim() + "|" + (it.brand?.lowercase()?.trim() ?: "")) }
             .mapNotNull { with(ch.nutrisnap.app.domain.NutritionSanity) { it.sanitized() } }
             .let { FoodSearchRepository.cleanSearchResults(it) }
@@ -1188,7 +1240,7 @@ class FoodItemRepository(db: NutriDatabase) {
         if (hits.size >= MIN_HITS_BEFORE_FUZZY) return hits
         val fuzzy = runCatching { FoodSearchIndex.fuzzyCandidates(dao, query) }
             .getOrDefault(emptyList())
-        return if (fuzzy.isEmpty()) hits else (hits + fuzzy).distinctBy { it.id }
+        return hits + fuzzy
     }
 
     suspend fun searchBarcode(barcode: String): FoodItem? {
@@ -1205,7 +1257,12 @@ class FoodItemRepository(db: NutriDatabase) {
         if (bc != barcode) {
             dao.searchByBarcode(barcode.trim())?.let { return with(ch.nutrisnap.app.domain.NutritionSanity) { it.sanitized() } ?: it }
         }
-        // 3) Remote (OFF / Swiss / …)
+        // 3) Mitgelieferter Katalog: sofort da und ohne Netz. Das Bild lädt fetchMissingProductImages nach.
+        FoodCatalog.byBarcode(bc)?.let {
+            val food = stored(it)
+            return with(ch.nutrisnap.app.domain.NutritionSanity) { food.sanitized() } ?: food
+        }
+        // 4) Remote (OFF / Swiss / …)
         return remoteRepo.searchByBarcode(bc) ?: remoteRepo.searchByBarcode(barcode.trim())
     }
 
@@ -1249,6 +1306,17 @@ class FoodItemRepository(db: NutriDatabase) {
             pushSafely(SyncEntity.CUSTOM_FOOD, SyncOperation.UPSERT, saved.id.toString()) { SupabaseSync.upsertCustomFood(saved) }
         }
         return id.toLong()
+    }
+
+    /**
+     * Treffer aus Katalog oder Netz haben noch keine eigene Zeile. Beim Verwenden bekommen sie eine:
+     * Daran hängen später Bild, Mikronährstoffe und «oft verwendet».
+     */
+    suspend fun stored(food: FoodItem): FoodItem {
+        if (food.id != 0 || food.source == FoodSource.MANUAL) return food
+        val known = if (food.barcode.isNullOrBlank()) dao.findByName(food.name, food.brand)
+        else dao.searchByBarcode(food.barcode)
+        return known ?: food.copy(id = dao.insert(food).toInt())
     }
 
     suspend fun getById(id: Int): FoodItem?                = dao.getById(id)

@@ -29,6 +29,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -48,6 +49,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -121,15 +125,15 @@ fun RecipesScreen(
     shoppingVm: ch.nutrisnap.app.ui.screens.shopping.ShoppingListViewModel = viewModel(),
     freezerVm: FreezerViewModel = viewModel(),
     collectionsVm: RecipeCollectionsViewModel = viewModel(),
-    sharedUrl: String? = null,
-    sharedBatchUrls: List<String> = emptyList(),
-    sharedRecipeJson: String? = null,
+    shared: ch.nutrisnap.app.domain.SharedContent = ch.nutrisnap.app.domain.SharedContent.EMPTY,
+    onSharedConsumed: () -> Unit = {},
     openCookSheet: Boolean = false
 ) {
     val state by vm.uiState.collectAsStateWithLifecycle()
     val allRecipes by vm.allRecipes.collectAsStateWithLifecycle()
     val collections by collectionsVm.collections.collectAsStateWithLifecycle()
     var showImportSheet   by rememberSaveable { mutableStateOf(false) }
+    var prefillUrl        by rememberSaveable { mutableStateOf("") }
     var showCreateSheet   by rememberSaveable { mutableStateOf(false) }
     var selectedRecipe    by remember { mutableStateOf<Recipe?>(null) }
     var showVerifySheet    by remember { mutableStateOf(false) }
@@ -147,8 +151,14 @@ fun RecipesScreen(
     var collectionFilterId by remember { mutableStateOf<Long?>(null) }
     var showBatchSheet    by rememberSaveable { mutableStateOf(false) }
     var showCookSheet     by remember { mutableStateOf(false) }
+    var showTidyUp        by remember { mutableStateOf(false) }
+    // Merker überlebt den Tab-Wechsel: sonst ging das Sheet bei jeder Rückkehr wieder auf.
+    var cookSheetHandled by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(openCookSheet) {
-        if (openCookSheet) showCookSheet = true
+        if (openCookSheet && !cookSheetHandled) {
+            cookSheetHandled = true
+            showCookSheet = true
+        }
     }
     var fabExpanded       by remember { mutableStateOf(false) }
     var cookingRecipe     by remember { mutableStateOf<Recipe?>(null) }
@@ -199,6 +209,26 @@ fun RecipesScreen(
     }
 
     // Sammlungs-Ordner (überlagert die Liste)
+    // Geteiltes genau einmal übernehmen und danach freigeben. Vorher blieb es in der Activity
+    // stehen und öffnete den Import bei jedem Wechsel auf den Rezepte-Tab erneut.
+    LaunchedEffect(shared) {
+        if (!shared.isRecipeShare) return@LaunchedEffect
+        showCollections = false
+        vm.clearLastImport()
+        when {
+            shared.recipeJson != null -> vm.importFromSharedJson(shared.recipeJson)
+            shared.batchUrls.isNotEmpty() -> {
+                vm.addBatchUrls(shared.batchUrls)
+                showBatchSheet = true
+            }
+            else -> {
+                prefillUrl = shared.url.orEmpty()
+                showImportSheet = true
+            }
+        }
+        onSharedConsumed()
+    }
+
     if (showCollections) {
         RecipeCollectionsScreen(
             onOpenRecipe = { recipe ->
@@ -210,15 +240,13 @@ fun RecipesScreen(
         return
     }
 
-    LaunchedEffect(sharedUrl) { if (!sharedUrl.isNullOrBlank()) showImportSheet = true }
-    LaunchedEffect(sharedRecipeJson) { if (!sharedRecipeJson.isNullOrBlank()) vm.importFromSharedJson(sharedRecipeJson) }
     LaunchedEffect(state.instagramBlocked) { if (state.instagramBlocked) showImportSheet = true }
     LaunchedEffect(state.needsScreenshot) { if (state.needsScreenshot) showImportSheet = true }
     LaunchedEffect(state.lastImport, state.needsScreenshot) {
-        if (state.lastImport != null && !state.needsScreenshot) showImportSheet = false
-    }
-    LaunchedEffect(sharedBatchUrls) {
-        if (sharedBatchUrls.isNotEmpty()) { vm.addBatchUrls(sharedBatchUrls); showBatchSheet = true }
+        if (state.lastImport != null && !state.needsScreenshot) {
+            showImportSheet = false
+            prefillUrl = ""
+        }
     }
 
     Scaffold(
@@ -304,7 +332,8 @@ fun RecipesScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 4.dp)
-                    .heightIn(max = 52.dp),
+                    // Wächst mit der Schriftgrösse, sonst wird der Text bei grosser Schrift abgeschnitten.
+                    .heightIn(max = 52.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)),
                 singleLine = true,
                 shape = NutriPillShape,
                 textStyle = LocalTextStyle.current.copy(fontSize = NutriFont.Body),
@@ -371,7 +400,9 @@ fun RecipesScreen(
                     .padding(bottom = 2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                // Die Chips weichen aus, nicht die Anzahl rechts daneben.
                 Row(
+                    Modifier.weight(1f).horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -396,11 +427,11 @@ fun RecipesScreen(
                         },
                         label = {
                             Text(
-                                if (favCount > 0) "★ $favCount" else "★ Favoriten",
+                                if (favCount > 0) "★ $favCount" else "★",
                                 fontSize = NutriFont.Small
                             )
                         },
-                        modifier = Modifier.height(30.dp)
+                        modifier = Modifier.height(30.dp).semantics { contentDescription = "Nur Favoriten" }
                     )
                     FilterChip(
                         selected = state.cookedFilter == CookedFilter.NOT_COOKED,
@@ -445,7 +476,6 @@ fun RecipesScreen(
                         modifier = Modifier.height(30.dp)
                     )
                 }
-                Spacer(Modifier.weight(1f))
                 if (state.recipes.isNotEmpty()) {
                     Text(
                         "${displayedRecipes.size} · " +
@@ -458,7 +488,7 @@ fun RecipesScreen(
                         fontSize = NutriFont.Caption,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
-                        modifier = Modifier.padding(end = 2.dp)
+                        modifier = Modifier.padding(start = 6.dp, end = 2.dp)
                     )
                 }
                 IconButton(
@@ -779,6 +809,20 @@ fun RecipesScreen(
                 }
                 val hPad = if (window.isTablet) 16.dp else if (gridColumns >= 3) 10.dp else 10.dp
 
+                val cleanupPending by vm.cleanupPendingCount.collectAsStateWithLifecycle()
+                val missingNutrition by vm.missingNutritionCount.collectAsStateWithLifecycle()
+                val batchNutrition by vm.batchNutrition.collectAsStateWithLifecycle()
+                val showCookShelf = state.query.isBlank() && !hasActiveFilters && !favoritesOnly
+                val tidyCount = remember(allRecipes) { tidyUpQueue(allRecipes).size }
+                val shelfDiary by diaryVm.uiState.collectAsStateWithLifecycle()
+                val shelfInventory by vm.inventoryNames.collectAsStateWithLifecycle()
+                val shelfRemaining = ch.nutrisnap.app.domain.MacroRemaining(
+                    kcal = (shelfDiary.calorieGoal - shelfDiary.totalCalories).coerceAtLeast(0f),
+                    protein = (shelfDiary.proteinGoal - shelfDiary.totalProtein).coerceAtLeast(0f),
+                    carbs = (shelfDiary.carbsGoal - shelfDiary.totalCarbs).coerceAtLeast(0f),
+                    fat = (shelfDiary.fatGoal - shelfDiary.totalFat).coerceAtLeast(0f)
+                ).takeIf { it.hasMeaningfulGap }
+
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(gridColumns),
                     contentPadding = PaddingValues(
@@ -791,6 +835,107 @@ fun RecipesScreen(
                     verticalArrangement = Arrangement.spacedBy(gap),
                     modifier = Modifier.weight(1f).fillMaxWidth()
                 ) {
+                    // „Was koche ich heute?“-Regal: nur in der ungefilterten Hauptansicht,
+                    // scrollt mit weg und macht die 700+ Rezepte überschaubar.
+                    if ((missingNutrition > 0 || batchNutrition.running || batchNutrition.finished) && cleanupPending == 0) {
+                        item(key = "batch_nutrition_banner", span = { GridItemSpan(maxLineSpan) }) {
+                            Card(
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.secondaryContainer
+                                ),
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)
+                            ) {
+                                Column(Modifier.padding(14.dp)) {
+                                    val b = batchNutrition
+                                    when {
+                                        b.running -> {
+                                            Text("🧮 Nährwerte werden berechnet … ${b.done} / ${b.total}", fontWeight = FontWeight.Bold)
+                                            LinearProgressIndicator(
+                                                progress = { if (b.total == 0) 0f else b.done.toFloat() / b.total },
+                                                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)
+                                            )
+                                            Text(
+                                                "Läuft, solange die App offen ist. Du kannst normal weiterscrollen.",
+                                                fontSize = NutriFont.Small
+                                            )
+                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                                TextButton(onClick = { vm.stopBatchNutrition() }) { Text("Pausieren") }
+                                            }
+                                        }
+                                        b.finished -> {
+                                            Text(
+                                                "✅ ${b.total - b.failed} Rezepte haben jetzt Nährwerte" +
+                                                    if (b.failed > 0) " · ${b.failed} nicht berechenbar" else "",
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                                TextButton(onClick = { vm.dismissNutritionBanner() }) { Text("OK") }
+                                            }
+                                        }
+                                        else -> {
+                                            Text("🧮 $missingNutrition Rezepte ohne Nährwerte", fontWeight = FontWeight.Bold)
+                                            Text(
+                                                "Ich rechne kcal und Makros aus den Zutaten nach – wie „Nährwerte analysieren“, nur für alle auf einmal.",
+                                                fontSize = NutriFont.Small
+                                            )
+                                            Row(
+                                                Modifier.fillMaxWidth().padding(top = 6.dp),
+                                                horizontalArrangement = Arrangement.End
+                                            ) {
+                                                TextButton(onClick = { vm.dismissNutritionBanner() }) { Text("Später") }
+                                                Button(onClick = { vm.startBatchNutrition() }) { Text("Berechnen") }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (cleanupPending > 0) {
+                        item(key = "claude_cleanup_banner", span = { GridItemSpan(maxLineSpan) }) {
+                            Card(
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer
+                                ),
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)
+                            ) {
+                                Column(Modifier.padding(14.dp)) {
+                                    Text("✨ Aufräumung bereit", fontWeight = FontWeight.Bold)
+                                    Text(
+                                        "$cleanupPending Rezepte bekommen saubere Namen statt Instagram-Captions, " +
+                                            "leere Fehlimporte werden archiviert (jederzeit zurückholbar).",
+                                        fontSize = NutriFont.Small
+                                    )
+                                    Row(
+                                        Modifier.fillMaxWidth().padding(top = 6.dp),
+                                        horizontalArrangement = Arrangement.End
+                                    ) {
+                                        TextButton(onClick = { vm.dismissCleanup() }) { Text("Nein danke") }
+                                        Button(onClick = { vm.applyCleanup() }) { Text("Anwenden") }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (showCookShelf) {
+                        item(key = "cook_today_shelf", span = { GridItemSpan(maxLineSpan) }) {
+                            CookTodayShelf(
+                                recipes = allRecipes,
+                                remaining = shelfRemaining,
+                                inventoryNames = shelfInventory,
+                                totalCount = displayedRecipes.size,
+                                onOpenRecipe = { selectedRecipe = it },
+                                onAddToDiary = { addToDiaryRecipe = it },
+                                onEdit = { editRecipe = it },
+                                onDelete = { vm.deleteRecipe(it) },
+                                onDuplicate = { vm.duplicateRecipe(it) },
+                                onToggleFavorite = { vm.toggleFavorite(it) },
+                                onMore = { showCookSheet = true },
+                                tidyUpCount = tidyCount,
+                                onTidyUp = { showTidyUp = true }
+                            )
+                        }
+                    }
                     gridItems(displayedRecipes, key = { it.id }) { recipe ->
                         RecipeGridCard(
                             recipe = recipe,
@@ -800,6 +945,7 @@ fun RecipesScreen(
                             onDelete = { vm.deleteRecipe(recipe) },
                             onDuplicate = { vm.duplicateRecipe(recipe) },
                             onToggleFavorite = { vm.toggleFavorite(recipe) },
+                            onToggleArchive = { vm.setArchived(recipe, !recipe.isArchived) },
                             density = gridDensity,
                             columns = gridColumns
                         )
@@ -824,7 +970,7 @@ fun RecipesScreen(
         ImportSheet(
             prefillUrl = when {
                 state.instagramBlocked || state.needsScreenshot -> state.blockedUrl
-                else -> sharedUrl ?: ""
+                else -> prefillUrl
             },
             isLoading = state.isImporting,
             importPhase = state.importPhase,
@@ -844,10 +990,22 @@ fun RecipesScreen(
             onImport = { url -> vm.importFromUrl(url) },
             onDismiss = {
                 showImportSheet = false
+                prefillUrl = ""
                 vm.clearError()
                 vm.clearInstagramBlocked()
                 vm.clearNeedsScreenshot()
             }
+        )
+    }
+
+    if (showTidyUp) {
+        RecipeTidyUpDialog(
+            recipes = allRecipes,
+            onKeep = { vm.markReviewed(it) },
+            onFavorite = { vm.markReviewed(it, favorite = true) },
+            onArchive = { vm.setArchived(it, true) },
+            onUndo = { vm.restoreRecipeState(it) },
+            onDismiss = { showTidyUp = false }
         )
     }
 

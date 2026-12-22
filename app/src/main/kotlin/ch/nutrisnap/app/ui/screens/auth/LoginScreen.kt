@@ -2,7 +2,9 @@ package ch.nutrisnap.app.ui.screens.auth
 
 import ch.nutrisnap.app.ui.theme.NutriFont
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Lock
@@ -22,7 +24,7 @@ import ch.nutrisnap.app.data.supabase.AuthRepository
 import kotlinx.coroutines.launch
 
 @Composable
-fun LoginScreen(onLoggedIn: () -> Unit) {
+fun LoginScreen() {
     val scope = rememberCoroutineScope()
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -34,6 +36,8 @@ fun LoginScreen(onLoggedIn: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .imePadding()
+            .verticalScroll(rememberScrollState())
             .padding(32.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
@@ -103,7 +107,6 @@ fun LoginScreen(onLoggedIn: () -> Unit) {
                         } else {
                             AuthRepository.signIn(email.trim(), password)
                         }
-                        onLoggedIn()
                     } catch (e: Exception) {
                         errorMsg = when {
                             e.message?.contains("Invalid login") == true -> "E-Mail oder Passwort falsch"

@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -104,7 +105,7 @@ private fun CompactDayOverview(
     fat: Float,
     fiber: Float = 0f,
     waterMl: Int? = null,
-    waterGoalMl: Int = 2500,
+    waterGoalMl: Int = ch.nutrisnap.app.ui.theme.DEFAULT_WATER_GOAL_ML,
     onAddWater: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -245,7 +246,11 @@ fun DiaryScreen(
     onNavigateToManualProduct: (String) -> Unit = {}
 ) {
     val state by vm.uiState.collectAsStateWithLifecycle()
-    var showAddSheet by remember { mutableStateOf(autoOpenAdd || autoOpenScanner) }
+    // Die Navigations-Argumente bleiben am Tab-Eintrag hängen. Ohne diesen Merker ging das
+    // Hinzufügen-Blatt bei jeder Rückkehr ins Tagebuch wieder auf.
+    var autoOpenHandled by rememberSaveable(autoOpenAdd, autoOpenScanner, initialMeal) { mutableStateOf(false) }
+    var scannerPending by remember { mutableStateOf(autoOpenScanner && !autoOpenHandled) }
+    var showAddSheet by remember { mutableStateOf((autoOpenAdd || autoOpenScanner) && !autoOpenHandled) }
     // Beim Tippen auf das Plus einer Mahlzeit startet das Hinzufügen direkt in dieser
     // Mahlzeit, statt sie im Blatt umstellen zu müssen.
     var addSheetMeal by remember { mutableStateOf<MealType?>(null) }
@@ -257,7 +262,10 @@ fun DiaryScreen(
     // einen "frischen Push" ohne popUpTo aus, was den Back-Stack aufblähte und dazu
     // fuehrte, dass man von Tagebuch nicht mehr sauber zu Start zurückkam.
     LaunchedEffect(autoOpenAdd, autoOpenScanner, initialMeal) {
-        if (autoOpenAdd || autoOpenScanner) showAddSheet = true
+        if ((autoOpenAdd || autoOpenScanner) && !autoOpenHandled) {
+            autoOpenHandled = true
+            showAddSheet = true
+        }
     }
     var editEntry    by remember { mutableStateOf<DiaryEntry?>(null) }
     var detailEntry  by remember { mutableStateOf<DiaryEntry?>(null) }
@@ -275,10 +283,27 @@ fun DiaryScreen(
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    fun showUndo(message: String, onUndo: () -> Unit) {
+        scope.launch {
+            val result = snackbarHostState.showSnackbar(
+                message = message,
+                actionLabel = "Rückgängig",
+                duration = SnackbarDuration.Long
+            )
+            if (result == SnackbarResult.ActionPerformed) onUndo()
+        }
+    }
+    fun updateAmountWithUndo(entry: DiaryEntry, newAmount: Float) {
+        vm.updateEntryAmount(entry, newAmount)
+        showUndo("Menge von \"${entry.foodName}\" geändert") { vm.revertEntry(entry) }
+    }
     // Umsortieren per Langdruck: Der Zustand liegt im Screen, weil die Zeilen jetzt
     // einzelne Einträge der Liste sind und dort kein eigener Speicher möglich ist.
     val drag = remember { EntryDragState() }
     val rowHeightPx = with(LocalDensity.current) { DIARY_ROW_HEIGHT_DP.dp.toPx() }
+    // Selbst gewählte Aufteilung geht der gelernten vor.
+    val mealSplitRaw = ch.nutrisnap.app.ui.theme.LocalUiPrefs.current?.get(ch.nutrisnap.app.ui.theme.KEY_MEAL_SPLIT)
+    val ownMealSplit = remember(mealSplitRaw) { ch.nutrisnap.app.data.model.parseMealSplit(mealSplitRaw) }
     val learnedMealSplit by vm.learnedMealSplit.collectAsStateWithLifecycle()
     val autopilotTemplates by vm.autopilotTemplates.collectAsStateWithLifecycle()
     val mealPatterns by vm.mealPatterns.collectAsStateWithLifecycle()
@@ -421,10 +446,9 @@ fun DiaryScreen(
                                     // Das Ziel je Mahlzeit folgt dem eigenen Essverhalten,
                                     // sobald genug Tage vorliegen – eine feste Aufteilung
                                     // des Tagesziels passte in der Praxis nie.
-                                    val splitMap = learnedMealSplit
-                                        ?: ch.nutrisnap.app.data.model.parseMealSplit(
-                                            mealPrefs?.get(ch.nutrisnap.app.ui.theme.KEY_MEAL_SPLIT)
-                                        )
+                                    val splitMap = ownMealSplit
+                                        ?: learnedMealSplit
+                                        ?: ch.nutrisnap.app.data.model.DEFAULT_MEAL_SPLIT
                                     val mealTarget = ch.nutrisnap.app.data.model.mealKcalTarget(
                                         state.calorieGoal.toInt(), meal, splitMap
                                     )
@@ -589,7 +613,7 @@ fun DiaryScreen(
     if (showAddSheet) AddFoodSheet(
         vm = vm,
         initialMeal = addSheetMeal ?: initialMeal,
-        autoOpenScanner = autoOpenScanner,
+        autoOpenScanner = scannerPending,
         onNavigateToPhotoScan = {
             showAddSheet = false
             onNavigateToPhotoScan(addSheetMeal ?: initialMeal ?: defaultMealForNow())
@@ -602,7 +626,7 @@ fun DiaryScreen(
             showAddSheet = false
             onNavigateToManualProduct(barcode)
         },
-        onDismiss = { showAddSheet = false; addSheetMeal = null }
+        onDismiss = { showAddSheet = false; addSheetMeal = null; scannerPending = false }
     )
 
     detailEntry?.let { entry ->
@@ -617,7 +641,11 @@ fun DiaryScreen(
             recipe    = detailRecipe,
             onEdit    = { editEntry = liveEntry; detailEntry = null; vm.clearEntryDetail() },
             onEditMacro = { field -> macroEditField = field },
-            onSaveAmount = { newAmount -> vm.updateEntryAmount(liveEntry, newAmount) },
+            onSaveAmount = { newAmount ->
+                // Blatt schliessen, sonst verdeckt es die «Rückgängig»-Leiste.
+                detailEntry = null; vm.clearEntryDetail()
+                updateAmountWithUndo(liveEntry, newAmount)
+            },
             onCapturePhoto = { photoEntry = liveEntry },
             onDismiss = { detailEntry = null; vm.clearEntryDetail() }
         )
@@ -699,8 +727,12 @@ fun DiaryScreen(
         EditEntryDialog(
             entry    = entry,
             vm       = vm,
-            onSave   = { newAmount -> vm.updateEntryAmount(entry, newAmount); editEntry = null },
-            onDelete = { vm.deleteEntry(entry); editEntry = null },
+            onSave   = { newAmount -> editEntry = null; updateAmountWithUndo(entry, newAmount) },
+            onDelete = {
+                editEntry = null
+                vm.deleteEntry(entry)
+                showUndo("\"${entry.foodName}\" gelöscht") { vm.restoreEntry(entry) }
+            },
             onDismiss = { editEntry = null }
         )
     }

@@ -107,7 +107,8 @@ fun serializePriorityNutrientKeys(keys: List<String>): String =
  */
 fun buildPriorityStatuses(
     keys: List<String>,
-    totalsGrams: Map<String, Float>
+    totalsGrams: Map<String, Float>,
+    fiberGoalG: Float = FIBER_GOAL_G_DOMAIN
 ): List<PriorityNutrientStatus> {
     return keys.map { key ->
         val meta = MICRO_META[key]
@@ -118,7 +119,7 @@ fun buildPriorityStatuses(
         val grams = totalsGrams[key] ?: 0f
         val amountDisplay = grams * factor
 
-        val goalGrams: Float? = referenceFor(key)
+        val goalGrams: Float? = if (key == "fiber") fiberGoalG else referenceFor(key)
         val isLimit = key in MICRO_LIMITS
         val goalDisplay = goalGrams?.let { it * factor }
         // Ohne Messwerte kein Prozentwert: sonst würde "keine Daten" als 0 % gewertet
@@ -218,7 +219,8 @@ class DailyMicronutrientAggregator(
 
     suspend fun priorityStatuses(
         entries: List<DiaryEntry>,
-        keys: List<String>
+        keys: List<String>,
+        fiberGoalG: Float = FIBER_GOAL_G_DOMAIN
     ): List<PriorityNutrientStatus> {
         val totals = totalsForEntries(entries)
         // Fiber steht oft direkt auf dem DiaryEntry (auch ohne FoodItem-Lookup).
@@ -228,7 +230,7 @@ class DailyMicronutrientAggregator(
         } else {
             totals
         }
-        return buildPriorityStatuses(keys, merged)
+        return buildPriorityStatuses(keys, merged, fiberGoalG)
     }
 
     private suspend fun microsForEntry(

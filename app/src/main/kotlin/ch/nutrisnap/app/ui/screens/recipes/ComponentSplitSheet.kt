@@ -1,5 +1,6 @@
 package ch.nutrisnap.app.ui.screens.recipes
 
+import ch.nutrisnap.app.utils.toDecimalOrNull
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -71,7 +72,7 @@ fun ComponentSplitSheet(
             ?: oldOf(sec.name)?.cookedWeightG?.takeIf { it > 0f }?.roundToInt()
             ?: sec.rawG.takeIf { it > 0f }?.roundToInt()
 
-    fun typedG(name: String): Float? = typed[name]?.replace(',', '.')?.toFloatOrNull()?.takeIf { it > 0f }
+    fun typedG(name: String): Float? = typed[name]?.toDecimalOrNull()?.takeIf { it > 0f }
     fun cookedOf(sec: ResolvedSection): Float =
         if (sec.name in typed) typedG(sec.name) ?: 0f else defaultG(sec)?.toFloat() ?: 0f
 

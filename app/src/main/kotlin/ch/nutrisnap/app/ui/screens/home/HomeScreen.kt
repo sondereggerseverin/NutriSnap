@@ -60,6 +60,8 @@ fun HomeScreen(
     val window = ch.nutrisnap.app.ui.rememberWindowInfo()
     val homeContext = LocalContext.current
     val homePrefs = ch.nutrisnap.app.ui.theme.LocalUiPrefs.current
+    val homeCardsRaw = homePrefs?.get(KEY_HOME_CARDS)
+    val homeCards = remember(homeCardsRaw) { parseHomeCards(homeCardsRaw) }
     // Aktivitäts- und Gewichtskarte liegen zusammen, solange manuelle Aktivität aktiv ist.
     val mergeActivityCards = state.manualActivityEnabled
     val scope = rememberCoroutineScope()
@@ -102,30 +104,32 @@ fun HomeScreen(
                     onQuickAdd = { meal -> onNavigateToDiary(meal.type, true) }
                 )
             }
-            val nutrientsWithData = priorityNutrients.count { it.hasData }
-            if (healthScore != null || nutrientsWithData > 0) {
-                item {
-                    val summary = buildList {
-                        healthScore?.let { add("Score ${it.score}") }
-                        if (nutrientsWithData > 0) add("$nutrientsWithData Nährstoffe")
-                    }.joinToString(" · ")
-                    HomeDetailsHeader(
-                        summary = summary,
-                        expanded = detailsExpanded,
-                        onToggle = { detailsExpanded = !detailsExpanded }
-                    )
-                }
-                if (detailsExpanded) {
-                    if (nutrientsWithData > 0) {
-                        item {
-                            PriorityNutrientsSection(
-                                allItems = priorityNutrients,
-                                onClick = { status -> onNavigateToNutrientDetail(status.key) }
-                            )
-                        }
+            val detailItems: LazyListScope.() -> Unit = {
+                val nutrientsWithData = priorityNutrients.count { it.hasData }
+                if (healthScore != null || nutrientsWithData > 0) {
+                    item {
+                        val summary = buildList {
+                            healthScore?.let { add("Score ${it.score}") }
+                            if (nutrientsWithData > 0) add("$nutrientsWithData Nährstoffe")
+                        }.joinToString(" · ")
+                        HomeDetailsHeader(
+                            summary = summary,
+                            expanded = detailsExpanded,
+                            onToggle = { detailsExpanded = !detailsExpanded }
+                        )
                     }
-                    healthScore?.let { score ->
-                        item { DailyHealthScoreCard(breakdown = score) }
+                    if (detailsExpanded) {
+                        if (nutrientsWithData > 0) {
+                            item {
+                                PriorityNutrientsSection(
+                                    allItems = priorityNutrients,
+                                    onClick = { status -> onNavigateToNutrientDetail(status.key) }
+                                )
+                            }
+                        }
+                        healthScore?.let { score ->
+                            item { DailyHealthScoreCard(breakdown = score) }
+                        }
                     }
                 }
             }
@@ -157,38 +161,33 @@ fun HomeScreen(
                     }
                 }
             }
-            val extraItems: LazyListScope.() -> Unit = {
-                item {
-                    HomeScanQuickAccess(
-                        onFoodScan = onNavigateToFoodScan,
-                        onBarcode = onNavigateToBarcode,
-                        onLabelScan = onNavigateToLabelScan
-                    )
-                }
-                if (state.isViewingToday) {
-                    item {
+            // Reihenfolge und Sichtbarkeit: Mehr → Darstellung → Startseite.
+            homeCards.filter { it.second }.forEach { (card, _) ->
+                when (card) {
+                    HomeCard.DETAILS -> detailItems()
+                    HomeCard.CALORIES -> item { CalorieBreakdownCard(state) }
+                    HomeCard.ACTIVITY -> activityItems()
+                    HomeCard.WATER -> if (homePrefs?.get(KEY_WATER_TRACKER_ENABLED) ?: true) item {
+                        WaterTrackerCard(
+                            waterMl = state.waterMl,
+                            goalMl = state.waterGoalMl,
+                            onAdd250 = { vm.addWater(250) },
+                            onAdd = { vm.addWater(it) }
+                        )
+                    }
+                    HomeCard.SCAN -> item {
+                        HomeScanQuickAccess(
+                            onFoodScan = onNavigateToFoodScan,
+                            onBarcode = onNavigateToBarcode,
+                            onLabelScan = onNavigateToLabelScan
+                        )
+                    }
+                    HomeCard.COOK -> if (state.isViewingToday) item {
                         WhatToCookHomeCard(onClick = onNavigateToCookSuggestions)
                     }
-                }
-                item {
-                    AnalysisHomeCard(onClick = onNavigateToAnalysis)
+                    HomeCard.ANALYSIS -> item { AnalysisHomeCard(onClick = onNavigateToAnalysis) }
                 }
             }
-            // Reihenfolge: Ring → Mahlzeiten → Makros → Aktivität → Wasser → Zusatz-Widgets.
-            item { CalorieBreakdownCard(state) }
-            activityItems()
-            if (homePrefs?.get(KEY_WATER_TRACKER_ENABLED) ?: true) {
-                item {
-                    WaterTrackerCard(
-                        waterMl = state.waterMl,
-                        goalMl = state.waterGoalMl,
-                        onAdd250 = { vm.addWater(250) },
-                        onAdd = { vm.addWater(it) }
-                    )
-                }
-            }
-            extraItems()
-            item { StreakCard(state.streak) }
         }
     }
 

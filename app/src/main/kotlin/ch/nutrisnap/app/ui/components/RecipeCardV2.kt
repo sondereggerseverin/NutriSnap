@@ -2,16 +2,18 @@ package ch.nutrisnap.app.ui.components
 
 import ch.nutrisnap.app.ui.theme.NutriFont
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Unarchive
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.RestaurantMenu
 import androidx.compose.material3.*
@@ -32,6 +34,7 @@ import ch.nutrisnap.app.data.model.Recipe
 import ch.nutrisnap.app.ui.theme.NutriTouchTarget
 import ch.nutrisnap.app.ui.theme.NutriColors
 import ch.nutrisnap.app.ui.theme.NutriRadius
+import ch.nutrisnap.app.ui.theme.RecipeSourceColors
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 
@@ -39,12 +42,18 @@ import coil.request.ImageRequest
 private val PORTION_STEPS = listOf(1f, 1.5f, 2f, 3f)
 
 /**
+ * Einheitliche Rezept-Kachel. Jede Kachel hat exakt denselben Aufbau, egal ob Import,
+ * KI-Rezept oder manuell: 4:3-Foto, max. 2 Titelzeilen, Nährwertzeile (kcal + Makros
+ * oder „– kcal“ als Platzhalter), Metazeile (Zeit · x× gekocht). Auf dem Foto liegt nur
+ * noch EIN Aktionsbutton (+ Tagebuch); Favorit/Bearbeiten/Kopieren/Löschen per Langdruck.
+ *
  * Foto-Kachel für das 2/3-Spalten-Grid: Bild oben in fester 4:3-Ratio (passt zu den
  * meisten importierten Fotos – 1:1 oder 4:3 Querformat – und croppt dadurch konsistent,
  * unabhängig von Bildschirmgrösse/Spaltenzahl), Titel + kcal pro Portion darunter auf
  * Kartenfläche statt als Overlay – bleibt lesbar egal wie hell/dunkel das Foto ist und
  * ergibt eine einheitliche Kachelhöhe. Aktionen über Overflow-Menü und schnellem „+ Tagebuch“.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun RecipeGridCard(
     recipe: Recipe,
@@ -54,6 +63,8 @@ fun RecipeGridCard(
     onDelete: () -> Unit,
     onDuplicate: () -> Unit = {},
     onToggleFavorite: () -> Unit = {},
+    /** null = kein Archiv-Eintrag im Menü. */
+    onToggleArchive: (() -> Unit)? = null,
     /** Grössere Kacheln mit mehr Abstand/Schrift (Einstellungen) vs. kompakt (Standard). */
     density: Int = 6,
     /** Spaltenzahl des Grids – bei ≥3 engere Typo, damit Name + kcal noch lesbar bleiben. */
@@ -101,7 +112,11 @@ fun RecipeGridCard(
     val btnIconSize = if (largeTiles) 16.dp else if (narrow) 13.dp else 14.dp
 
     Card(
-        modifier = modifier.fillMaxWidth().clickable(onClick = onClick),
+        modifier = modifier.fillMaxWidth().combinedClickable(
+            onClick = onClick,
+            onLongClick = { menuOpen = true },
+            onLongClickLabel = "Aktionen"
+        ),
         shape = RoundedCornerShape(NutriRadius.lg),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(1.dp)
@@ -153,20 +168,6 @@ fun RecipeGridCard(
                         )
                     }
                     Box {
-                        FilledIconButton(
-                            onClick = { menuOpen = true },
-                            modifier = Modifier.size(btnSize),
-                            colors = IconButtonDefaults.filledIconButtonColors(
-                                containerColor = Color.Black.copy(alpha = 0.38f),
-                                contentColor = Color.White
-                            )
-                        ) {
-                            Icon(
-                                Icons.Filled.MoreVert,
-                                contentDescription = "Mehr",
-                                modifier = Modifier.size(btnIconSize)
-                            )
-                        }
                         DropdownMenu(
                             expanded = menuOpen,
                             onDismissRequest = { menuOpen = false }
@@ -207,6 +208,22 @@ fun RecipeGridCard(
                                     Icon(Icons.Filled.ContentCopy, null, Modifier.size(18.dp))
                                 }
                             )
+                            onToggleArchive?.let { toggle ->
+                                DropdownMenuItem(
+                                    text = { Text(if (recipe.isArchived) "Aus Archiv zurückholen" else "Archivieren") },
+                                    onClick = {
+                                        menuOpen = false
+                                        toggle()
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            if (recipe.isArchived) Icons.Filled.Unarchive else Icons.Filled.Archive,
+                                            null,
+                                            Modifier.size(18.dp)
+                                        )
+                                    }
+                                )
+                            }
                             DropdownMenuItem(
                                 text = { Text("Löschen", color = MaterialTheme.colorScheme.error) },
                                 onClick = {
@@ -291,13 +308,23 @@ fun RecipeGridCard(
                         }
                     } else {
                         Text(
-                            "Keine Angabe",
-                            fontSize = macroSize,
+                            "– kcal",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = kcalSize,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                             maxLines = 1
                         )
                     }
                 }
+                // Metazeile immer gerendert (auch leer) → alle Kacheln gleich hoch
+                Text(
+                    recipeMetaLine(recipe),
+                    fontSize = macroSize,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
             }
         }
     }
@@ -319,6 +346,16 @@ fun RecipeGridCard(
             }
         )
     }
+}
+
+/** „⏱ 25 Min · 🍳 3×“ – leer (ein Leerzeichen) wenn nichts bekannt, damit die Höhe gleich bleibt. */
+internal fun recipeMetaLine(recipe: Recipe): String {
+    val parts = buildList {
+        ch.nutrisnap.app.domain.RecipePrepTimeEstimator.estimate(recipe)?.let { add("⏱ ${it.label()}") }
+        if (recipe.timesCooked > 0) add("🍳 ${recipe.timesCooked}× gekocht")
+        else add("Noch nie gekocht")
+    }
+    return parts.joinToString(" · ")
 }
 
 @Composable
@@ -357,10 +394,7 @@ fun RecipeCardImage(recipe: Recipe, modifier: Modifier = Modifier) {
                     .fillMaxSize()
                     .background(
                         Brush.linearGradient(
-                            listOf(
-                                Color(0xFF2D6A4F).copy(alpha = 0.85f),
-                                Color(0xFF40916C).copy(alpha = 0.7f)
-                            )
+                            RecipeSourceColors.default
                         )
                     ),
                 contentAlignment = Alignment.Center

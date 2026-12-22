@@ -1,5 +1,6 @@
 package ch.nutrisnap.app.ui.screens.weight
 
+import ch.nutrisnap.app.domain.InputLimits
 import android.app.Application
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -116,6 +117,7 @@ fun WeightLogScreen(onBack: () -> Unit, vm: WeightLogViewModel = viewModel()) {
 
     editEntry?.let { entry ->
         var text by remember(entry.dateStr) { mutableStateOf("%.1f".format(entry.weightKg)) }
+        val kg = InputLimits.parseWeightKg(text)
         val date = runCatching { LocalDate.parse(entry.dateStr) }.getOrNull()
         AlertDialog(
             onDismissRequest = { editEntry = null },
@@ -125,14 +127,15 @@ fun WeightLogScreen(onBack: () -> Unit, vm: WeightLogViewModel = viewModel()) {
                     value = text,
                     onValueChange = { text = it },
                     label = { Text("Gewicht (kg)") },
+                    isError = kg == null,
+                    supportingText = if (kg == null) ({ Text("Bitte 25–400 kg eingeben") }) else null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
-                    val kg = text.replace(',', '.').toFloatOrNull()
-                    if (kg != null && kg > 0f && date != null) vm.save(date, kg)
+                TextButton(enabled = kg != null && date != null, onClick = {
+                    if (kg != null && date != null) vm.save(date, kg)
                     editEntry = null
                 }) { Text("Speichern") }
             },

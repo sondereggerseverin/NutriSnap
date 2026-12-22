@@ -1,5 +1,6 @@
 package ch.nutrisnap.app.ui.screens.recipes
 
+import ch.nutrisnap.app.utils.toDecimalOrNull
 import ch.nutrisnap.app.ui.theme.NutriFont
 import ch.nutrisnap.app.ui.theme.NutriColors
 import android.graphics.Bitmap
@@ -647,7 +648,7 @@ private fun FoodMacroEditDialog(
     var fat by remember { mutableStateOf(food.fat?.let { if (it == it.toInt().toFloat()) it.toInt().toString() else it.toString() } ?: "") }
     var fiber by remember { mutableStateOf(food.fiber?.let { if (it == it.toInt().toFloat()) it.toInt().toString() else it.toString() } ?: "") }
 
-    fun parse(s: String): Float? = s.trim().replace(',', '.').toFloatOrNull()
+    fun parse(s: String): Float? = s.toDecimalOrNull()
 
     AlertDialog(
         onDismissRequest = onDismiss,

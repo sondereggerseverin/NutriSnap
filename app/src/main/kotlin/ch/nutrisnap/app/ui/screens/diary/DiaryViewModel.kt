@@ -13,21 +13,21 @@ import ch.nutrisnap.app.data.repository.FavoriteFoodRepository
 import ch.nutrisnap.app.data.repository.FoodItemRepository
 import ch.nutrisnap.app.data.repository.RecipeRepository
 import ch.nutrisnap.app.data.repository.UserProfileRepository
-import ch.nutrisnap.app.data.repository.WeightRepository
-import ch.nutrisnap.app.domain.AdaptiveTdeeCalculator
+import ch.nutrisnap.app.data.repository.DailyTargetRepository
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.edit
 import ch.nutrisnap.app.ui.screens.settings.notifDataStore
-import ch.nutrisnap.app.ui.theme.KEY_AGGRESSIVE_SPORT_DAY
-import ch.nutrisnap.app.ui.theme.KEY_MANUAL_ACTIVITY_ENABLED
 import ch.nutrisnap.app.ui.theme.KEY_WATER_GOAL_ML
-import ch.nutrisnap.app.ui.screens.home.DEFAULT_WATER_GOAL_ML
+import ch.nutrisnap.app.ui.theme.DEFAULT_WATER_GOAL_ML
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 data class DiaryUiState(
@@ -43,7 +43,7 @@ data class DiaryUiState(
     val carbsGoal:     Float            = 220f,
     val fatGoal:       Float            = 65f,
     val waterMl:       Int              = 0,
-    val waterGoalMl:   Int              = 2500,
+    val waterGoalMl:   Int              = DEFAULT_WATER_GOAL_ML,
     val isLoading:     Boolean          = false
 )
 
@@ -66,128 +66,27 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
     private val recipeRepo  = RecipeRepository(db, app)
     private val profileRepo = UserProfileRepository(db)
     private val favRepo     = FavoriteFoodRepository(db)
-    private val weightRepo  = WeightRepository(db)
-    private val hcDao       = db.healthConnectDao()
-    private val manualActivityDao = db.manualActivityDao()
+    private val targetRepo  = DailyTargetRepository(app, db)
     private val waterDao = db.waterDao()
     private val contextRanking = ch.nutrisnap.app.data.repository.ContextualFoodRankingRepository(
         db.foodUsageContextDao(), favRepo
     )
 
     private val _date = MutableStateFlow(LocalDate.now())
-    private val trendWindowDays = 21
 
-    /**
-     * Kalorienziel identisch zur Startseite: adaptives TDEE wenn genug Daten,
-     * sonst Profilziel + heutige Aktivität.
-     */
-    @OptIn(ExperimentalCoroutinesApi::class)
-    /**
-     * Nur die Preferences, die dieser Screen auswertet – analog zu HomeViewModel.
-     * Vorher hing der combine-Block am gesamten `notifDataStore` und lief bei jedem
-     * Preference-Write erneut, inklusive Trend-TDEE und Datums-Parsing.
-     */
-    private data class DiaryPrefs(
-        val manualActivityEnabled: Boolean,
-        val aggressiveSportDay: Boolean,
-        val waterGoalMl: Int?
-    )
-
-    private val diaryPrefs: Flow<DiaryPrefs> = app.notifDataStore.data
-        .map { p ->
-            DiaryPrefs(
-                manualActivityEnabled = p[KEY_MANUAL_ACTIVITY_ENABLED] ?: false,
-                aggressiveSportDay = p[KEY_AGGRESSIVE_SPORT_DAY] ?: false,
-                waterGoalMl = p[KEY_WATER_GOAL_ML]
-            )
-        }
+    private val waterGoalMl: Flow<Int> = app.notifDataStore.data
+        .map { (it[KEY_WATER_GOAL_ML] ?: DEFAULT_WATER_GOAL_ML).coerceIn(500, 6000) }
         .distinctUntilChanged()
 
+    /** Tagesziel kommt aus [DailyTargetRepository] – identisch zu Start, Widget und Analyse. */
+    @OptIn(ExperimentalCoroutinesApi::class)
     val uiState: StateFlow<DiaryUiState> = _date.flatMapLatest { selected ->
         combine(
             repo.getEntriesForDate(selected),
-            profileRepo.get(),
-            hcDao.getCacheForDate(selected),
-            weightRepo.getRecent(trendWindowDays),
-            repo.getWeeklySummary(selected.minusDays(trendWindowDays.toLong())),
-            hcDao.getLast30Days(),
-            diaryPrefs,
-            manualActivityDao.getSince(selected.minusDays(29).toString()),
-            waterDao.getForDate(selected.toString())
-        ) { args ->
-            val entries = args[0] as List<DiaryEntry>
-            val profile = args[1] as ch.nutrisnap.app.data.repository.UserProfile
-            val hcCache = args[2] as HealthConnectCache?
-            @Suppress("UNCHECKED_CAST")
-            val trendWeights = args[3] as List<WeightEntry>
-            @Suppress("UNCHECKED_CAST")
-            val dailySummaries = args[4] as List<ch.nutrisnap.app.data.db.DailySummary>
-            @Suppress("UNCHECKED_CAST")
-            val activityDays = args[5] as List<HealthConnectCache>
-            val prefs = args[6] as DiaryPrefs
-            @Suppress("UNCHECKED_CAST")
-            val manualActivities = args[7] as List<ManualActivityEntry>
-            val waterEntry = args[8] as WaterEntry?
-
-            val manualWeightByDate = trendWeights.associate { LocalDate.parse(it.dateStr) to it.weightKg }
-            val hcWeightByDate = activityDays
-                .mapNotNull { c -> c.weightKg?.let { kg -> c.date to kg.toFloat() } }
-                .toMap()
-            val weightByDate = AdaptiveTdeeCalculator.mergeWeightByDate(manualWeightByDate, hcWeightByDate)
-            val intakeByDate = dailySummaries.associate { LocalDate.parse(it.dateStr) to it.calories }
-            val trend = AdaptiveTdeeCalculator.computeTrendTdee(weightByDate, intakeByDate)
-
-            val manualEnabled = prefs.manualActivityEnabled
-            // Immer anwenden — Toggle steuert nur die permanente UI, nicht die Rechnung
-            val manualByDate = manualActivities.associate {
-                LocalDate.parse(it.dateStr) to it.activeCaloriesKcal.toDouble()
-            }
-            val manualToday = manualByDate[selected]
-            val hcToday = hcCache?.activeCaloriesKcal
-            val todayActiveCombined = run {
-                val sum = (hcToday ?: 0.0) + (manualToday ?: 0.0)
-                sum.takeIf { it > 0.0 }
-            }
-            val avgActiveCombined = run {
-                val byDate = linkedMapOf<LocalDate, Double>()
-                for (c in activityDays) {
-                    c.activeCaloriesKcal?.let { byDate[c.date] = it }
-                }
-                for ((d, kcal) in manualByDate) {
-                    byDate[d] = (byDate[d] ?: 0.0) + kcal
-                }
-                byDate.values.takeIf { it.isNotEmpty() }?.average()
-            }
-            val displayActiveKcal = todayActiveCombined ?: 0.0
-
-            // Abzug oder Aufschlag richtet sich nach der gewählten Ziel-Art. Beim Halten
-            // bleibt das Tagesziel auf dem Verbrauch – vorher wurden immer 500 kcal
-            // abgezogen, auch ohne Abnehmziel, und das Ergebnis landete auf der Untergrenze.
-            val weeklyLoss = profile.weeklyTargetLossKg?.takeIf { it > 0f }
-            val deficitKcal = profile.fitnessGoal.dailyDeficitKcal(
-                weeklyKg = weeklyLoss,
-                defaultDeficit = AdaptiveTdeeCalculator.DEFAULT_DEFICIT_KCAL
-            )
-            val aggressiveSport = prefs.aggressiveSportDay
-            val activityFactor = if (aggressiveSport) 1.0 else AdaptiveTdeeCalculator.ACTIVITY_ADJUSTMENT_FACTOR
-
-            val adaptiveTarget = AdaptiveTdeeCalculator.computeDailyTarget(
-                trend = trend,
-                formulaTdee = profile.computedTdee(),
-                todayActiveKcal = todayActiveCombined,
-                avgActiveKcal = avgActiveCombined,
-                deficitKcal = deficitKcal,
-                formulaBmr = profile.computedBmr(),
-                activityFactor = activityFactor
-            )
-
-            // Gleiche Logik wie HomeUiState.adjustedGoal
-            val calorieGoal = if (adaptiveTarget != null) {
-                adaptiveTarget.targetKcal.toFloat()
-            } else {
-                profile.dailyCalorieGoal.toFloat() + displayActiveKcal.toFloat()
-            }
-
+            targetRepo.observe(selected),
+            waterDao.getForDate(selected.toString()),
+            waterGoalMl
+        ) { entries, target, waterEntry, waterGoal ->
             DiaryUiState(
                 selectedDate  = selected,
                 entries       = entries,
@@ -196,12 +95,12 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
                 totalCarbs    = entries.sumOf { it.carbs.toDouble() }.toFloat(),
                 totalFat      = entries.sumOf { it.fat.toDouble() }.toFloat(),
                 totalFiber    = entries.sumOf { it.fiber.toDouble() }.toFloat(),
-                calorieGoal   = calorieGoal,
-                proteinGoal   = profile.proteinGoalG,
-                carbsGoal     = profile.carbsGoalG,
-                fatGoal       = profile.fatGoalG,
+                calorieGoal   = target.kcal.toFloat(),
+                proteinGoal   = target.proteinG,
+                carbsGoal     = target.carbsG,
+                fatGoal       = target.fatG,
                 waterMl       = waterEntry?.amountMl ?: 0,
-                waterGoalMl   = (prefs.waterGoalMl ?: DEFAULT_WATER_GOAL_ML).coerceIn(500, 6000)
+                waterGoalMl   = waterGoal
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DiaryUiState())
@@ -252,26 +151,45 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
         searchJob = viewModelScope.launch {
             delay(280)
             _isSearching.value = true
-            val favKeys = favorites.value.map { it.favoriteKey() }.toSet()
+            // Von Hand eingetippter Strichcode: direkt nachschlagen. Der Textvergleich unten würfe das
+            // gefundene Produkt wieder raus, sein Name enthält die Ziffern ja nicht.
+            val code = query.trim()
+            if (code.length in 8..14 && code.all { it.isDigit() }) {
+                _searchResults.value = listOfNotNull(runCatching { foodRepo.searchBarcode(code) }.getOrNull())
+                ensureActive()
+                _isSearching.value = false
+                return@launch
+            }
+            val favs = favorites.value
+            val favKeys = favs.map { it.favoriteKey() }.toSet()
             val queryTokens = FoodSearchText.tokens(query)
-            val favMatches = favorites.value.filter { FoodRanker.isWeakOrBetter(it, queryTokens) }
+            // Bewerten kostet je Treffer mehrere Textvergleiche – nicht auf dem UI-Thread,
+            // sonst stockt die Tastatur beim Tippen.
+            val favMatches = withContext(Dispatchers.Default) {
+                favs.filter { FoodRanker.isWeakOrBetter(it, queryTokens) }
+            }
             // searchResults statt rank: Favoriten stehen oben, müssen die Anfrage aber
             // genauso decken wie alles andere.
-            fun prioritize(list: List<FoodItem>): List<FoodItem> {
+            suspend fun prioritize(list: List<FoodItem>): List<FoodItem> = withContext(Dispatchers.Default) {
                 val merged = (favMatches + list).distinctBy {
                     it.barcode ?: it.favoriteKey()
                 }
-                return FoodRanker.searchResults(merged, query, favKeys)
+                FoodRanker.searchResults(merged, query, favKeys)
             }
             val local = runCatching { foodRepo.searchLocalOnly(query) }.getOrDefault(emptyList())
+            // runCatching schluckt auch den Abbruch durch Weitertippen. Ohne diese Prüfung
+            // überschrieb die alte Suche die Treffer der neuen.
+            ensureActive()
             if (local.isNotEmpty() || favMatches.isNotEmpty()) {
                 _searchResults.value = prioritize(local)
             }
             // Fehler der Online-Suche sichtbar machen: "keine Treffer" und "nicht
             // erreichbar" sahen vorher identisch aus.
+            ch.nutrisnap.app.data.api.OpenFoodFactsApi.resetSearchStatus()
             val remote = runCatching { foodRepo.searchAll(query) }
-            _searchError.value = if (remote.isFailure)
-                "Online-Suche nicht erreichbar – nur lokale Treffer."
+            ensureActive()
+            _searchError.value = if (remote.isFailure || ch.nutrisnap.app.data.api.OpenFoodFactsApi.lastSearchFailed)
+                "Online-Suche gerade nicht verfügbar – es fehlen evtl. Treffer."
             else null
             _searchResults.value = prioritize(remote.getOrDefault(local))
             _isSearching.value = false
@@ -377,6 +295,11 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Kopien gehören auch nach Health Connect, wie jeder andere neue Eintrag. */
+    private suspend fun duplicateTo(entry: DiaryEntry, target: java.time.LocalDate) {
+        syncEntryToHealthConnect(repo.duplicateEntryToDate(entry, target))
+    }
+
     fun copyYesterday(onDone: (Int) -> Unit = {}) {
         viewModelScope.launch {
             val target = _date.value
@@ -384,7 +307,7 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
             val entries = repo.getEntriesForDateOnce(source)
             var n = 0
             for (e in entries) {
-                repo.duplicateEntryToDate(e, target)
+                duplicateTo(e, target)
                 n++
             }
             onDone(n)
@@ -426,7 +349,7 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
                     continue
                 }
                 val base = if (meal != null) entry.copy(mealType = meal) else entry
-                repo.duplicateEntryToDate(base, d)
+                duplicateTo(base, d)
                 n++
             }
             onDone(n)
@@ -450,7 +373,7 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
                 val d = sourceDate.plusDays(i.toLong())
                 if (d == sourceDate) continue
                 for (e in entries) {
-                    repo.duplicateEntryToDate(e, d)
+                    duplicateTo(e, d)
                     n++
                 }
             }
@@ -472,12 +395,15 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
         if (grams <= 0f) return
         viewModelScope.launch {
             val key = floatPreferencesKey(amountMemoryKey(food))
-            getApplication<Application>().notifDataStore.edit { it[key] = grams }
             // Zusätzlich unter Namen speichern (Fallback ohne Barcode beim nächsten Mal)
             val nameKey = floatPreferencesKey(
                 "last_amount_" + food.name.lowercase().trim().take(80).hashCode()
             )
-            getApplication<Application>().notifDataStore.edit { it[nameKey] = grams }
+            // Ein Schreibvorgang: jeder schreibt die ganze Datei neu und meldet sich bei der UI.
+            getApplication<Application>().notifDataStore.edit {
+                it[key] = grams
+                it[nameKey] = grams
+            }
         }
     }
 
@@ -523,8 +449,9 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
 
     fun addEntry(food: FoodItem, grams: Float, meal: MealType, date: java.time.LocalDate? = null) {
         viewModelScope.launch {
-            val id = repo.addEntry(food, grams, meal, date ?: _date.value)
-            contextRanking.recordFoodUsage(food.id.toString(), food.name)
+            val stored = foodRepo.stored(food)
+            val id = repo.addEntry(stored, grams, meal, date ?: _date.value)
+            contextRanking.recordFoodUsage(stored.id.toString(), stored.name)
             repo.getById(id)?.let { entry ->
                 ch.nutrisnap.app.health.HealthConnectNutritionSync.pushEntry(getApplication(), entry)
             }
@@ -539,8 +466,9 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun quickAddFavorite(food: FoodItem, grams: Float, meal: MealType, onAdded: (DiaryEntry) -> Unit) {
         viewModelScope.launch {
-            val id = repo.addEntry(food, grams, meal, _date.value)
-            contextRanking.recordFoodUsage(food.id.toString(), food.name)
+            val stored = foodRepo.stored(food)
+            val id = repo.addEntry(stored, grams, meal, _date.value)
+            contextRanking.recordFoodUsage(stored.id.toString(), stored.name)
             repo.getById(id)?.let { entry ->
                 onAdded(entry)
                 ch.nutrisnap.app.health.HealthConnectNutritionSync.pushEntry(getApplication(), entry)
@@ -566,7 +494,7 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
                         quantity = quantity.coerceAtLeast(0.1f),
                         unit = unit,
                         barcode = barcode,
-                        foodItemId = food.id.toLong(),
+                        foodItemId = foodRepo.stored(food).id.toLong(),
                         notes = food.brand.orEmpty()
                     )
                 )
@@ -791,8 +719,14 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun restoreEntry(entry: DiaryEntry) = viewModelScope.launch {
-        repo.restoreEntry(entry)
-        syncEntryToHealthConnect(entry.id)
+        // Der wiederhergestellte Eintrag hat eine neue ID; die alte gibt es nicht mehr.
+        syncEntryToHealthConnect(repo.restoreEntry(entry))
+    }
+
+    /** Macht eine Änderung rückgängig: schreibt den Stand vor der Änderung zurück. */
+    fun revertEntry(previous: DiaryEntry) = viewModelScope.launch {
+        repo.updateEntry(previous)
+        syncEntryToHealthConnect(previous.id)
     }
 
     /** Reihenfolge innerhalb einer Mahlzeit nach Drag-Reorder persistieren. */
@@ -867,6 +801,7 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
                     mealType = template.mealType,
                     date = _date.value,
                     fiber = item.fiber,
+                    amountGrams = item.quantityGrams,
                     snapshotImageUrl = item.imageUrl
                 )
                 repo.getById(id)?.let { entry ->
@@ -985,6 +920,7 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
                     mealType = meal,
                     date = _date.value,
                     fiber = item.fiber,
+                    amountGrams = item.quantityGrams,
                     snapshotImageUrl = item.imageUrl
                 )
                 repo.getById(id)?.let { entry ->
@@ -1039,7 +975,7 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
             runCatching {
                 _learnedMealSplit.value = repo.learnedMealSplit(
                     from = LocalDate.now().minusDays(LEARNED_SPLIT_DAYS),
-                    minDayKcal = AdaptiveTdeeCalculator.MIN_COMPLETE_DAY_KCAL,
+                    minDayKcal = ch.nutrisnap.app.domain.AdaptiveTdeeCalculator.MIN_COMPLETE_DAY_KCAL,
                     minCompleteDays = LEARNED_SPLIT_MIN_DAYS
                 )
             }
@@ -1064,7 +1000,7 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
             for (foodId in pattern.foodItemIds) {
                 val food = foodRepo.getById(foodId) ?: continue
                 val grams = food.servingSize.takeIf { it > 0f } ?: 100f
-                repo.addEntry(food, grams, pattern.mealType, _date.value)
+                syncEntryToHealthConnect(repo.addEntry(food, grams, pattern.mealType, _date.value))
                 n++
             }
             onDone(n)

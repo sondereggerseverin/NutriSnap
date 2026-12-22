@@ -19,6 +19,8 @@ android {
         versionCode = 2
         versionName = "1.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Als Ressource statt in BuildConfig: So muss der Code nicht für jede Laufnummer neu übersetzt werden.
+        resValue("integer", "build_number", System.getenv("GITHUB_RUN_NUMBER") ?: "0")
         buildConfigField("String", "GROQ_API_KEY",
             "\"${System.getenv("GROQ_API_KEY") ?: ""}\""  )
         buildConfigField("String", "GROK_API_KEY",
@@ -58,6 +60,15 @@ android {
     buildFeatures { compose = true; buildConfig = true }
 
     buildTypes {
+        debug {
+            // Der CI-Build ist die App auf dem Handy. Als «debuggable» führt Android sie ohne seine
+            // Optimierungen aus, und Compose ruckelt. Lokal bleibt alles wie gewohnt debugbar.
+            if (System.getenv("CI") != null) {
+                isDebuggable = false
+                // Ohne die Emulator-Architekturen x86/x86_64 (59 MB native Bibliotheken).
+                ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+            }
+        }
         release {
             isMinifyEnabled = true
             // R8 entfernt ungenutzte Klassen bereits; ohne Resource-Shrinking bleiben
@@ -68,7 +79,21 @@ android {
         }
     }
 
+    lint {
+        // Nur echte Fehler (z. B. API-Level, fehlende Berechtigung) stoppen den Build,
+        // Warnungen landen im Report.
+        abortOnError = true
+        ignoreTestSources = true
+        warningsAsErrors = false
+        checkReleaseBuilds = false
+        // Reine Formatfrage, soll den Build nicht stoppen.
+        warning += "SuspiciousIndentation"
+        textReport = true
+    }
+
     packaging {
+        // Native Bibliotheken gepackt ausliefern: kleinerer Download, entpackt wird beim Installieren.
+        jniLibs { useLegacyPackaging = true }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
             excludes += "META-INF/INDEX.LIST"
@@ -99,6 +124,7 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
+    implementation(libs.androidx.sqlite.framework) // mitgelieferter Lebensmittel-Katalog (FoodCatalog)
     ksp(libs.androidx.room.compiler)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
@@ -124,10 +150,9 @@ dependencies {
     implementation(libs.androidx.health.connect)
     implementation(libs.supabase.auth)
     implementation(libs.supabase.postgrest)
-    implementation(libs.supabase.realtime)
     implementation(libs.ktor.client.android)
     // Feature 6: PDF-Wochen-/Monatsreport
-    implementation("com.itextpdf:itext7-core:7.2.5") {
+    implementation("com.itextpdf:layout:7.2.5") {
         exclude(group = "org.bouncycastle")
     }
     debugImplementation(libs.androidx.ui.tooling)

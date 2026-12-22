@@ -25,6 +25,7 @@ import ch.nutrisnap.app.ui.screens.settings.notifDataStore
 import ch.nutrisnap.app.ui.theme.KEY_AUTO_GERMAN_METRIC
 import kotlinx.coroutines.flow.first
 import android.graphics.Bitmap
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -33,8 +34,15 @@ class RecipesViewModel(app: Application) : AndroidViewModel(app) {
     private val db = NutriDatabase.getInstance(app)
     private val repo = RecipeRepository(db, app)
     private val matchDao = db.ingredientMatchDao()
-    private val budgetScaler = RecipeBudgetScaler(db)
+    private val budgetScaler = RecipeBudgetScaler(app, db)
     private val inventoryRepo = ch.nutrisnap.app.data.repository.InventoryRepository(db)
+
+    /**
+     * Alle Rezepte, einmal gelesen und geteilt. Liste, Vorschläge und die beiden Hinweis-Zähler
+     * fragten sonst nach jeder Änderung je für sich die ganze Tabelle ab.
+     */
+    private val storedRecipes: SharedFlow<List<Recipe>> = repo.getAll()
+        .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
 
     /** Normalisierte Inventar-Namen für „Was koche ich?“ / Empfohlen-Sortierung. */
     val inventoryNames: StateFlow<Set<String>> = inventoryRepo.getAll()
@@ -47,37 +55,7 @@ class RecipesViewModel(app: Application) : AndroidViewModel(app) {
         ch.nutrisnap.app.domain.RecipeNutritionAnalyzer.initGlobalDictionary(
             ch.nutrisnap.app.data.repository.GlobalIngredientDictionary(NutriDatabase.getInstance(app).globalIngredientMatchDao())
         )
-        // Einmalig Duplikate bereinigen (Sync-Pull legte früher Rezepte ohne Fingerprint
-        // mehrfach an — z.B. 10× derselbe Pfannkuchen).
-        viewModelScope.launch {
-            runCatching {
-                val n = repo.deduplicateRecipes()
-                if (n > 0) android.util.Log.i("Recipes", "Rezept-Dedup: $n Duplikate entfernt")
-            }
-            runCatching {
-                val n = repo.repairNullTitleArtifacts()
-                if (n > 0) android.util.Log.i("Recipes", "Null-Titel bereinigt: $n Rezepte")
-            }
-            runCatching {
-                var n = 0
-                for (r in repo.getAllOnce()) {
-                    val guessed = ch.nutrisnap.app.data.model.RecipeCategory.guess(
-                        r.title, r.ingredients, r.description
-                    )
-                    // Leer ODER fälschlich Dessert bei herzhaftem/Frühstücks-Gericht neu setzen
-                    val needs =
-                        r.mealCategory.isBlank() ||
-                        (r.category() == ch.nutrisnap.app.data.model.RecipeCategory.DESSERT &&
-                            (guessed == ch.nutrisnap.app.data.model.RecipeCategory.MAIN ||
-                                guessed == ch.nutrisnap.app.data.model.RecipeCategory.BREAKFAST))
-                    if (needs && guessed.name != r.mealCategory) {
-                        repo.updateRecipe(r.copy(mealCategory = guessed.name))
-                        n++
-                    }
-                }
-                if (n > 0) android.util.Log.i("Recipes", "Kategorien korrigiert: $n Rezepte")
-            }
-        }
+        repo.maintainOnce()
     }
 
     private val _budgetScaleState = MutableStateFlow(BudgetScaleState())
@@ -201,7 +179,7 @@ class RecipesViewModel(app: Application) : AndroidViewModel(app) {
     @OptIn(ExperimentalCoroutinesApi::class)
     private val recipeListFlow: Flow<List<Recipe>> = combine(
         _query.flatMapLatest { q ->
-            if (q.isBlank()) repo.getAll() else repo.search(q)
+            if (q.isBlank()) storedRecipes else repo.search(q)
         },
         filterMetaFlow,
         inventoryNames
@@ -215,7 +193,7 @@ class RecipesViewModel(app: Application) : AndroidViewModel(app) {
             cookedFilter = meta.cookedFilter,
             inventoryNames = invNames
         )
-    }
+    }.flowOn(Dispatchers.Default) // Bewerten und Sortieren aller Rezepte gehört nicht auf den UI-Thread
 
     private val importNutFlow = combine(_importState, _nutritionState, _isTranslating) { imp, nut, tr ->
         Triple(imp, nut, tr)
@@ -249,7 +227,7 @@ class RecipesViewModel(app: Application) : AndroidViewModel(app) {
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RecipesUiState())
 
     /** Ungefilterte Rezepte für „Was koche ich?“-Vorschläge. */
-    val allRecipes: StateFlow<List<Recipe>> = repo.getAll()
+    val allRecipes: StateFlow<List<Recipe>> = storedRecipes
         .map { list -> list.filter { !it.isArchived } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -1016,6 +994,119 @@ class RecipesViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             repo.updateRecipe(recipe.copy(isFavorite = !recipe.isFavorite))
         }
+    }
+
+    // ── Von Claude kuratierte Aufräumung (assets/recipe_cleanup_v1.json) ──────────
+    private val cleanupPrefs = app.getSharedPreferences("recipe_cleanup", android.content.Context.MODE_PRIVATE)
+    private val cleanupPlan: ch.nutrisnap.app.domain.RecipeCleanupPlan? = runCatching {
+        app.assets.open("recipe_cleanup_v1.json").bufferedReader().use { it.readText() }
+            .let { ch.nutrisnap.app.domain.RecipeCleanupPlan.parse(it) }
+    }.getOrNull()
+    private val _cleanupDismissed = MutableStateFlow(
+        cleanupPlan == null || cleanupPrefs.getBoolean("done_v${cleanupPlan.version}", false)
+    )
+
+    /** Anzahl Rezepte, die die Aufräumung ändern würde; 0 = kein Hinweis anzeigen. */
+    val cleanupPendingCount: StateFlow<Int> = combine(storedRecipes, _cleanupDismissed) { list, dismissed ->
+        if (dismissed) 0 else cleanupPlan?.pendingCount(list) ?: 0
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+    fun applyCleanup(onDone: (Int) -> Unit = {}) {
+        val plan = cleanupPlan ?: return
+        viewModelScope.launch {
+            val changed = plan.applyTo(repo.getAll().first())
+            changed.forEach { repo.updateRecipe(it) }
+            cleanupPrefs.edit().putBoolean("done_v${plan.version}", true).apply()
+            _cleanupDismissed.value = true
+            onDone(changed.size)
+        }
+    }
+
+    fun dismissCleanup() {
+        val plan = cleanupPlan ?: return
+        cleanupPrefs.edit().putBoolean("done_v${plan.version}", true).apply()
+        _cleanupDismissed.value = true
+    }
+
+    // ── Nährwerte gesammelt nachrechnen (Rezepte ohne kcal) ──────────────────────
+    data class BatchNutritionState(
+        val running: Boolean = false,
+        val done: Int = 0,
+        val total: Int = 0,
+        val failed: Int = 0,
+        val finished: Boolean = false
+    )
+    private val _batchNutrition = MutableStateFlow(BatchNutritionState())
+    val batchNutrition: StateFlow<BatchNutritionState> = _batchNutrition
+    private var batchNutritionJob: kotlinx.coroutines.Job? = null
+    private val _nutritionBannerDismissed = MutableStateFlow(
+        cleanupPrefs.getBoolean("nutrition_banner_dismissed", false)
+    )
+
+    /** Rezepte, die gerechnet werden können: aktiv, ohne kcal, mit Zutaten. */
+    private fun missingNutrition(list: List<Recipe>) = list.filter {
+        !it.isArchived && it.totalCalories == null &&
+            it.ingredients.lines().count { l -> l.isNotBlank() } >= 2
+    }
+
+    val missingNutritionCount: StateFlow<Int> = combine(storedRecipes, _nutritionBannerDismissed) { list, dismissed ->
+        if (dismissed) 0 else missingNutrition(list).size
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+    fun startBatchNutrition() {
+        if (batchNutritionJob?.isActive == true) return
+        batchNutritionJob = viewModelScope.launch {
+            val todo = missingNutrition(repo.getAll().first())
+            _batchNutrition.value = BatchNutritionState(running = true, total = todo.size)
+            var failed = 0
+            todo.forEachIndexed { i, r ->
+                // Frischen Stand holen – Nutzer könnte parallel bearbeitet haben
+                val current = repo.getById(r.id)
+                val ok = current != null && current.totalCalories == null &&
+                    runCatching { repo.analyzeAndPersistNutrition(current) }.getOrNull() != null
+                if (!ok) failed++
+                _batchNutrition.value = _batchNutrition.value.copy(done = i + 1, failed = failed)
+                kotlinx.coroutines.delay(300) // API-Limits schonen
+            }
+            _batchNutrition.value = _batchNutrition.value.copy(running = false, finished = true)
+        }
+    }
+
+    fun stopBatchNutrition() {
+        batchNutritionJob?.cancel()
+        _batchNutrition.value = _batchNutrition.value.copy(running = false)
+    }
+
+    fun dismissNutritionBanner() {
+        cleanupPrefs.edit().putBoolean("nutrition_banner_dismissed", true).apply()
+        _nutritionBannerDismissed.value = true
+        _batchNutrition.value = BatchNutritionState()
+    }
+
+    /** Archivieren = aus Liste & Vorschlägen ausblenden, nie löschen. Zählt als gesichtet. */
+    fun setArchived(recipe: Recipe, archived: Boolean) {
+        viewModelScope.launch {
+            repo.updateRecipe(
+                recipe.copy(
+                    isArchived = archived,
+                    reviewedAt = recipe.reviewedAt ?: System.currentTimeMillis()
+                )
+            )
+        }
+    }
+
+    /** Im Aufräum-Modus „behalten“: als gesichtet markieren, damit es nicht erneut kommt. */
+    fun markReviewed(recipe: Recipe, favorite: Boolean = recipe.isFavorite) {
+        viewModelScope.launch {
+            repo.updateRecipe(
+                recipe.copy(reviewedAt = System.currentTimeMillis(), isFavorite = favorite)
+            )
+        }
+    }
+
+    /** Rückgängig im Aufräum-Modus: ursprünglichen Zustand exakt wiederherstellen. */
+    fun restoreRecipeState(original: Recipe) {
+        viewModelScope.launch { repo.updateRecipe(original) }
     }
 
     /** Nach Tagebuch-Eintrag: Koch-Zähler + Zeitstempel erhöhen (auch ohne Bewertung). */

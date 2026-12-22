@@ -1,5 +1,6 @@
 package ch.nutrisnap.app.ui.screens.customfood
 
+import ch.nutrisnap.app.utils.toDecimalOrNull
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -85,24 +86,24 @@ fun CreateCustomFoodScreen(
     var macroWarning by remember { mutableStateOf<String?>(null) }
 
     val nameError = name.isBlank() && saved
-    val calError = (calories.replace(',', '.').toFloatOrNull() ?: -1f) < 0 && saved
+    val calError = (calories.toDecimalOrNull() ?: -1f) < 0 && saved
 
     val isValid = name.isNotBlank()
-        && (calories.replace(',', '.').toFloatOrNull() ?: -1f) >= 0
-        && (protein.replace(',', '.').toFloatOrNull() ?: -1f) >= 0
-        && (carbs.replace(',', '.').toFloatOrNull() ?: -1f) >= 0
-        && (fat.replace(',', '.').toFloatOrNull() ?: -1f) >= 0
-        && (portionG.replace(',', '.').toFloatOrNull() ?: 0f) > 0f
+        && (calories.toDecimalOrNull() ?: -1f) >= 0
+        && (protein.toDecimalOrNull() ?: -1f) >= 0
+        && (carbs.toDecimalOrNull() ?: -1f) >= 0
+        && (fat.toDecimalOrNull() ?: -1f) >= 0
+        && (portionG.toDecimalOrNull() ?: 0f) > 0f
 
     fun doSave() {
         val cal = calories.replace(',', '.').toFloat()
         val prot = protein.replace(',', '.').toFloat()
         val carb = carbs.replace(',', '.').toFloat()
         val f = fat.replace(',', '.').toFloat()
-        val fib = fiber.replace(',', '.').toFloatOrNull() ?: 0f
-        val sug = sugar.replace(',', '.').toFloatOrNull() ?: 0f
-        val sal = salt.replace(',', '.').toFloatOrNull() ?: 0f
-        val portion = portionG.replace(',', '.').toFloatOrNull() ?: 100f
+        val fib = fiber.toDecimalOrNull() ?: 0f
+        val sug = sugar.toDecimalOrNull() ?: 0f
+        val sal = salt.toDecimalOrNull() ?: 0f
+        val portion = portionG.toDecimalOrNull() ?: 100f
         val bc = barcode.trim().ifBlank { null }
         val br = brand.trim().ifBlank { null }
 
@@ -158,11 +159,11 @@ fun CreateCustomFoodScreen(
         }
     }
 
-    val cal100 = calories.replace(',', '.').toFloatOrNull() ?: 0f
-    val pProt = protein.replace(',', '.').toFloatOrNull() ?: 0f
-    val pCarb = carbs.replace(',', '.').toFloatOrNull() ?: 0f
-    val pFat = fat.replace(',', '.').toFloatOrNull() ?: 0f
-    val portionVal = portionG.replace(',', '.').toFloatOrNull() ?: 100f
+    val cal100 = calories.toDecimalOrNull() ?: 0f
+    val pProt = protein.toDecimalOrNull() ?: 0f
+    val pCarb = carbs.toDecimalOrNull() ?: 0f
+    val pFat = fat.toDecimalOrNull() ?: 0f
+    val portionVal = portionG.toDecimalOrNull() ?: 100f
     val factor = if (portionVal > 0f) portionVal / 100f else 1f
 
     Scaffold(

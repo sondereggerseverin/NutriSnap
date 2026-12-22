@@ -1,5 +1,6 @@
 package ch.nutrisnap.app.ui.screens.recipes
 
+import ch.nutrisnap.app.utils.toDecimalOrNull
 import ch.nutrisnap.app.ui.theme.NutriFont
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -376,7 +377,7 @@ fun FreezeMealSheet(
                     },
                     label = { Text("${line.name} (g)") },
                     supportingText = {
-                        val g = line.gramsText.replace(',', '.').toFloatOrNull()
+                        val g = line.gramsText.toDecimalOrNull()
                         if (g != null && line.refGrams > 0f) {
                             val f = g / line.refGrams
                             Text("≈ ${(line.refCalories * f).toInt()} kcal")
@@ -399,7 +400,7 @@ fun FreezeMealSheet(
                 onClick = {
                     val q = quantityText.toIntOrNull()?.coerceAtLeast(1) ?: 1
                     val resolved = lines.mapNotNull { line ->
-                        val g = line.gramsText.replace(',', '.').toFloatOrNull()?.takeIf { it >= 1f }
+                        val g = line.gramsText.toDecimalOrNull()?.takeIf { it >= 1f }
                             ?: return@mapNotNull null
                         line.copy(gramsText = g.toString())
                     }
@@ -428,7 +429,7 @@ data class FreezeLineDraft(
     val refFiber: Float = 0f
 ) {
     fun toPortionLine(): ch.nutrisnap.app.data.model.FrozenPortionLine {
-        val g = gramsText.replace(',', '.').toFloatOrNull() ?: refGrams
+        val g = gramsText.toDecimalOrNull() ?: refGrams
         val f = if (refGrams > 0f) g / refGrams else 1f
         return ch.nutrisnap.app.data.model.FrozenPortionLine(
             name = name,

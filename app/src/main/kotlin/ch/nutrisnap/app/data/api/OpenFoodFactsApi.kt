@@ -2,6 +2,10 @@ package ch.nutrisnap.app.data.api
 
 import ch.nutrisnap.app.data.model.FoodItem
 import ch.nutrisnap.app.data.model.FoodSource
+import ch.nutrisnap.app.domain.await
+import ch.nutrisnap.app.utils.RateLimiter
+import ch.nutrisnap.app.utils.TtlCache
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -18,7 +22,25 @@ object OpenFoodFactsApi {
     private val client = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
+        .callTimeout(12, TimeUnit.SECONDS)
         .build()
+
+    /** Gleiche Suche (Zurücktippen, Blatt neu öffnen) ohne neuen Request. */
+    private val searchCache = TtlCache<String, List<FoodItem>>(maxEntries = 60, ttlMs = 30 * 60_000L)
+
+    /** OFF erlaubt rund 10 Suchanfragen pro Minute und IP; darüber folgt eine Sperre. */
+    private val searchLimiter = RateLimiter(maxCalls = 9, windowMs = 60_000L)
+
+    /**
+     * true, wenn die letzte Namenssuche an Netz, Sperre oder Limit gescheitert ist. Eine leere
+     * Liste allein sagt nicht, ob es keine Treffer gab oder OFF nicht erreichbar war.
+     */
+    @Volatile
+    var lastSearchFailed: Boolean = false
+        private set
+
+    /** Vor jeder Suche aufrufen: bei genug lokalen Treffern wird OFF gar nicht gefragt. */
+    fun resetSearchStatus() { lastSearchFailed = false }
 
     /**
      * Searches OpenFoodFacts by product name and returns up to [limit] FoodItems.
@@ -38,7 +60,7 @@ object OpenFoodFactsApi {
                         "image_front_small_url,image_url,image_front_url"
                     val req = Request.Builder().url(url)
                         .header("User-Agent", "NutriSnap/1.0 (Android)").build()
-                    val body = client.newCall(req).execute().use { it.body?.string() ?: return@runCatching emptyList() }
+                    val body = client.newCall(req).await { it.body?.string() } ?: return@runCatching emptyList()
                     val root = JSONObject(body)
                     if (root.optInt("status", 0) != 1) return@runCatching emptyList()
                     val p = root.optJSONObject("product") ?: return@runCatching emptyList()
@@ -47,6 +69,12 @@ object OpenFoodFactsApi {
                     // DE zuerst (DACH-Marken), World nur nachladen wenn zu wenig Treffer.
                     // Früher DE+CH+World parallel → viele parallele Calls, OFF rate-limitet/timeoutet
                     // und die Suche fiel auf den KI-Fallback zurück.
+                    val cacheKey = "$limit|${query.trim().lowercase()}"
+                    searchCache.get(cacheKey)?.let {
+                        lastSearchFailed = false
+                        return@withContext it
+                    }
+                    lastSearchFailed = false
                     val de = searchOn("https://de.openfoodfacts.org", query, limit)
                     val merged = if (de.size >= 8) {
                         de
@@ -60,12 +88,17 @@ object OpenFoodFactsApi {
                                 ?: (it.name.lowercase().trim() + "|" + (it.brand?.lowercase()?.trim() ?: ""))
                         }
                         .take(limit.coerceAtLeast(10).coerceAtMost(limit * 2))
+                        // Fehlgeschlagene Suchen nicht merken, sonst bliebe «keine Treffer» stehen.
+                        .also { if (!lastSearchFailed) searchCache.put(cacheKey, it) }
                 }
-            }.getOrDefault(emptyList())
+            }.getOrElse { e ->
+                if (e is CancellationException) throw e
+                emptyList()
+            }
         }
 
     /** Fuehrt eine Namenssuche gegen die angegebene OFF-Subdomain aus (z.B. de./world.). */
-    private fun searchOn(baseHost: String, query: String, limit: Int): List<FoodItem> {
+    private suspend fun searchOn(baseHost: String, query: String, limit: Int): List<FoodItem> {
         val encoded = java.net.URLEncoder.encode(query.take(60), "UTF-8")
         // countries= nur auf der DE-Instanz: DACH-Produkte priorisieren.
         // Auf world.openfoodfacts.org darf der Filter nicht gesetzt werden — sonst
@@ -85,15 +118,28 @@ object OpenFoodFactsApi {
                 "&fields=product_name,brands,nutriments,code,serving_size,image_front_small_url,image_url,image_front_url,unique_scans_n"
         val req = Request.Builder().url(url)
             .header("User-Agent", "NutriSnap/1.0 (Android)").build()
+        if (!searchLimiter.tryAcquire()) {
+            lastSearchFailed = true
+            return emptyList()
+        }
         val body = try {
-            client.newCall(req).execute().use { it.body?.string() }
+            // await statt execute: Weitertippen bricht den alten Request sofort ab.
+            client.newCall(req).await { resp ->
+                if (resp.code == 429 || resp.code == 503) searchLimiter.blockFor(60_000L)
+                if (!resp.isSuccessful) throw java.io.IOException("HTTP ${resp.code}")
+                resp.body?.string()
+            }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
+            lastSearchFailed = true
             ch.nutrisnap.app.utils.AppLog.warn("OpenFoodFactsApi", "Suche fehlgeschlagen (Netzwerk): ${e.javaClass.simpleName}", e)
             return emptyList()
         } ?: return emptyList()
         val products = try {
             JSONObject(body).optJSONArray("products")
         } catch (e: Exception) {
+            lastSearchFailed = true
             ch.nutrisnap.app.utils.AppLog.warn("OpenFoodFactsApi", "Antwort nicht lesbar (JSON)", e)
             return emptyList()
         } ?: return emptyList()

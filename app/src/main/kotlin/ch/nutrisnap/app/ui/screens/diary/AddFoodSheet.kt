@@ -50,6 +50,7 @@ import ch.nutrisnap.app.ui.theme.NutriSpacing
 import java.time.LocalTime
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
+import ch.nutrisnap.app.utils.toDecimalOrNull
 
 /** Pattern-Parsing ist teuer – Formatter einmal pro Datei, nicht pro Rekomposition. */
 private val ACTIVE_DATE_FMT = java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy")
@@ -799,7 +800,7 @@ internal fun SearchTab(
                 if (hasRemembered) {
                     val g = rememberedGrams!!
                     FilterChip(
-                        selected = amountText.toFloatOrNull() == g,
+                        selected = amountText.toDecimalOrNull() == g,
                         onClick = {
                             amountText = if (g == g.toInt().toFloat()) g.toInt().toString() else "%.0f".format(g)
                         },
@@ -817,7 +818,7 @@ internal fun SearchTab(
                 }
                 presets.forEach { preset ->
                     FilterChip(
-                        selected = amountText.toFloatOrNull() == preset.grams,
+                        selected = amountText.toDecimalOrNull() == preset.grams,
                         onClick  = { amountText = preset.grams.toInt().toString() },
                         label    = { Text(preset.label, fontSize = NutriFont.Small) },
                         colors = portionChipColors

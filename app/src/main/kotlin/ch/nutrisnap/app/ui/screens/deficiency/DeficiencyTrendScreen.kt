@@ -22,35 +22,21 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ch.nutrisnap.app.domain.DeficiencySeverity
+import ch.nutrisnap.app.domain.NutrientDeficiencyResult
 import ch.nutrisnap.app.domain.NutrientDeficiencyTrend
 import ch.nutrisnap.app.domain.NutrientDeficiencyViewModel
 import ch.nutrisnap.app.ui.theme.NutriColors
 import ch.nutrisnap.app.ui.theme.NutriRadius
 import ch.nutrisnap.app.ui.theme.NutriSpacing
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Tab „Nährstoffe" der Auswertung. */
 @Composable
-fun DeficiencyTrendScreen(
-    onBack: () -> Unit = {},
-    vm: NutrientDeficiencyViewModel = viewModel()
-) {
+fun DeficiencyTrendContent(vm: NutrientDeficiencyViewModel = viewModel()) {
     val result by vm.result.collectAsStateWithLifecycle()
     val isLoading by vm.isLoading.collectAsStateWithLifecycle()
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Nährstoffmangel-Trend") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück")
-                    }
-                }
-            )
-        }
-    ) { padding ->
-        when {
-            isLoading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+    when {
+            isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
             !result.hasEnoughData -> EmptyState(
@@ -59,25 +45,31 @@ fun DeficiencyTrendScreen(
                 message = "Basierend auf ${result.trackedDays} von ${result.minDaysRequired} nötigen " +
                     "getrackten Tagen der letzten 14 Tage. Trag weiter dein Tagebuch, dann erscheint hier " +
                     "der Trend für Vitamine und Mineralstoffe.",
-                modifier = Modifier.padding(padding)
+                modifier = Modifier
+            )
+            result.ratedCount == 0 -> EmptyState(
+                icon = Icons.Default.WarningAmber,
+                title = "Zu wenig Angaben",
+                message = "Zu dem, was du in den letzten 14 Tagen gegessen hast, sind kaum Vitamine und " +
+                    "Mineralstoffe hinterlegt. Ein Mangel lässt sich daraus nicht ablesen.",
+                modifier = Modifier
             )
             result.trends.isEmpty() -> EmptyState(
                 icon = Icons.Default.CheckCircle,
                 iconTint = NutriColors.calories,
                 title = "Alles im grünen Bereich",
-                message = "Basierend auf ${result.trackedDays} getrackten Tagen liegt deine Zufuhr bei " +
-                    "allen ausgewerteten Vitaminen und Mineralstoffen über 80% der EU-Referenzmenge.",
-                modifier = Modifier.padding(padding)
+                message = "Bei ${result.ratedCount} Vitaminen und Mineralstoffen gibt es genug Angaben, " +
+                    "und bei allen liegt deine Zufuhr über 80% der EU-Referenzmenge." + unknownHint(result),
+                modifier = Modifier
             )
             else -> LazyColumn(
-                Modifier.fillMaxSize().padding(padding),
+                Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(NutriSpacing.lg),
                 verticalArrangement = Arrangement.spacedBy(NutriSpacing.md)
             ) {
                 item {
                     Text(
-                        "Basierend auf ${result.trackedDays} getrackten Tagen der letzten 14 Tage. " +
-                            "Werte unter 80% der EU-Referenzmenge (NRV) im Schnitt:",
+                        "Im Schnitt der letzten 14 Tage unter 80% der EU-Referenzmenge (NRV)." + unknownHint(result),
                         fontSize = NutriFont.Body,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -85,8 +77,12 @@ fun DeficiencyTrendScreen(
                 items(result.trends, key = { it.key }) { trend -> TrendCard(trend) }
             }
         }
-    }
 }
+
+/** Ohne diesen Satz sähe es aus, als wäre alles Ungenannte in Ordnung. */
+private fun unknownHint(result: NutrientDeficiencyResult): String =
+    if (result.unknownCount == 0) ""
+    else " Zu ${result.unknownCount} weiteren fehlen in deinen Lebensmitteln die Angaben."
 
 @Composable
 private fun EmptyState(

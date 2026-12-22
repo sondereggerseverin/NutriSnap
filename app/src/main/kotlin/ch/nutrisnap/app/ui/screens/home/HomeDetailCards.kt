@@ -109,6 +109,8 @@ internal fun CalorieBreakdownCard(state: HomeUiState) {
                     Text(
                         if (b != null)
                             "${b.targetKcal} kcal · ${if (b.isTrendBased) "aus deinem Verlauf" else "Formel + Aktivität"} · ${b.confidencePercent}%"
+                        else if (state.isFixedTarget)
+                            "Fixes Ziel ${state.calorieGoal.toInt()} kcal (aus den Einstellungen)"
                         else
                             "Statisches Ziel ${state.calorieGoal.toInt()} kcal + Sport",
                         fontSize = NutriFont.Small,
@@ -130,16 +132,20 @@ internal fun CalorieBreakdownCard(state: HomeUiState) {
 
             if (b == null) {
                 BreakdownLine("Tagesziel (Profil)", "${state.calorieGoal.toInt()} kcal")
-                BreakdownLine(
-                    if (state.manualActivityEnabled) "Heute aktiv (HC + manuell)" else "Heute aktiv (Health Connect)",
-                    "+${state.burnedKcal.toInt()} kcal"
-                )
+                if (!state.isFixedTarget) {
+                    BreakdownLine(
+                        if (state.manualActivityEnabled) "Heute aktiv (HC + manuell)" else "Heute aktiv (Health Connect)",
+                        "+${state.burnedKcal.toInt()} kcal"
+                    )
+                }
                 BreakdownLine("Budget heute", "${state.adjustedGoal.toInt()} kcal", emphasize = true)
                 BreakdownLine("Gegessen", "−${state.totalCalories.toInt()} kcal")
                 BreakdownLine("Noch übrig", "${state.remaining.toInt()} kcal", emphasize = true)
                 Spacer(Modifier.height(NutriSpacing.sm))
                 Text(
-                    "Tipp: Gewicht + Mahlzeiten über ≥5 Tage tracken → adaptives Ziel aus deinem echten Verbrauch.",
+                    if (state.isFixedTarget)
+                        "Das Ziel bleibt jeden Tag gleich, Sport zählt nicht dazu. Umstellen: Mehr → Profil & Ziele."
+                    else "Tipp: Gewicht + Mahlzeiten über ≥5 Tage tracken → adaptives Ziel aus deinem echten Verbrauch.",
                     fontSize = NutriFont.Caption,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     lineHeight = 15.sp
@@ -195,10 +201,12 @@ internal fun CalorieBreakdownCard(state: HomeUiState) {
             Spacer(Modifier.height(NutriSpacing.md))
             Text("2. Tagesziel", fontWeight = FontWeight.SemiBold, fontSize = NutriFont.Body)
             Spacer(Modifier.height(6.dp))
-            val deficitNote = b.weeklyTargetLossKg?.let {
-                "−${b.deficitKcal} kcal (Ziel ${"%.1f".format(it)} kg/Woche)"
-            } ?: "−${b.deficitKcal} kcal (Standard ~0,5 kg/Woche)"
-            BreakdownLine("Defizit", deficitNote)
+            val paceNote = b.weeklyTargetLossKg?.let { "Ziel ${"%.2f".format(it)} kg/Woche" } ?: "Standard"
+            when {
+                b.deficitKcal > 0 -> BreakdownLine("Defizit", "−${b.deficitKcal} kcal ($paceNote)")
+                b.deficitKcal < 0 -> BreakdownLine("Aufschlag", "+${-b.deficitKcal} kcal ($paceNote)")
+                else -> BreakdownLine("Defizit / Aufschlag", "±0 kcal (Gewicht halten)")
+            }
             val act = b.activityBonusKcal
             val pct = if (state.aggressiveSportDay) "100%" else "75%"
             val actLabel = when {
@@ -213,7 +221,7 @@ internal fun CalorieBreakdownCard(state: HomeUiState) {
             }
             if (b.rawTargetKcal < b.targetKcal) {
                 BreakdownLine("Berechnet", "${b.rawTargetKcal} kcal")
-                BreakdownLine("Mindestziel", "${ch.nutrisnap.app.domain.AdaptiveTdeeCalculator.SAFETY_FLOOR_KCAL.toInt()} kcal")
+                BreakdownLine("Mindestziel", "${b.targetKcal} kcal")
             }
             BreakdownLine("Ziel heute", "${b.targetKcal} kcal", emphasize = true)
 
@@ -326,7 +334,7 @@ internal fun AnalysisHomeCard(onClick: () -> Unit) {
             )
             Column(Modifier.weight(1f)) {
                 Text(
-                    "Analyse",
+                    "Auswertung",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -586,7 +594,8 @@ internal fun WaterTrackerCard(
     val progress = (waterMl.toFloat() / goalMl.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
     val remaining = (goalMl - waterMl).coerceAtLeast(0)
     Card(
-        modifier = modifier.fillMaxWidth(),
+        // Gleicher Rand wie die Karten daneben, vorher klebte sie am Bildschirmrand.
+        modifier = modifier.fillMaxWidth().padding(horizontal = NutriSpacing.lg, vertical = NutriSpacing.xs),
         shape = RoundedCornerShape(NutriRadius.lg),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {

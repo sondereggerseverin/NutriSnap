@@ -5,8 +5,8 @@ import android.content.Context
 import android.content.Intent
 import ch.nutrisnap.app.data.db.NutriDatabase
 import ch.nutrisnap.app.data.model.MealType
+import ch.nutrisnap.app.data.repository.DailyTargetRepository
 import ch.nutrisnap.app.data.repository.DiaryRepository
-import ch.nutrisnap.app.data.repository.UserProfileRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -39,11 +39,11 @@ class NotificationReceiver : BroadcastReceiver() {
                     NotificationScheduler.TYPE_RECAP -> {
                         // Zahlen zur Laufzeit aus der DB: früher kamen sie aus Intent-Extras,
                         // die nie gesetzt wurden – der Rückblick zeigte immer 0 kcal.
-                        val profile = UserProfileRepository(db).get().first()
+                        val target = DailyTargetRepository(appContext, db).forDay(LocalDate.now())
                         NotificationHelper.showDailyRecap(
                             appContext,
                             calories = entries.sumOf { it.calories.toDouble() }.toInt(),
-                            goal = profile.dailyCalorieGoal,
+                            goal = target.kcal,
                             protein = entries.sumOf { it.protein.toDouble() }.toFloat()
                         )
                     }

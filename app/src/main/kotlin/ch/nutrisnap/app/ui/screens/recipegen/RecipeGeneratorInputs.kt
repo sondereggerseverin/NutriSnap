@@ -35,6 +35,7 @@ import ch.nutrisnap.app.domain.RecipeIngredient
 import ch.nutrisnap.app.domain.WorkoutTiming
 import kotlin.math.roundToInt
 import ch.nutrisnap.app.ui.theme.NutriRadius
+import ch.nutrisnap.app.utils.toDecimalOrNull
 
 // ── Modus-Eingaben ─────────────────────────────────────────────────────────────
 
@@ -347,8 +348,8 @@ internal fun TagesplanInput(
         )
 
         Spacer(Modifier.height(14.dp))
-        val canGenerate = state.dayPlanTargetCalories.toFloatOrNull() != null &&
-            state.dayPlanTargetProtein.toFloatOrNull() != null
+        val canGenerate = state.dayPlanTargetCalories.toDecimalOrNull() != null &&
+            state.dayPlanTargetProtein.toDecimalOrNull() != null
         Button(
             onClick = { vm.generateDayPlan() },
             modifier = Modifier.fillMaxWidth(),

@@ -36,6 +36,7 @@ import ch.nutrisnap.app.domain.WorkoutTiming
 import kotlin.math.roundToInt
 import ch.nutrisnap.app.ui.theme.NutriPillShape
 import ch.nutrisnap.app.ui.theme.NutriRadius
+import ch.nutrisnap.app.utils.toDecimalOrNull
 
 // ── Rezept-Karte ───────────────────────────────────────────────────────────────
 
@@ -156,10 +157,10 @@ internal fun RecipeResultCard(
                                 onUpdate(
                                     recipe.copy(
                                         title    = titleText.ifBlank { recipe.title },
-                                        calories = caloriesText.toFloatOrNull() ?: recipe.calories,
-                                        protein  = proteinText.toFloatOrNull()  ?: recipe.protein,
-                                        carbs    = carbsText.toFloatOrNull()    ?: recipe.carbs,
-                                        fat      = fatText.toFloatOrNull()      ?: recipe.fat,
+                                        calories = caloriesText.toDecimalOrNull() ?: recipe.calories,
+                                        protein  = proteinText.toDecimalOrNull()  ?: recipe.protein,
+                                        carbs    = carbsText.toDecimalOrNull()    ?: recipe.carbs,
+                                        fat      = fatText.toDecimalOrNull()      ?: recipe.fat,
                                         servings = servingsText.toIntOrNull()   ?: recipe.servings
                                     )
                                 )
@@ -369,21 +370,21 @@ internal fun EditableIngredientRow(
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(
             value = amount,
-            onValueChange = { amount = it; onChange(ingredient.copy(name = name, amount = it, calories = kcal.toFloatOrNull() ?: ingredient.calories)) },
+            onValueChange = { amount = it; onChange(ingredient.copy(name = name, amount = it, calories = kcal.toDecimalOrNull() ?: ingredient.calories)) },
             label = { Text("Menge") }, singleLine = true,
             modifier = Modifier.width(80.dp)
         )
         Spacer(Modifier.width(6.dp))
         OutlinedTextField(
             value = name,
-            onValueChange = { name = it; onChange(ingredient.copy(name = it, amount = amount, calories = kcal.toFloatOrNull() ?: ingredient.calories)) },
+            onValueChange = { name = it; onChange(ingredient.copy(name = it, amount = amount, calories = kcal.toDecimalOrNull() ?: ingredient.calories)) },
             label = { Text("Zutat") }, singleLine = true,
             modifier = Modifier.weight(1f)
         )
         Spacer(Modifier.width(6.dp))
         OutlinedTextField(
             value = kcal,
-            onValueChange = { kcal = it; onChange(ingredient.copy(name = name, amount = amount, calories = it.toFloatOrNull() ?: ingredient.calories)) },
+            onValueChange = { kcal = it; onChange(ingredient.copy(name = name, amount = amount, calories = it.toDecimalOrNull() ?: ingredient.calories)) },
             label = { Text("kcal") }, singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.width(72.dp)
@@ -408,7 +409,7 @@ internal fun AddToDiarySheet(
     var mealType by remember { mutableStateOf(MealType.LUNCH) }
     var selectedDate by remember { mutableStateOf(java.time.LocalDate.now()) }
 
-    val servings = servingsText.replace(',', '.').toFloatOrNull()?.coerceAtLeast(0.1f) ?: 1f
+    val servings = servingsText.toDecimalOrNull()?.coerceAtLeast(0.1f) ?: 1f
     val estKcal = recipe.calories * servings
 
     val mealLabels = mapOf(

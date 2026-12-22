@@ -299,7 +299,14 @@ object RecipeCookSuggester {
     private fun isQuick(recipe: Recipe): Boolean {
         val prep = recipe.prepTimeMinutes
         if (prep != null && prep in 1..30) return true
-        return DietTag.QUICK in recipe.getDietTags()
+        if (DietTag.QUICK in recipe.getDietTags()) return true
+        // Ohne hinterlegte Zeit (die meisten Importe): Schätzung aus der Anleitung.
+        // Overnight-Rezepte zählen als schnell – Arbeitszeit ist kurz.
+        if (prep == null) {
+            val est = RecipePrepTimeEstimator.estimate(recipe) ?: return false
+            return est.minutes <= 30
+        }
+        return false
     }
 
     private fun isHighProtein(recipe: Recipe): Boolean {

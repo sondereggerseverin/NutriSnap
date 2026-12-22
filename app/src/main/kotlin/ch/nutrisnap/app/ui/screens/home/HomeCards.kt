@@ -1,5 +1,6 @@
 package ch.nutrisnap.app.ui.screens.home
 
+import ch.nutrisnap.app.utils.toDecimalOrNull
 import ch.nutrisnap.app.ui.theme.NutriFont
 import ch.nutrisnap.app.ui.theme.NutriColors
 import androidx.compose.foundation.background
@@ -307,12 +308,13 @@ internal fun HomeHeader(
                     val delta = state.previousWeightKg?.let { prev -> kg - prev }
                     val deltaText = when {
                         rate != null -> " · ${ch.nutrisnap.app.domain.WeightTrend.formatWeeklyRate(rate)}"
-                        delta == null -> null
+                        delta == null -> ""
                         delta > 0.05f -> " · +${"%.1f".format(delta)} kg"
                         delta < -0.05f -> " · ${"%.1f".format(delta)} kg"
                         else -> " · ±0"
                     }
-                    add(Triple("Gewicht", "${"%.1f".format(kg)} kg${deltaText ?: ""}", headerFg))
+                    // Der Trend steht in der kleineren Zeile, neben der Zahl wurde er abgeschnitten.
+                    add(Triple("Gewicht$deltaText", "${"%.1f".format(kg)} kg", headerFg))
                 }
             }
             Column(
@@ -772,6 +774,8 @@ internal fun WeightEntryDialog(
     forDate: java.time.LocalDate = java.time.LocalDate.now()
 ) {
     var text by remember { mutableStateOf(currentWeight?.let { "%.1f".format(it) } ?: "") }
+    val kg = ch.nutrisnap.app.domain.InputLimits.parseWeightKg(text)
+    val showError = text.isNotBlank() && kg == null
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -800,6 +804,8 @@ internal fun WeightEntryDialog(
                     value = text,
                     onValueChange = { text = it },
                     label = { Text("Gewicht (kg)") },
+                    isError = showError,
+                    supportingText = if (showError) ({ Text("Bitte 25–400 kg eingeben") }) else null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -807,10 +813,7 @@ internal fun WeightEntryDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                val v = text.replace(',', '.').toFloatOrNull()
-                if (v != null && v > 0f) onConfirm(v)
-            }) { Text("Speichern") }
+            TextButton(enabled = kg != null, onClick = { kg?.let(onConfirm) }) { Text("Speichern") }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
@@ -1054,7 +1057,7 @@ internal fun ManualActivityDialog(
                         value = durationText,
                         onValueChange = { raw ->
                             durationText = raw.filter { it.isDigit() || it == ',' || it == '.' }
-                            val dur = durationText.replace(',', '.').toFloatOrNull() ?: selectedPreset!!.defaultDurationMin
+                            val dur = durationText.toDecimalOrNull() ?: selectedPreset!!.defaultDurationMin
                             val kcal = selectedPreset!!.estimateKcal(weightKg, dur)
                             text = kcal.toInt().toString()
                         },
@@ -1080,8 +1083,8 @@ internal fun ManualActivityDialog(
         },
         confirmButton = {
             TextButton(onClick = {
-                val v = text.replace(',', '.').toFloatOrNull() ?: 0f
-                val dur = durationText.replace(',', '.').toFloatOrNull()
+                val v = text.toDecimalOrNull() ?: 0f
+                val dur = durationText.toDecimalOrNull()
                 onConfirm(v.coerceAtLeast(0f))
             }) { Text("Speichern") }
         },

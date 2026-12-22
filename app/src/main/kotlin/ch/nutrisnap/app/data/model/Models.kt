@@ -185,39 +185,34 @@ val DEFAULT_MEAL_SPLIT: Map<MealType, Float> = mapOf(
     MealType.SNACK to 0.10f
 )
 
-/** Presets analog OpenNutriTracker */
+/** Vorlagen für die Aufteilung des Tagesziels; jede ergibt zusammen 100 %. */
 enum class MealSplitPreset(val label: String, val splits: Map<MealType, Float>) {
-    STANDARD("Standard (3+Snack)", DEFAULT_MEAL_SPLIT),
-    OMAD("OMAD (1 Mahlzeit)", mapOf(
-        MealType.BREAKFAST to 0f, MealType.LUNCH to 0f, MealType.DINNER to 1f, MealType.SNACK to 0f
-    )),
+    STANDARD("Standard", DEFAULT_MEAL_SPLIT),
     TWO_MEAL("2 Mahlzeiten", mapOf(
         MealType.BREAKFAST to 0f, MealType.LUNCH to 0.45f, MealType.DINNER to 0.45f, MealType.SNACK to 0.10f
     )),
     FIVE_SMALL("5 kleine", mapOf(
         MealType.BREAKFAST to 0.20f, MealType.LUNCH to 0.20f, MealType.DINNER to 0.20f, MealType.SNACK to 0.40f
+    )),
+    OMAD("1 Mahlzeit (OMAD)", mapOf(
+        MealType.BREAKFAST to 0f, MealType.LUNCH to 0f, MealType.DINNER to 1f, MealType.SNACK to 0f
     ))
 }
 
-fun parseMealSplit(stored: String?): Map<MealType, Float> {
-    if (stored.isNullOrBlank()) return DEFAULT_MEAL_SPLIT
-    return runCatching {
-        val cleaned = stored.trim().removePrefix("{").removeSuffix("}")
-        val map = mutableMapOf<MealType, Float>()
-        cleaned.split(",").forEach { part ->
-            val kv = part.split(":")
-            if (kv.size == 2) {
-                val key = kv[0].trim().removeSurrounding("\"")
-                val value = kv[1].trim().toFloatOrNull() ?: return@forEach
-                runCatching { MealType.valueOf(key) }.getOrNull()?.let { map[it] = value }
-            }
-        }
-        if (map.isEmpty()) DEFAULT_MEAL_SPLIT else DEFAULT_MEAL_SPLIT + map
-    }.getOrDefault(DEFAULT_MEAL_SPLIT)
+/** Selbst gewählte Aufteilung, z. B. «BREAKFAST:25,LUNCH:35,DINNER:30,SNACK:10»; null = automatisch. */
+fun parseMealSplit(stored: String?): Map<MealType, Float>? {
+    if (stored.isNullOrBlank()) return null
+    val percent = stored.split(",").mapNotNull { part ->
+        val (name, value) = part.split(":").takeIf { it.size == 2 } ?: return@mapNotNull null
+        val meal = MealType.entries.firstOrNull { it.name == name.trim() } ?: return@mapNotNull null
+        value.trim().toIntOrNull()?.takeIf { it in 0..100 }?.let { meal to it }
+    }.toMap()
+    if (percent.size != MealType.entries.size || percent.values.sum() != 100) return null
+    return percent.mapValues { it.value / 100f }
 }
 
-fun mealSplitToJson(split: Map<MealType, Float>): String =
-    MealType.entries.joinToString(",", "{", "}") { "\"${it.name}\":${split[it] ?: 0f}" }
+fun serializeMealSplit(percent: Map<MealType, Int>): String =
+    MealType.entries.joinToString(",") { "${it.name}:${percent[it] ?: 0}" }
 
 fun mealKcalTarget(dailyGoal: Int, meal: MealType, split: Map<MealType, Float>): Int =
     ((split[meal] ?: 0f) * dailyGoal).toInt().coerceAtLeast(0)
@@ -434,6 +429,18 @@ data class Recipe(
         else copy(mealCategory = RecipeCategory.guess(title, ingredients, description).name)
 
     /**
+     * Bessere Kategorie, falls keine gespeichert ist; sonst null. [recheckDessert] prüft zusätzlich
+     * Desserts, die ein früherer Import falsch eingeordnet hat. Das ist eine einmalige Korrektur:
+     * bei jedem Lauf angewendet, macht sie eine von Hand gewählte Kategorie wieder rückgängig.
+     */
+    fun categoryCorrection(recheckDessert: Boolean): RecipeCategory? {
+        val missing = mealCategory.isBlank()
+        if (!missing && !(recheckDessert && category() == RecipeCategory.DESSERT)) return null
+        val guessed = RecipeCategory.guess(title, ingredients, description)
+        return guessed.takeIf { missing || it == RecipeCategory.MAIN || it == RecipeCategory.BREAKFAST }
+    }
+
+    /**
      * Anzeigetitel ohne JSON-Null-Artefakte ("null"/"undefined" von optString).
      * Fallback: erste sinnvolle Zutatenzeile oder „Rezept“.
      */
@@ -470,14 +477,19 @@ private val socialLeadingJunk = listOf(
     Regex("""^pov\s*[:\-]\s*""", RegexOption.IGNORE_CASE),
     Regex("""^(recipe|rezept)\s*(alert|idea)?\s*[:\-!?]+\s*""", RegexOption.IGNORE_CASE),
     // "You found a high-protein …" / "I found the perfect …" – reiner Engagement-Klickbait
-    Regex("""^(you|i)\s+found\s+(a|the|this)\s+""", RegexOption.IGNORE_CASE)
+    Regex("""^(you|i)\s+found\s+(a|the|this)\s+""", RegexOption.IGNORE_CASE),
+    // „@fayn. code XENIA 🤑 in …“ – Creator-Handle + Rabattcode vorne
+    Regex("""^@[\w.]+\s*(code\s+\S+)?[\s\p{So}\p{Cn}:|\-–—]*(in\s+)?""", RegexOption.IGNORE_CASE),
+    // „Zum Rezept ⬇️ Saftig …“ / „Rezept unten 👇“
+    Regex("""^(zum\s+rezept|rezept\s+(unten|in\s+der\s+caption))[\s\p{So}\p{Cn}:!\-–—⬇️👇]*""", RegexOption.IGNORE_CASE)
 )
 private val socialTrailingJunk = listOf(
     Regex("""[!.,\s]*recipe\??\s*(is\s*|it'?s\s*)?(in|at)\s*(the\s*)?(comments?|end|bio|caption)\.?$""", RegexOption.IGNORE_CASE),
     Regex("""[!.,\s]*(full\s*)?recipe\s*(below|down below)\.?$""", RegexOption.IGNORE_CASE),
     Regex("""[!.,\s]*swipe\s*(up|for\s*recipe)?\.?$""", RegexOption.IGNORE_CASE),
     Regex("""[!.,\s]*(follow|save this)\s*(me|for more)?\.?$""", RegexOption.IGNORE_CASE),
-    Regex("""[!.,\s]*link\s*in\s*bio\.?$""", RegexOption.IGNORE_CASE)
+    Regex("""[!.,\s]*link\s*in\s*bio\.?$""", RegexOption.IGNORE_CASE),
+    Regex("""[!.,\s]*rezept\s*(in\s*(der\s*)?(caption|beschreibung|kommentaren)|unten)\.?$""", RegexOption.IGNORE_CASE)
 )
 /** Ganze Titel, die nur Social-Boilerplate sind → Anzeige „Rezept“. */
 private val socialEntireJunk = listOf(

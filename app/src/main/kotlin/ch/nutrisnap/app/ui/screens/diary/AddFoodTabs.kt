@@ -50,6 +50,7 @@ import ch.nutrisnap.app.ui.theme.NutriSpacing
 import java.time.LocalTime
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
+import ch.nutrisnap.app.utils.toDecimalOrNull
 
 /** Pattern-Parsing ist teuer – Formatter einmal pro Datei, nicht pro Rekomposition. */
 
@@ -302,7 +303,7 @@ internal fun AiEstimateTab(
                 vm = vm,
                 food = food,
                 rememberedGrams = null,
-                grams = amountText.replace(',', '.').toFloatOrNull() ?: 0f,
+                grams = amountText.toDecimalOrNull() ?: 0f,
                 onGramsText = { amountText = it }
             )
             Row(
@@ -322,7 +323,7 @@ internal fun AiEstimateTab(
                 MealPicker(selected = selectedMeal) { selectedMeal = it }
             }
 
-            val grams = amountText.replace(',', '.').toFloatOrNull() ?: 0f
+            val grams = amountText.toDecimalOrNull() ?: 0f
             val factor = grams / 100f
             if (grams > 0f) {
                 val kcal = (food.calories ?: 0f) * factor
@@ -368,10 +369,10 @@ internal fun ManualEntryTab(
     var selectedMeal by remember { mutableStateOf(initialMeal ?: defaultMealForNow()) }
     var manualWarning by remember { mutableStateOf<String?>(null) }
 
-    val kcal    = kcalText.toFloatOrNull() ?: 0f
-    val protein = proteinText.toFloatOrNull() ?: 0f
-    val carbs   = carbsText.toFloatOrNull() ?: 0f
-    val fat     = fatText.toFloatOrNull() ?: 0f
+    val kcal    = kcalText.toDecimalOrNull() ?: 0f
+    val protein = proteinText.toDecimalOrNull() ?: 0f
+    val carbs   = carbsText.toDecimalOrNull() ?: 0f
+    val fat     = fatText.toDecimalOrNull() ?: 0f
     val isValid = name.isNotBlank() && kcal > 0f
 
     Column(verticalArrangement = Arrangement.spacedBy(NutriSpacing.md)) {
@@ -412,7 +413,7 @@ internal fun ManualEntryTab(
             )
             OutlinedTextField(
                 value = carbsText, onValueChange = { carbsText = it },
-                label = { Text("Kohlenhydrate g") },
+                label = { Text("KH g") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.weight(1f),
                 singleLine = true,
@@ -601,7 +602,7 @@ internal fun CorrectNutritionDialog(
         if (it == it.toInt().toFloat()) it.toInt().toString() else it.toString()
     } ?: ""
     // Komma-Eingabe (de-CH) muss genauso akzeptiert werden wie der Punkt.
-    fun num(t: String): Float? = t.trim().replace(',', '.').toFloatOrNull()
+    fun num(t: String): Float? = t.toDecimalOrNull()
 
     var name   by remember { mutableStateOf(food.name) }
     var kcal   by remember { mutableStateOf(show(food.calories)) }

@@ -1,18 +1,18 @@
 package ch.nutrisnap.app.data.repository
 
+import ch.nutrisnap.app.domain.FIBER_GOAL_G_DOMAIN
 import ch.nutrisnap.app.domain.FudCalorieCalculator
 
 import ch.nutrisnap.app.data.db.NutriDatabase
+import ch.nutrisnap.app.data.db.entity.SyncEntity
+import ch.nutrisnap.app.data.db.entity.SyncOperation
 import ch.nutrisnap.app.data.db.toDomain
 import ch.nutrisnap.app.data.db.toEntity
 import ch.nutrisnap.app.data.supabase.SupabaseSync
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Biologisches Geschlecht für die BMR-Berechnung (Mifflin-St-Jeor braucht den Unterschied). */
@@ -25,7 +25,7 @@ enum class Sex { MALE, FEMALE, UNSPECIFIED }
  */
 enum class FitnessGoal(val label: String, val emoji: String, val desc: String) {
     LOSE_WEIGHT("Abnehmen",         "\uD83D\uDD25", "–0,5 kg/Woche · Fud-Formel"),
-    MAINTAIN(   "Halten",           "\u2696\uFE0F", "TDEE · Fett 0,6 g/kg · Rest KH"),
+    MAINTAIN(   "Halten",           "\u2696\uFE0F", "Verbrauch halten · Rest KH"),
     BUILD_MUSCLE("Muskeln",         "\uD83D\uDCAA", "+0,25 kg/Woche · hohes Protein"),
     GAIN_WEIGHT( "Zunehmen",        "\uD83D\uDCC8", "+0,5 kg/Woche"),
     SPORT(       "Sport & Leistung","\uD83C\uDFC3", "TDEE halten · Aktivität entscheidet");
@@ -62,8 +62,16 @@ data class UserProfile(
     val targetWeightKg:      Float?  = null,
     /** null = kein eigenes Wochenziel gesetzt, Standard 0.5 kg/Woche wird verwendet. */
     val weeklyTargetLossKg:  Float?  = null,
-    /** ISO-Datum (yyyy-MM-dd) der zuletzt berechneten Prognose, für "X Tage früher/später". */
-    val lastPrognosisDateStr: String? = null
+    /** Unbenutzt; die Spalte bleibt nur, weil ihr Entfernen eine Migration bräuchte. */
+    val lastPrognosisDateStr: String? = null,
+    /** Körperfett in %; gesetzt, rechnet der Grundumsatz nach Katch-McArdle. Nur lokal. */
+    val bodyFatPercent: Float? = null,
+    /** Tagesziel Ballaststoffe in g. Nur lokal. */
+    val fiberGoalG: Float = FIBER_GOAL_G_DOMAIN,
+    /** Von Hand festgelegte Ziele, die die Neuberechnung nicht überschreibt. Nur lokal. */
+    val calorieGoalFixed: Boolean = false,
+    val proteinGoalFixed: Boolean = false,
+    val fatGoalFixed: Boolean = false
 ) {
     /**
      * Mifflin-St-Jeor. Der Geschlechts-Term macht bis zu ~166 kcal Unterschied
@@ -83,8 +91,10 @@ data class UserProfile(
 
     fun computedBmr(): Double? {
         val age = effectiveAgeYears
+        // Gleiche Wahl der Formel wie FudCalorieCalculator.compute
+        val bodyFat = bodyFatPercent?.takeIf { it > 0f }
         if (weightKg <= 0f || heightCm <= 0 || age <= 0) return null
-        // Identisch zu FudCalorieCalculator.bmrMifflin
+        if (bodyFat != null) return FudCalorieCalculator.bmrKatch(weightKg, bodyFat)
         return FudCalorieCalculator.bmrMifflin(weightKg, heightCm, age, sex)
     }
 
@@ -92,11 +102,6 @@ data class UserProfile(
 }
 
 class UserProfileRepository(private val db: NutriDatabase) {
-    private val syncScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private fun pushSafely(block: suspend () -> Unit) {
-        syncScope.launch { runCatching { block() } }
-    }
-
     /**
      * Live-reactive: emits again whenever the profile row changes (e.g. after Settings
      * saves a new calorie/macro goal), so every screen combining this Flow (Home, Diary,
@@ -108,14 +113,17 @@ class UserProfileRepository(private val db: NutriDatabase) {
         db.userProfileDao().observe().map { it?.toDomain() ?: UserProfile() }.flowOn(Dispatchers.IO)
 
     suspend fun update(profile: UserProfile) = withContext(Dispatchers.IO) {
-        db.userProfileDao().upsert(profile.toEntity())
-        pushSafely {
-            SupabaseSync.upsertUserProfile(
-                weightKg = profile.weightKg, heightCm = profile.heightCm, ageYears = profile.ageYears,
-                dailyCalorieGoal = profile.dailyCalorieGoal, proteinGoalG = profile.proteinGoalG,
-                carbsGoalG = profile.carbsGoalG, fatGoalG = profile.fatGoalG,
-                activityFactor = profile.activityFactor, sex = profile.sex.name
-            )
+        val dao = db.userProfileDao()
+        dao.upsert(profile.toEntity())
+        // Über die Outbox: Ohne Netz geändert, ging die Änderung sonst verloren, sobald der
+        // nächste Pull den alten Cloud-Stand holte.
+        pushSafely(SyncEntity.PROFILE, SyncOperation.UPSERT, PROFILE_ROW_ID) {
+            dao.get()?.let { SupabaseSync.upsertUserProfile(it) }
         }
+    }
+
+    private companion object {
+        /** Es gibt nur diese eine Zeile, siehe [ch.nutrisnap.app.data.db.UserProfileDao]. */
+        const val PROFILE_ROW_ID = "1"
     }
 }

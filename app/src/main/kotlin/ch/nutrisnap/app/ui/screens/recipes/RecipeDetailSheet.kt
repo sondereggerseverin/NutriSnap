@@ -1,5 +1,6 @@
 package ch.nutrisnap.app.ui.screens.recipes
 
+import ch.nutrisnap.app.utils.toDecimalOrNull
 import ch.nutrisnap.app.ui.theme.NutriFont
 import android.content.Intent
 import android.net.Uri
@@ -109,11 +110,12 @@ fun RecipeDetailSheet(
     }
     ModalBottomSheet(
         onDismissRequest = { requestDismiss() },
-        sheetState = sheetState,
-        modifier = Modifier.fillMaxHeight(0.94f)
+        sheetState = sheetState
     ) {
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            // Die Höhe gehört an den Inhalt. Am Blatt selbst schob sie es nach oben: Es begann in der
+            // Statusleiste, und unten schaute die Navigationsleiste hervor.
+            modifier = Modifier.fillMaxWidth().fillMaxHeight(0.94f),
             contentPadding = PaddingValues(bottom = 32.dp, start = 16.dp, end = 16.dp)
         ) {
             // ── Kompakter Kopf: Bild + Titel + Meta + 1-Zeilen-Makros ─────────
@@ -836,7 +838,7 @@ fun RecipeDetailSheet(
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedButton(
                                     onClick = {
-                                        val v = cookedText.replace(',', '.').toFloatOrNull()
+                                        val v = cookedText.toDecimalOrNull()
                                         onUpdateCookedWeight(v?.takeIf { it > 0f })
                                     },
                                     modifier = Modifier.weight(1f)
@@ -1019,7 +1021,7 @@ internal fun NutritionAnalysisCard(
                             TextButton(onClick = onVerify, contentPadding = PaddingValues(2.dp), colors = onContainerButtonColors) {
                                 Icon(Icons.Default.QrCodeScanner, null, Modifier.size(13.dp))
                                 Spacer(Modifier.width(2.dp))
-                                Text("Verify", fontSize = NutriFont.Caption)
+                                Text("Prüfen", fontSize = NutriFont.Caption)
                             }
                         }
                         TextButton(onClick = onAnalyze, contentPadding = PaddingValues(2.dp), colors = onContainerButtonColors) {
@@ -1155,7 +1157,7 @@ internal fun NutrientSummaryStrip(recipe: Recipe) {
     ) {
         Text(
             "1 Portion enthält: ${parts.joinToString(", ")}",
-            fontSize = 12.5.sp,
+            fontSize = NutriFont.Small,
             lineHeight = 17.sp,
             fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -1,5 +1,6 @@
 package ch.nutrisnap.app.ui.screens.recipes
 
+import ch.nutrisnap.app.utils.toDecimalOrNull
 import ch.nutrisnap.app.ui.theme.NutriFont
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -394,7 +395,7 @@ private fun InventoryEditDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    val qty = qtyText.replace(',', '.').toFloatOrNull() ?: 1f
+                    val qty = qtyText.toDecimalOrNull() ?: 1f
                     if (name.isNotBlank()) {
                         onSave(name.trim(), qty, unit.ifBlank { "Stk" }, notes, location, expiryParsed)
                     }

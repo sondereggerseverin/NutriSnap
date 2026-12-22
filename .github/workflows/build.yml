@@ -7,6 +7,11 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+# Pro Branch nur ein Lauf gleichzeitig. Auf main wird nie abgebrochen (jeder Stand soll
+# ein Ergebnis haben), in PRs ersetzt ein neuer Push den alten Lauf.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -25,7 +30,9 @@ jobs:
           cache-cleanup: on-success
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
-      - name: Unit Tests
+      # Ein Aufruf für alles: Dem früheren Lint-Schritt fehlten die Schlüssel, dadurch änderte sich
+      # BuildConfig zweimal und der gesamte Code wurde pro Lauf dreimal übersetzt.
+      - name: Tests, Lint und APK
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           GROK_API_KEY: ${{ secrets.GROK_API_KEY }}
@@ -38,21 +45,7 @@ jobs:
           NUTRITIONIX_API_KEY: ${{ secrets.NUTRITIONIX_API_KEY }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-        run: ./gradlew testDebugUnitTest --stacktrace 2>&1 | tee test_output.log; exit ${PIPESTATUS[0]}
-      - name: Build Debug APK
-        env:
-          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          GROK_API_KEY: ${{ secrets.GROK_API_KEY }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          ZENMUX_API_KEY: ${{ secrets.ZENMUX_API_KEY }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          USDA_API_KEY: ${{ secrets.USDA_API_KEY }}
-          NUTRITIONIX_APP_ID: ${{ secrets.NUTRITIONIX_APP_ID }}
-          NUTRITIONIX_API_KEY: ${{ secrets.NUTRITIONIX_API_KEY }}
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-        run: ./gradlew assembleDebug --stacktrace 2>&1 | tee build_output.log; exit ${PIPESTATUS[0]}
+        run: ./gradlew testDebugUnitTest lintDebug assembleDebug --continue --stacktrace 2>&1 | tee build_output.log; exit ${PIPESTATUS[0]}
       - name: Sign APK with stable keystore
         if: success()
         env:
@@ -66,8 +59,9 @@ jobs:
             --ks-key-alias nutrisnap-debug \
             $UNSIGNED
           echo "APK signed with stable keystore"
+          echo "**APK:** $(( $(stat -c %s $UNSIGNED) / 1000000 )) MB" >> "$GITHUB_STEP_SUMMARY"
       - name: Upload errors to repo
-        if: failure()
+        if: failure() && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
@@ -85,7 +79,7 @@ jobs:
               'cannot find', 'FAILED', 'unresolved', 'not found',
               'None of the following', 'Overload resolution', 'Type mismatch',
               'Val cannot be reassigned', 'Expecting', 'Compilation error',
-              'is not defined', 'is not a member'
+              'is not defined', 'is not a member', 'Error: '
           ]
 
           def read_log(path):
@@ -95,14 +89,7 @@ jobs:
               except FileNotFoundError:
                   return None
 
-          # WICHTIG: nicht nur build_output.log lesen. Wenn "Unit Tests" fehlschlaegt,
-          # wird "Build Debug APK" uebersprungen und build_output.log existiert nie -
-          # dann wuerde dieses Skript sonst mit FileNotFoundError abstuerzen, bevor
-          # es committen kann, und build_errors.txt bliebe auf einem alten Stand haengen.
-          sources = [
-              ('Unit Tests (test_output.log)', 'test_output.log'),
-              ('Build Debug APK (build_output.log)', 'build_output.log'),
-          ]
+          sources = [('Tests, Lint und APK (build_output.log)', 'build_output.log')]
 
           parts = [f"# Build errors - run {run_num}\n\n"]
           any_log_found = False
@@ -164,8 +151,10 @@ jobs:
                   print(f"Upload fehlgeschlagen ({e.code}):", body)
                   break
           PYEOF
+      # Nur main: PR-Läufe überschrieben sonst den Release «debug-latest» mit ihrem
+      # eigenen Stand, und das installierte APK passte nicht mehr zu main.
       - name: Publish APK + log via GitHub Release
-        if: success()
+        if: success() && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -179,7 +168,7 @@ jobs:
             app/build/outputs/apk/debug/app-debug.apk \
             build_output.log
       - name: Clear stale build_errors.txt after green run
-        if: success()
+        if: success() && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}

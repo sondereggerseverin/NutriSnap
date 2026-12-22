@@ -5,17 +5,16 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import ch.nutrisnap.app.data.db.NutriDatabase
 import ch.nutrisnap.app.data.model.HealthConnectCache
+import ch.nutrisnap.app.data.repository.DailyTargetRepository
 import ch.nutrisnap.app.data.repository.HealthConnectRepository
 import ch.nutrisnap.app.data.repository.UserProfileRepository
 import ch.nutrisnap.app.data.supabase.SupabaseSync
 import ch.nutrisnap.app.domain.AdaptiveCalorieTarget
-import ch.nutrisnap.app.domain.AdaptiveTdeeCalculator
 import ch.nutrisnap.app.health.HealthConnectManager
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 
 data class HealthConnectUiState(
     val todayData: HealthConnectCache? = null,
@@ -43,20 +42,16 @@ class HealthConnectViewModel(app: Application) : AndroidViewModel(app) {
     private val profileRepo = UserProfileRepository(db)
     private val repository = HealthConnectRepository(manager, db.healthConnectDao(), profileRepo)
 
+    private val prefs = app.getSharedPreferences("health_connect", Application.MODE_PRIVATE)
+
     private val _uiState = MutableStateFlow(HealthConnectUiState())
     val uiState: StateFlow<HealthConnectUiState> = _uiState.asStateFlow()
 
-    /**
-     * Kalorienziel = TDEE aus dem Nutzerprofil (BMR * activityFactor).
-     * Der activityFactor (z.B. 1.55 = "moderat aktiv") bildet die durchschnittliche
-     * Aktivität bereits ab. Health-Connect-Aktivkalorien NICHT zusätzlich addieren,
-     * sonst wird Aktivität doppelt gezählt (Bug: vorher 2000 + 100% HC-Aktivkalorien).
-     * Fallback auf das manuell gesetzte dailyCalorieGoal, falls TDEE nicht berechenbar ist
-     * (fehlende Gewicht/Größe/Alter-Angaben).
-     */
-    val adjustedCalorieGoal: StateFlow<Int> = profileRepo.get().map { profile ->
-        (profile.computedTdee() ?: profile.dailyCalorieGoal.toDouble()).toInt()
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 2000)
+    /** Tagesziel wie auf Start und im Tagebuch. */
+    private val todayTarget = DailyTargetRepository(app, db).observe(LocalDate.now())
+
+    val adjustedCalorieGoal: StateFlow<Int> = todayTarget.map { it.kcal }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 2000)
 
     /** Weekly stats computed from the last 30 days of data */
     val weeklyStats: StateFlow<WeeklyStats?> = repository.getLast30Days()
@@ -91,41 +86,9 @@ class HealthConnectViewModel(app: Application) : AndroidViewModel(app) {
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
-    /**
-     * Adaptive daily calorie target: uses the real weight+intake trend over the last
-     * ~14 days when there's enough data (see AdaptiveTdeeCalculator.MIN_TREND_DAYS),
-     * falling back to the BMR*activityFactor formula otherwise. Adds a damped
-     * adjustment for how today's Health Connect / Samsung Health active calories
-     * compare to the recent average, so a big training day (like a long ride or hike)
-     * unlocks extra food without blowing the week's average deficit.
-     */
-    val adaptiveDailyTarget: StateFlow<AdaptiveCalorieTarget?> = combine(
-        profileRepo.get(),
-        repository.getLast30Days(),
-        weeklyStats
-    ) { profile, last30Days, weekly ->
-        val fromDate = LocalDate.now().minusDays(13).format(DateTimeFormatter.ISO_LOCAL_DATE)
-        val diarySummaries = runCatching { db.diaryDao().getWeeklySummary(fromDate).firstOrNull() }
-            .getOrNull() ?: emptyList()
-
-        val weightByDate = last30Days
-            .mapNotNull { p -> p.weightKg?.let { w -> p.date to w.toFloat() } }
-            .toMap()
-        val intakeByDate = diarySummaries
-            .filter { it.calories > 0f }
-            .mapNotNull { s -> runCatching { LocalDate.parse(s.dateStr) }.getOrNull()?.let { d -> d to s.calories } }
-            .toMap()
-
-        val trendTdee = AdaptiveTdeeCalculator.computeTrendTdee(weightByDate, intakeByDate)
-        val todayActiveKcal = last30Days.find { it.date == LocalDate.now() }?.activeCaloriesKcal
-
-        AdaptiveTdeeCalculator.computeDailyTarget(
-            trend = trendTdee,
-            formulaTdee = profile.computedTdee(),
-            todayActiveKcal = todayActiveKcal,
-            avgActiveKcal = weekly?.avgActiveKcal
-        )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+    /** Rechenweg zum Tagesziel; null bei fixem Ziel oder unvollständigem Profil. */
+    val adaptiveDailyTarget: StateFlow<AdaptiveCalorieTarget?> = todayTarget.map { it.adaptive }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     init {
         val available = HealthConnectManager.isAvailable(app)
@@ -188,14 +151,8 @@ class HealthConnectViewModel(app: Application) : AndroidViewModel(app) {
      */
     private fun pushHealthDaily(cache: HealthConnectCache) {
         viewModelScope.launch {
-            runCatching {
-                SupabaseSync.upsertHealthDaily(
-                    dateStr = cache.date.format(DateTimeFormatter.ISO_LOCAL_DATE),
-                    activeCaloriesKcal = cache.activeCaloriesKcal,
-                    steps = cache.steps,
-                    weightKg = cache.weightKg
-                )
-            }.onFailure { android.util.Log.w("HealthConnect", "Push health_daily fehlgeschlagen: ${it.message}") }
+            runCatching { SupabaseSync.upsertHealthDaily(listOf(cache)) }
+                .onFailure { android.util.Log.w("HealthConnect", "Push health_daily fehlgeschlagen: ${it.message}") }
         }
     }
 
@@ -203,25 +160,26 @@ class HealthConnectViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             runCatching {
                 val days = repository.getLast30Days().firstOrNull().orEmpty()
-                for (d in days) {
-                    if (d.activeCaloriesKcal != null || d.steps > 0 || d.weightKg != null) {
-                        SupabaseSync.upsertHealthDaily(
-                            dateStr = d.date.format(DateTimeFormatter.ISO_LOCAL_DATE),
-                            activeCaloriesKcal = d.activeCaloriesKcal,
-                            steps = d.steps,
-                            weightKg = d.weightKg
-                        )
-                    }
-                }
+                    .filter { it.activeCaloriesKcal != null || it.steps > 0 || it.weightKg != null }
+                if (days.isNotEmpty()) SupabaseSync.upsertHealthDaily(days)
             }.onFailure { android.util.Log.w("HealthConnect", "Push historical health_daily fehlgeschlagen: ${it.message}") }
         }
     }
 
+    /**
+     * Ein halbes Jahr nur einmal am Tag: Tage ganz ohne Uhr-Daten würden sonst bei jedem Start
+     * einzeln neu abgefragt. Dazwischen genügen die letzten Tage, für die noch Werte nachkommen.
+     */
     fun syncHistorical() {
         viewModelScope.launch {
             _uiState.update { it.copy(isHistoricalSyncing = true) }
-            repository.syncHistorical(180)
-                .onSuccess { pushHistoricalHealthDaily() }
+            val today = LocalDate.now().toString()
+            val scanned = prefs.getString(KEY_HISTORY_SCANNED, null) == today
+            repository.syncHistorical(if (scanned) HealthConnectRepository.RECENT_REFRESH_DAYS else HISTORY_DAYS)
+                .onSuccess {
+                    prefs.edit().putString(KEY_HISTORY_SCANNED, today).apply()
+                    pushHistoricalHealthDaily()
+                }
                 .onFailure { err ->
                     // Historical sync errors are silent (non-blocking)
                     android.util.Log.w("HealthConnect", "Historical sync failed: ${err.message}")
@@ -237,6 +195,8 @@ class HealthConnectViewModel(app: Application) : AndroidViewModel(app) {
             _uiState.update { it.copy(hasPermission = hasPerm) }
             if (hasPerm) {
                 syncNow()
+                // Vielleicht ist jetzt mehr freigegeben als beim letzten Durchlauf von heute.
+                prefs.edit().remove(KEY_HISTORY_SCANNED).apply()
                 syncHistorical()
             }
         }
@@ -247,5 +207,10 @@ class HealthConnectViewModel(app: Application) : AndroidViewModel(app) {
             _uiState.update { it.copy(syncError = null) }
             checkPermissionsAndSync()
         }
+    }
+
+    private companion object {
+        const val HISTORY_DAYS = 180
+        const val KEY_HISTORY_SCANNED = "history_scanned_on"
     }
 }

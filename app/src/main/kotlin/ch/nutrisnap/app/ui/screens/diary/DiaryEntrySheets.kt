@@ -1,5 +1,7 @@
 package ch.nutrisnap.app.ui.screens.diary
 
+import ch.nutrisnap.app.utils.toInputText
+import ch.nutrisnap.app.utils.toDecimalOrNull
 import ch.nutrisnap.app.ui.theme.NutriFont
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
@@ -287,10 +289,12 @@ internal fun EntryDetailSheet(
                 // Gramm direkt hier korrigierbar: vorher führte der Weg über den Stift
                 // und einen eigenen Dialog, also drei Schritte für eine Zahl.
                 var amountText by remember(entry.id, entry.amountGrams) {
-                    mutableStateOf(entry.amountGrams.toInt().toString())
+                    mutableStateOf(entry.amountGrams.toInputText())
                 }
-                val parsed = amountText.replace(',', '.').toFloatOrNull()
-                val changed = parsed != null && parsed > 0f && parsed != entry.amountGrams
+                val parsed = amountText.toDecimalOrNull()
+                // Gegen die Anzeige vergleichen: «62» statt 62,5 galt sonst schon als Änderung.
+                val changed = parsed != null && parsed > 0f &&
+                    parsed != entry.amountGrams.toInputText().toDecimalOrNull()
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
                         value = amountText,

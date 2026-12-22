@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import ch.nutrisnap.app.data.db.NutriDatabase
+import ch.nutrisnap.app.data.repository.DailyTargetRepository
 import ch.nutrisnap.app.data.repository.DiaryRepository
 import ch.nutrisnap.app.data.repository.UserProfileRepository
 import ch.nutrisnap.app.data.repository.WeightRepository
@@ -40,8 +41,12 @@ import java.time.LocalDate
 
 enum class ChatRole { USER, ASSISTANT }
 
+private val nextMessageId = java.util.concurrent.atomic.AtomicLong()
+
 data class ChatMessage(
-    val id: Long = System.currentTimeMillis(),
+    /** Fortlaufend, nicht die Uhrzeit: Kam die Antwort sofort (kein Netz), trugen Frage und Antwort
+     *  dieselbe Millisekunde, und der Coach stürzte ab. */
+    val id: Long = nextMessageId.getAndIncrement(),
     val role: ChatRole,
     val content: String,
     val timestamp: Long = System.currentTimeMillis()
@@ -51,6 +56,7 @@ class DataChatRepository(
     private val diaryRepository: DiaryRepository,
     private val weightRepository: WeightRepository,
     private val userProfileRepository: UserProfileRepository,
+    private val targetRepository: DailyTargetRepository,
     private val recipeDao: ch.nutrisnap.app.data.db.RecipeDao? = null,
     private val frozenMealDao: ch.nutrisnap.app.data.db.FrozenMealDao? = null,
     private val waterDao: ch.nutrisnap.app.data.db.WaterDao? = null
@@ -95,9 +101,9 @@ Nutze ausschließlich die Zahlen aus dem Kontext oben.
         val todayCarbs = todayEntries.sumOf { it.carbs.toDouble() }
         val todayFat = todayEntries.sumOf { it.fat.toDouble() }
 
-        // Gleiches statisches Tagesziel wie überall sonst, wenn kein adaptives Ziel
-        // berechnet werden kann (siehe RecipeBudgetScaler für die volle adaptive Variante).
-        val goalKcal = profile.dailyCalorieGoal
+        val weekTargets = targetRepository.forRange(today.minusDays(6), today)
+        val todayTarget = weekTargets.getValue(today)
+        val goalKcal = todayTarget.kcal
 
         val weekFrom = today.minusDays(6)
         val weeklyHistory = diaryRepository.getSummaryBetween(weekFrom, today).first()
@@ -106,19 +112,21 @@ Nutze ausschließlich die Zahlen aus dem Kontext oben.
 
         val weeklyAvg = weeklyHistory.map { it.calories.toDouble() }.let { if (it.isEmpty()) 0.0 else it.average() }
         val monthlyAvg = monthlyHistory.map { it.calories.toDouble() }.let { if (it.isEmpty()) 0.0 else it.average() }
-        val weeklyBalances = weeklyHistory.map { it.calories - goalKcal }
+        val weeklyBalances = weeklyHistory.map {
+            it.calories - (weekTargets[LocalDate.parse(it.dateStr)]?.kcal ?: goalKcal)
+        }
         val overDays = weeklyBalances.count { it > 100 }
         val underDays = weeklyBalances.count { it < -100 }
 
         val lastWeight = weightRepository.getLatest()?.weightKg
 
-        val goalP = profile.proteinGoalG
-        val goalC = profile.carbsGoalG
-        val goalF = profile.fatGoalG
+        val goalP = todayTarget.proteinG
+        val goalC = todayTarget.carbsG
+        val goalF = todayTarget.fatG
         val remainKcal = (goalKcal - todayKcal).toInt()
-        val remainP = goalP?.let { (it - todayProtein).toInt() }
-        val remainC = goalC?.let { (it - todayCarbs).toInt() }
-        val remainF = goalF?.let { (it - todayFat).toInt() }
+        val remainP = goalP.let { (it - todayProtein).toInt() }
+        val remainC = goalC.let { (it - todayCarbs).toInt() }
+        val remainF = goalF.let { (it - todayFat).toInt() }
 
         val mealLines = todayEntries
             .groupBy { it.mealType }
@@ -172,9 +180,9 @@ Rest-Makros und passende Rezepte nennen.
 
 HEUTE (${today}):
 - Gegessen: ${todayKcal.toInt()} kcal (Ziel: $goalKcal kcal, noch ${remainKcal} kcal)
-- Protein: ${todayProtein.toInt()}g${goalP?.let { " / ${it.toInt()}g (noch ${remainP}g)" } ?: ""}
-- Carbs: ${todayCarbs.toInt()}g${goalC?.let { " / ${it.toInt()}g (noch ${remainC}g)" } ?: ""}
-- Fett: ${todayFat.toInt()}g${goalF?.let { " / ${it.toInt()}g (noch ${remainF}g)" } ?: ""}
+- Protein: ${todayProtein.toInt()}g${goalP.let { " / ${it.toInt()}g (noch ${remainP}g)" }}
+- Carbs: ${todayCarbs.toInt()}g${goalC.let { " / ${it.toInt()}g (noch ${remainC}g)" }}
+- Fett: ${todayFat.toInt()}g${goalF.let { " / ${it.toInt()}g (noch ${remainF}g)" }}
 - Ballaststoffe: ${todayFiber.toInt()}g (Richtwert ≥30g)
 - Wasser: ${waterMl} ml
 
@@ -210,6 +218,7 @@ class DataChatViewModel(app: Application) : AndroidViewModel(app) {
         diaryRepo,
         WeightRepository(db),
         UserProfileRepository(db),
+        DailyTargetRepository(app, db),
         recipeDao = db.recipeDao(),
         frozenMealDao = db.frozenMealDao(),
         waterDao = db.waterDao()

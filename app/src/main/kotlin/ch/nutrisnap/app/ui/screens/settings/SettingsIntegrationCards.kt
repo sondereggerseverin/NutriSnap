@@ -296,7 +296,8 @@ private fun ThemeCard(
             containerColor = if (isSelected) theme.primary.copy(alpha = 0.18f) else scheme.surfaceVariant.copy(alpha = 0.45f)
         ),
         border = if (isSelected) BorderStroke(2.dp, theme.primary) else BorderStroke(1.dp, scheme.outline.copy(alpha = 0.5f)),
-        elevation = CardDefaults.cardElevation(if (isSelected) 2.dp else 0.dp)
+        // Kein Schatten: Er schiene durch die halbtransparente Fläche der gewählten Kachel.
+        elevation = CardDefaults.cardElevation(0.dp)
     ) {
         Column(
             Modifier
@@ -344,22 +345,29 @@ internal fun GoalPrognosisPreview(
     ) {
         Column(Modifier.padding(NutriSpacing.md)) {
             Text(
-                if (p.isOnTrack) "Im Plan" else "Vom Plan abgewichen",
+                when {
+                    p.isOnTrack -> "Im Plan"
+                    p.isStalled -> "Noch keine Bewegung Richtung Ziel"
+                    else -> "Vom Plan abgewichen"
+                },
                 fontWeight = FontWeight.SemiBold,
                 fontSize = NutriFont.Body
             )
             Text(
-                "Ziel voraussichtlich erreicht am ${p.estimatedGoalDate} (in ${p.daysRemaining} Tagen)",
+                "${if (p.isStalled) "Mit deinem Wunschtempo erreicht" else "Voraussichtlich erreicht"} am " +
+                    p.estimatedGoalDate.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy")) +
+                    " (in ${p.daysRemaining} Tagen)",
                 fontSize = NutriFont.Small
             )
             Text(
-                "Aktuelles Tempo: ${String.format("%.2f", p.actualWeeklyRateKg)} kg/Woche · Ziel: ${String.format("%.2f", p.targetWeeklyRateKg)} kg/Woche",
+                "Aktuelles Tempo: ${String.format("%+.2f", p.actualWeeklyRateKg)} kg/Woche · Ziel: ${String.format("%+.2f", p.targetWeeklyRateKg)} kg/Woche",
                 fontSize = NutriFont.Caption,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             if (!p.isOnTrack && p.suggestedKcalAdjustment != 0) {
                 Text(
-                    "Empfehlung: Tagesziel um ${p.suggestedKcalAdjustment} kcal anpassen",
+                    "Fürs Wunschtempo: rund ${kotlin.math.abs(p.suggestedKcalAdjustment)} kcal " +
+                        (if (p.suggestedKcalAdjustment > 0) "mehr" else "weniger") + " pro Tag",
                     fontSize = NutriFont.Caption,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

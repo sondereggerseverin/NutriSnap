@@ -30,6 +30,12 @@ interface CustomFoodDao {
     @Query("SELECT * FROM custom_foods")
     suspend fun getAllOnce(): List<CustomFoodItem>
 
+    @Query("SELECT id FROM custom_foods")
+    suspend fun getAllIds(): List<Long>
+
+    @Query("SELECT * FROM custom_foods WHERE id IN (:ids)")
+    suspend fun getByIds(ids: List<Long>): List<CustomFoodItem>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(item: CustomFoodItem): Long
 
