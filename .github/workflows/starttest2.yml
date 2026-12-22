@@ -64,7 +64,7 @@ jobs:
       - name: Testen
         run: |
           export PATH=$ANDROID_HOME/platform-tools:$PATH; cat apk/*/stand.txt
-          true # läuft im anderen Zweig
+          python3 starttest/affe.py apk/alt/app-debug.apk apk/neu/app-debug.apk
       - name: Ergebnis ablegen
         if: always()
         run: |
