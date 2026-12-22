@@ -1,5 +1,6 @@
 package ch.nutrisnap.app.data.repository
 
+import ch.nutrisnap.app.domain.FIBER_GOAL_G_DOMAIN
 import ch.nutrisnap.app.domain.FudCalorieCalculator
 
 import ch.nutrisnap.app.data.db.NutriDatabase
@@ -25,7 +26,7 @@ enum class Sex { MALE, FEMALE, UNSPECIFIED }
  */
 enum class FitnessGoal(val label: String, val emoji: String, val desc: String) {
     LOSE_WEIGHT("Abnehmen",         "\uD83D\uDD25", "–0,5 kg/Woche · Fud-Formel"),
-    MAINTAIN(   "Halten",           "\u2696\uFE0F", "TDEE · Fett 0,6 g/kg · Rest KH"),
+    MAINTAIN(   "Halten",           "\u2696\uFE0F", "Verbrauch halten · Rest KH"),
     BUILD_MUSCLE("Muskeln",         "\uD83D\uDCAA", "+0,25 kg/Woche · hohes Protein"),
     GAIN_WEIGHT( "Zunehmen",        "\uD83D\uDCC8", "+0,5 kg/Woche"),
     SPORT(       "Sport & Leistung","\uD83C\uDFC3", "TDEE halten · Aktivität entscheidet");
@@ -63,7 +64,15 @@ data class UserProfile(
     /** null = kein eigenes Wochenziel gesetzt, Standard 0.5 kg/Woche wird verwendet. */
     val weeklyTargetLossKg:  Float?  = null,
     /** ISO-Datum (yyyy-MM-dd) der zuletzt berechneten Prognose, für "X Tage früher/später". */
-    val lastPrognosisDateStr: String? = null
+    val lastPrognosisDateStr: String? = null,
+    /** Körperfett in %; gesetzt, rechnet der Grundumsatz nach Katch-McArdle. Nur lokal. */
+    val bodyFatPercent: Float? = null,
+    /** Tagesziel Ballaststoffe in g. Nur lokal. */
+    val fiberGoalG: Float = FIBER_GOAL_G_DOMAIN,
+    /** Von Hand festgelegte Ziele, die die Neuberechnung nicht überschreibt. Nur lokal. */
+    val calorieGoalFixed: Boolean = false,
+    val proteinGoalFixed: Boolean = false,
+    val fatGoalFixed: Boolean = false
 ) {
     /**
      * Mifflin-St-Jeor. Der Geschlechts-Term macht bis zu ~166 kcal Unterschied
@@ -83,8 +92,10 @@ data class UserProfile(
 
     fun computedBmr(): Double? {
         val age = effectiveAgeYears
+        // Gleiche Wahl der Formel wie FudCalorieCalculator.compute
+        val bodyFat = bodyFatPercent?.takeIf { it > 0f }
         if (weightKg <= 0f || heightCm <= 0 || age <= 0) return null
-        // Identisch zu FudCalorieCalculator.bmrMifflin
+        if (bodyFat != null) return FudCalorieCalculator.bmrKatch(weightKg, bodyFat)
         return FudCalorieCalculator.bmrMifflin(weightKg, heightCm, age, sex)
     }
 

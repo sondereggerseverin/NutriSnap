@@ -1,6 +1,7 @@
 package ch.nutrisnap.app.domain
 
 import ch.nutrisnap.app.data.repository.Sex
+import ch.nutrisnap.app.data.repository.UserProfile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -68,7 +69,7 @@ class FudCalorieCalculatorTest {
         assertEquals(2759, g.tdee)
         assertEquals(2759, g.calories)
         assertEquals(144f, g.proteinG, 0.01f) // 1.8 g/kg
-        assertEquals(48f, g.fatG, 0.01f)      // 0.6 g/kg
+        assertEquals(64f, g.fatG, 0.01f)      // 0.8 g/kg
     }
 
     @Test
@@ -89,5 +90,39 @@ class FudCalorieCalculatorTest {
         assertEquals("Mässig aktiv", FudCalorieCalculator.nearestActivity(1.5f).labelDe)
         assertEquals("Sitzend", FudCalorieCalculator.nearestActivity(1.0f).labelDe)
         assertEquals("Extrem aktiv", FudCalorieCalculator.nearestActivity(3.0f).labelDe)
+    }
+
+    @Test
+    fun `Fett liegt nie unter 20 Prozent der Kalorien`() {
+        // 50 kg, extrem aktiv: 0.8 g/kg waeren 40 g, 20 % der Kalorien sind mehr
+        val g = FudCalorieCalculator.compute(50f, 180, 20, Sex.MALE, 1.9f)
+        assertEquals(g.calories * 0.2f / 9f, g.fatG, 0.01f)
+        assertTrue(g.fatG > 40f)
+    }
+
+    @Test
+    fun `fixierte Werte bleiben stehen und Kohlenhydrate gleichen aus`() {
+        val g = FudCalorieCalculator.compute(
+            80f, 180, 30, Sex.MALE, 1.9f, weeklyChangeKg = -0.5f,
+            fixedCalories = 2000, fixedProteinG = 150f, fixedFatG = 80f
+        )
+        assertEquals(2000, g.calories)
+        assertEquals(150f, g.proteinG, 0.01f)
+        assertEquals(80f, g.fatG, 0.01f)
+        assertEquals(170f, g.carbsG, 0.01f) // (2000 - 600 - 720) / 4
+    }
+
+    @Test
+    fun `Profil-Grundumsatz nutzt Koerperfett wie die Zielberechnung`() {
+        val p = UserProfile(weightKg = 80f, heightCm = 180, ageYears = 30, sex = Sex.MALE)
+        assertEquals(1780.0, p.computedBmr()!!, 0.001)
+        assertEquals(1752.4, p.copy(bodyFatPercent = 20f).computedBmr()!!, 0.001)
+    }
+
+    @Test
+    fun `eigenes Ballaststoffziel bestimmt den Prozentwert`() {
+        val totals = mapOf("fiber" to 20f)
+        assertEquals(66, buildPriorityStatuses(listOf("fiber"), totals).single().pctOfGoal)
+        assertEquals(50, buildPriorityStatuses(listOf("fiber"), totals, fiberGoalG = 40f).single().pctOfGoal)
     }
 }

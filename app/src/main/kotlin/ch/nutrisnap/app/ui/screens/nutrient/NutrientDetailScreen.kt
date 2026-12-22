@@ -27,7 +27,7 @@ import ch.nutrisnap.app.data.repository.DiaryRepository
 import ch.nutrisnap.app.data.repository.FoodItemRepository
 import ch.nutrisnap.app.data.repository.RecipeRepository
 import ch.nutrisnap.app.domain.DailyMicronutrientAggregator
-import ch.nutrisnap.app.domain.FIBER_GOAL_G_DOMAIN
+import ch.nutrisnap.app.data.repository.UserProfileRepository
 import ch.nutrisnap.app.domain.MICRO_META
 import ch.nutrisnap.app.domain.NRV_REFERENCE
 import ch.nutrisnap.app.domain.PriorityNutrientLevel
@@ -37,6 +37,7 @@ import ch.nutrisnap.app.ui.theme.NutriSpacing
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -103,8 +104,9 @@ class NutrientDetailViewModel(app: Application) : AndroidViewModel(app) {
             val label = meta?.first ?: key
             val unit = meta?.second ?: "g"
             val factor = meta?.third ?: 1f
+            val fiberGoalG = UserProfileRepository(db).get().first().fiberGoalG
             val goalGrams = when (key) {
-                "fiber" -> FIBER_GOAL_G_DOMAIN
+                "fiber" -> fiberGoalG
                 else -> NRV_REFERENCE[key]
             }
             val goalDisplay = goalGrams?.let { it * factor }
@@ -135,7 +137,7 @@ class NutrientDetailViewModel(app: Application) : AndroidViewModel(app) {
                 )
             }
 
-            val status = buildPriorityStatuses(listOf(key), mapOf(key to todayGrams)).firstOrNull()
+            val status = buildPriorityStatuses(listOf(key), mapOf(key to todayGrams), fiberGoalG).firstOrNull()
             val todayEntries = diaryRepo.getEntriesForDateOnce(today)
             val top = aggregator.topContributors(todayEntries, key, limit = 8)
             val contributors = top.map { c ->

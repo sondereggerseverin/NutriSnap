@@ -29,7 +29,12 @@ data class UserProfileEntity(
     /** Geburtsdatum (yyyy-MM-dd); gesetzt, altert das Alter von selbst mit. */
     @ColumnInfo(defaultValue = "NULL") val birthDateStr: String? = null,
     /** Ziel-Art; bestimmt, ob das Tagesziel ein Defizit oder einen Aufschlag bekommt. */
-    @ColumnInfo(defaultValue = "'MAINTAIN'") val fitnessGoal: String = "MAINTAIN"
+    @ColumnInfo(defaultValue = "'MAINTAIN'") val fitnessGoal: String = "MAINTAIN",
+    @ColumnInfo(defaultValue = "NULL") val bodyFatPercent: Float? = null,
+    @ColumnInfo(defaultValue = "30") val fiberGoalG: Float = 30f,
+    @ColumnInfo(defaultValue = "0") val calorieGoalFixed: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val proteinGoalFixed: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val fatGoalFixed: Boolean = false
 )
 
 fun UserProfileEntity.toDomain() = UserProfile(
@@ -42,7 +47,9 @@ fun UserProfileEntity.toDomain() = UserProfile(
     lastPrognosisDateStr = lastPrognosisDateStr,
     birthDateStr = birthDateStr,
     fitnessGoal = runCatching { ch.nutrisnap.app.data.repository.FitnessGoal.valueOf(fitnessGoal) }
-        .getOrDefault(ch.nutrisnap.app.data.repository.FitnessGoal.MAINTAIN)
+        .getOrDefault(ch.nutrisnap.app.data.repository.FitnessGoal.MAINTAIN),
+    bodyFatPercent = bodyFatPercent, fiberGoalG = fiberGoalG,
+    calorieGoalFixed = calorieGoalFixed, proteinGoalFixed = proteinGoalFixed, fatGoalFixed = fatGoalFixed
 )
 
 fun UserProfile.toEntity() = UserProfileEntity(
@@ -53,7 +60,9 @@ fun UserProfile.toEntity() = UserProfileEntity(
     targetWeightKg = targetWeightKg, weeklyTargetLossKg = weeklyTargetLossKg,
     lastPrognosisDateStr = lastPrognosisDateStr,
     birthDateStr = birthDateStr,
-    fitnessGoal = fitnessGoal.name
+    fitnessGoal = fitnessGoal.name,
+    bodyFatPercent = bodyFatPercent, fiberGoalG = fiberGoalG,
+    calorieGoalFixed = calorieGoalFixed, proteinGoalFixed = proteinGoalFixed, fatGoalFixed = fatGoalFixed
 )
 
 @Dao
@@ -93,7 +102,7 @@ interface UserProfileDao {
         InventoryItem::class,
         ch.nutrisnap.app.data.db.entity.SyncQueueEntry::class
     ],
-    version = 49,
+    version = 50,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -921,6 +930,17 @@ abstract class NutriDatabase : RoomDatabase() {
             }
         }
 
+        /** Körperfett, Ballaststoffziel und Schlösser für von Hand gesetzte Ziele. */
+        private val MIGRATION_49_50 = object : Migration(49, 50) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN bodyFatPercent REAL DEFAULT NULL")
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN fiberGoalG REAL NOT NULL DEFAULT 30")
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN calorieGoalFixed INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN proteinGoalFixed INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN fatGoalFixed INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         fun getInstance(context: Context): NutriDatabase =
             INSTANCE ?: synchronized(this) {
                 Room.databaseBuilder(
@@ -939,7 +959,7 @@ abstract class NutriDatabase : RoomDatabase() {
                         MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32,
                         MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36,
                         MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41,
-                        MIGRATION_41_42, MIGRATION_42_43, MIGRATION_43_44, MIGRATION_44_45, MIGRATION_45_46, MIGRATION_46_47, MIGRATION_47_48, MIGRATION_48_49
+                        MIGRATION_41_42, MIGRATION_42_43, MIGRATION_43_44, MIGRATION_44_45, MIGRATION_45_46, MIGRATION_46_47, MIGRATION_47_48, MIGRATION_48_49, MIGRATION_49_50
                     )
                     .addCallback(object : RoomDatabase.Callback() {
                         // Neuinstallation: keine Migration → Index hier anlegen

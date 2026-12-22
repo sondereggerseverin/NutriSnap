@@ -69,7 +69,7 @@ import ch.nutrisnap.app.utils.toInputText
 
 
 /**
- * Ziele nach Fud AI (Mifflin/Katch, 6 Aktivitätsstufen, 7700 kcal/kg, Fett 0,6 g/kg).
+ * Ziele nach Fud AI (Mifflin/Katch, 6 Aktivitätsstufen, 7700 kcal/kg, Fett 0,8 g/kg).
  * @return kcal, proteinG, fatG, carbsG
  */
 private fun computeGoals(
@@ -630,14 +630,14 @@ fun SettingsScreen(
                     GoalField("Proteinziel (g)",      proteinText, KeyboardType.Number) { proteinText = it }
                     Text(
                         "Fud-Formel: Protein nach Aktivität (0,8–2,2 g/kg, +0,2 bei Abnehmen), "
-                            + "Fett 0,6 g/kg, KH = Rest. Mifflin-St Jeor + 6 Aktivitätsstufen.",
+                            + "Fett 0,8 g/kg (mind. 20 % der Kalorien), KH = Rest. Mifflin-St Jeor + 6 Aktivitätsstufen.",
                         fontSize = NutriFont.Caption,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     GoalField("Kohlenhydratziel (g)", carbsText,   KeyboardType.Number) { carbsText   = it }
                     GoalField("Fettziel (g)",         fatText,     KeyboardType.Number) { fatText     = it }
                     Text(
-                        "Ballaststoffe: fest ${ch.nutrisnap.app.ui.screens.home.FIBER_GOAL_G.toInt()} g/Tag (D-A-CH-Richtwert)",
+                        "Ballaststoffe: ${profile.fiberGoalG.toInt()} g/Tag (D-A-CH-Richtwert)",
                         fontSize = NutriFont.Caption,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 4.dp)

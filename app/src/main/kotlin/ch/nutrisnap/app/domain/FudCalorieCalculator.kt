@@ -5,13 +5,15 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * Kalorien- und Makro-Ziele 1:1 nach Fud AI (README + App-Formel-Referenz):
+ * Kalorien- und Makro-Ziele nach Fud AI (README + App-Formel-Referenz), Fett angehoben:
  *
  * - BMR: Katch-McArdle wenn Körperfett bekannt, sonst Mifflin-St Jeor
  * - TDEE: BMR × Aktivitätsfaktor (1.2 … 1.9, inkl. moderate 1.465)
  * - Tageskalorien: TDEE + weeklyChangeKg × 7700 / 7
  * - Protein: g/kg nach Aktivitätsstufe (+0.2 bei Defizit)
- * - Fett: 0.6 g/kg Körpergewicht
+ * - Fett: 0.8 g/kg Körpergewicht, mindestens 20 % der Kalorien (Untergrenze der EFSA-
+ *   Spanne 20–35 %). Die 0.6 g/kg von Fud AI lagen bei 80 kg nur bei rund 16 %.
+ * - Von Hand festgelegte Werte (fixed…) bleiben stehen, der Rest rechnet darum herum.
  * - KH: Restkalorien / 4
  *
  * Quellen: Mifflin-St Jeor, Katch-McArdle, FAO/WHO Aktivität, Hall 2011 (7700 kcal/kg).
@@ -19,6 +21,8 @@ import kotlin.math.roundToInt
 object FudCalorieCalculator {
 
     const val KCAL_PER_KG = 7700.0
+    const val FAT_G_PER_KG = 0.8f
+    const val MIN_FAT_KCAL_SHARE = 0.20f
 
     data class ActivityLevel(
         val multiplier: Float,
@@ -70,6 +74,7 @@ object FudCalorieCalculator {
     /**
      * @param weeklyChangeKg gewünschte Wochenänderung (negativ = Abnehmen)
      * @param bodyFatPercent optional 1–60; wenn gesetzt → Katch-McArdle
+     * @param fixedCalories, fixedProteinG, fixedFatG von Hand festgelegt; ersetzen den Formelwert
      */
     fun compute(
         weightKg: Float,
@@ -78,7 +83,10 @@ object FudCalorieCalculator {
         sex: Sex,
         activityFactor: Float,
         weeklyChangeKg: Float = 0f,
-        bodyFatPercent: Float? = null
+        bodyFatPercent: Float? = null,
+        fixedCalories: Int? = null,
+        fixedProteinG: Float? = null,
+        fixedFatG: Float? = null
     ): Goals {
         if (weightKg <= 0f || heightCm <= 0 || ageYears <= 0) {
             return Goals(
@@ -98,12 +106,12 @@ object FudCalorieCalculator {
         }
         val tdee = bmr * level.multiplier
         val adjustment = weeklyChangeKg * KCAL_PER_KG / 7.0
-        val calories = (tdee + adjustment).roundToInt().coerceIn(800, 6000)
+        val calories = fixedCalories ?: (tdee + adjustment).roundToInt().coerceIn(800, 6000)
 
         var proteinPerKg = level.proteinPerKg
         if (weeklyChangeKg < 0f) proteinPerKg += 0.2f // Helms: Defizit +0.2 g/kg
-        val proteinG = (weightKg * proteinPerKg).coerceAtLeast(40f)
-        val fatG = (weightKg * 0.6f).coerceAtLeast(20f)
+        val proteinG = fixedProteinG ?: (weightKg * proteinPerKg).coerceAtLeast(40f)
+        val fatG = fixedFatG ?: maxOf(weightKg * FAT_G_PER_KG, calories * MIN_FAT_KCAL_SHARE / 9f, 20f)
         val carbsKcal = (calories - proteinG * 4f - fatG * 9f).coerceAtLeast(0f)
         val carbsG = (carbsKcal / 4f).coerceAtLeast(30f)
 

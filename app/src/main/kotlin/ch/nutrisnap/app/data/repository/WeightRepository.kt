@@ -42,7 +42,16 @@ class WeightRepository(private val db: NutriDatabase) {
     }
 
     suspend fun delete(entry: WeightEntry) {
+        val wasLatest = dao.getLatest()?.dateStr == entry.dateStr
         dao.delete(entry)
+        // Das Profil zeigt das Gewicht der letzten Wägung – nach dem Löschen also der vorherigen.
+        if (wasLatest) dao.getLatest()?.let { previous ->
+            val profileRepo = UserProfileRepository(db)
+            val profile = profileRepo.get().first()
+            if (previous.weightKg > 0f && profile.weightKg != previous.weightKg) {
+                profileRepo.update(profile.copy(weightKg = previous.weightKg))
+            }
+        }
         pushSafely(SyncEntity.WEIGHT, SyncOperation.DELETE, entry.dateStr) { SupabaseSync.deleteWeight(entry.dateStr) }
     }
 }

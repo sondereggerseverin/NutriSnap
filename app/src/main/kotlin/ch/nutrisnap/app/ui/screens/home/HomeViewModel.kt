@@ -354,6 +354,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             aggressiveSportDay = aggressiveSport,
             selectedDate = selected,
             isViewingToday = viewingToday,
+            fiberGoal = profile.fiberGoalG,
             waterMl = waterEntry?.amountMl ?: 0,
             waterGoalMl = (prefs.waterGoalMl ?: DEFAULT_WATER_GOAL_ML).coerceIn(500, 6000),
             meals         = orderedMealMeta.map { (type, label, icon) ->
@@ -378,7 +379,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                             fatEaten = mealFat,
                             fatGoal = profile.fatGoalG * share,
                             fiberEaten = mealFiber,
-                            fiberGoal = 30f * share,
+                            fiberGoal = profile.fiberGoalG * share,
                             priorityNutrientPcts = emptyList()
                         )
                     ).score
@@ -403,11 +404,12 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         _selectedDate.flatMapLatest { selected ->
             combine(
                 diaryRepo.getEntriesForDate(selected),
-                priorityNutrientKeys
-            ) { entries, keys ->
-                entries to keys
-            }.mapLatest { (entries, keys) ->
-                runCatching { microAggregator.priorityStatuses(entries, keys) }
+                priorityNutrientKeys,
+                profileRepo.get().map { it.fiberGoalG }.distinctUntilChanged()
+            ) { entries, keys, fiberGoal ->
+                Triple(entries, keys, fiberGoal)
+            }.mapLatest { (entries, keys, fiberGoal) ->
+                runCatching { microAggregator.priorityStatuses(entries, keys, fiberGoal) }
                     .getOrDefault(emptyList())
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
