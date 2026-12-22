@@ -371,10 +371,14 @@ class RecipeScraper(private val context: Context) {
             RecipeScrapeResult(success = true, recipe = recipe)
         }.getOrElse { e ->
             when (e) {
+                // Abbruch durch den Nutzer ist kein Importfehler.
+                is kotlinx.coroutines.CancellationException -> throw e
                 is InstagramBlockedException ->
                     RecipeScrapeResult(success = false, error = e.message, instagramBlocked = true)
-                else ->
-                    RecipeScrapeResult(success = false, error = "Fehler: ${e.message}")
+                else -> {
+                    Log.w(TAG, "Import fehlgeschlagen: ${e.message}", e)
+                    RecipeScrapeResult(success = false, error = RecipeWebText.errorMessage(e))
+                }
             }
         }
     }
@@ -1556,10 +1560,12 @@ class RecipeScraper(private val context: Context) {
         val title = doc.select("meta[property=og:title]").attr("content").ifBlank { doc.title() }
         val desc  = doc.select("meta[property=og:description]").attr("content")
         val image = extractOgImage(doc)
-        val lists = doc.select("ul li, ol li").take(30)
-            .map { it.text().trim() }
-            .filter { it.length in 3..120 }
-            .joinToString("\n") { "• $it" }
+        // Nur Listen mit Mengenangaben. Ohne Zutaten abbrechen statt speichern: ein leeres
+        // Rezept blockierte danach jeden weiteren Import desselben Links («bereits gespeichert»).
+        val lists = RecipeWebText.ingredientsFromLists(
+            doc.select("ul, ol").map { list -> list.children().filter { it.tagName() == "li" }.map { it.text() } }
+        ).joinToString("\n") { "• $it" }
+        if (lists.isBlank()) throw NoRecipeFoundException(url)
 
         return Recipe(
             title        = cleanTitle(title, url),
@@ -1567,7 +1573,7 @@ class RecipeScraper(private val context: Context) {
             imageUrl     = image,
             sourceUrl    = url,
             platform     = platform,
-            ingredients  = lists.ifBlank { "Zutaten nicht gefunden." },
+            ingredients  = lists,
             instructions = "Anleitung nicht gefunden.",
             tags         = platform
         )
@@ -1642,22 +1648,18 @@ class RecipeScraper(private val context: Context) {
             }
         }
 
-        fun listStr(key: String): List<String> {
-            if (!obj.has(key) || obj.isNull(key)) return emptyList()
-            return when (val v = obj.opt(key)) {
-                is org.json.JSONArray -> (0 until v.length()).mapNotNull { i ->
-                    when (val item = v.opt(i)) {
-                        is String -> item.trim().takeIf { it.isNotBlank() }
-                        is org.json.JSONObject ->
-                            item.optString("text").ifBlank { item.optString("name") }
-                                .trim().takeIf { it.isNotBlank() }
-                        else -> item?.toString()?.trim()?.takeIf { it.isNotBlank() }
-                    }
-                }
-                is String -> listOf(v.trim()).filter { it.isNotBlank() }
-                else -> emptyList()
+        // HowToSection enthält ihre Schritte in itemListElement. Vorher blieb davon nur die
+        // Überschrift übrig («Teig», «Füllung») und die eigentliche Anleitung fehlte.
+        fun texts(node: Any?): List<String> = when (node) {
+            null, org.json.JSONObject.NULL -> emptyList()
+            is org.json.JSONArray -> (0 until node.length()).flatMap { texts(node.opt(it)) }
+            is org.json.JSONObject -> texts(node.opt("itemListElement")).ifEmpty {
+                listOf(node.optString("text").ifBlank { node.optString("name") }.trim())
             }
-        }
+            else -> listOf(node.toString().trim())
+        }.filter { it.isNotBlank() }
+
+        fun listStr(key: String): List<String> = texts(obj.opt(key))
 
         fun parseDur(iso: String?): Int? {
             if (iso.isNullOrBlank()) return null
@@ -1783,7 +1785,7 @@ class RecipeScraper(private val context: Context) {
         }
 
     private fun cleanTitle(raw: String, sourceUrl: String? = null): String {
-        val cleaned = raw.replace(Regex("""\s*[-|].*$"""), "").trim()
+        val cleaned = RecipeWebText.cleanTitle(raw)
         if (cleaned.isNotBlank()) return cleaned
         val host = sourceUrl?.let { runCatching { java.net.URI(it).host?.removePrefix("www.") }.getOrNull() }
         return if (!host.isNullOrBlank()) "Rezept von $host" else "Rezept"
@@ -1791,16 +1793,22 @@ class RecipeScraper(private val context: Context) {
 
     private fun encode(url: String) = java.net.URLEncoder.encode(url, "UTF-8")
 
-    private suspend fun jsoupGet(url: String): Document = Jsoup.parse(fetchString(url), url)
+    private suspend fun jsoupGet(url: String): Document =
+        Jsoup.parse(fetchString(url, requireSuccess = true), url)
 
     private suspend fun jsoupGetWithUA(url: String, ua: String): Document {
         val raw = fetchStringWithUA(url, ua)
         return Jsoup.parse(raw, url)
     }
 
-    private suspend fun fetchString(url: String): String {
+    /**
+     * @param requireSuccess false für die Social-Media-Mirrors: dort liefern auch Fehlerantworten
+     *   teils brauchbares HTML, und die Caption wird ohnehin separat geprüft.
+     */
+    private suspend fun fetchString(url: String, requireSuccess: Boolean = false): String {
         val req = Request.Builder().url(url).build()
         return client.newCall(req).await { resp ->
+            if (requireSuccess && !resp.isSuccessful) throw HttpStatusException(resp.code, url)
             resp.body?.string() ?: throw Exception("Leere Antwort von $url")
         }
     }

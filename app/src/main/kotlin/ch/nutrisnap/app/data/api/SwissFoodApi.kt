@@ -28,6 +28,7 @@ object SwissFoodApi {
     private val client = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
+        .callTimeout(8, TimeUnit.SECONDS)
         .build()
 
     suspend fun search(query: String, limit: Int = 20): List<FoodItem> =

@@ -24,6 +24,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -160,14 +161,19 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
                 return FoodRanker.searchResults(merged, query, favKeys)
             }
             val local = runCatching { foodRepo.searchLocalOnly(query) }.getOrDefault(emptyList())
+            // runCatching schluckt auch den Abbruch durch Weitertippen. Ohne diese Prüfung
+            // überschrieb die alte Suche die Treffer der neuen.
+            ensureActive()
             if (local.isNotEmpty() || favMatches.isNotEmpty()) {
                 _searchResults.value = prioritize(local)
             }
             // Fehler der Online-Suche sichtbar machen: "keine Treffer" und "nicht
             // erreichbar" sahen vorher identisch aus.
+            ch.nutrisnap.app.data.api.OpenFoodFactsApi.resetSearchStatus()
             val remote = runCatching { foodRepo.searchAll(query) }
-            _searchError.value = if (remote.isFailure)
-                "Online-Suche nicht erreichbar – nur lokale Treffer."
+            ensureActive()
+            _searchError.value = if (remote.isFailure || ch.nutrisnap.app.data.api.OpenFoodFactsApi.lastSearchFailed)
+                "Online-Suche gerade nicht verfügbar – es fehlen evtl. Treffer."
             else null
             _searchResults.value = prioritize(remote.getOrDefault(local))
             _isSearching.value = false
