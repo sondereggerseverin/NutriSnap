@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalSerializationApi::class)
+
 package ch.nutrisnap.app.data.supabase
 
 import ch.nutrisnap.app.data.db.UserProfileEntity
@@ -10,6 +12,8 @@ import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -17,7 +21,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class DiaryEntryDto(
-    val id: Long? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val id: Long? = null, // vergibt die Cloud
     @SerialName("user_id") val userId: String? = null,
     @SerialName("food_name") val foodName: String,
     @SerialName("amount_grams") val amountGrams: Float,
@@ -45,7 +49,7 @@ data class DiaryEntryDto(
 
 @Serializable
 data class RecipeDto(
-    val id: Long? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val id: Long? = null, // vergibt die Cloud
     @SerialName("user_id") val userId: String? = null,
     val title: String,
     val description: String = "",
@@ -95,7 +99,7 @@ data class WeightEntryDto(
  */
 @Serializable
 data class CustomFoodDto(
-    val id: Long? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val id: Long? = null, // vergibt die Cloud
     @SerialName("user_id") val userId: String? = null,
     val name: String,
     val calories: Float,
@@ -134,9 +138,10 @@ data class UserProfileDto(
 data class HealthDailyDto(
     @SerialName("user_id") val userId: String? = null,
     @SerialName("date_str") val dateStr: String,
-    @SerialName("active_calories_kcal") val activeCaloriesKcal: Double? = null,
-    val steps: Long? = null,
-    @SerialName("weight_kg") val weightKg: Double? = null
+    // null = Health Connect lieferte nichts: vorhandene Cloud-Werte stehen lassen.
+    @EncodeDefault(EncodeDefault.Mode.NEVER) @SerialName("active_calories_kcal") val activeCaloriesKcal: Double? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val steps: Long? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) @SerialName("weight_kg") val weightKg: Double? = null
 )
 
 // ─── Sync functions ──────────────────────────────────────────────────────────
