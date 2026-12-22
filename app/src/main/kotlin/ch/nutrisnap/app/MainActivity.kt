@@ -41,6 +41,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import ch.nutrisnap.app.data.model.MealType
+import ch.nutrisnap.app.domain.SharedContent
 import ch.nutrisnap.app.health.HealthConnectManager
 import ch.nutrisnap.app.service.NotificationHelper
 import ch.nutrisnap.app.service.NotificationScheduler
@@ -101,9 +102,8 @@ val bottomNavItems = listOf(
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
-    private var sharedUrl: String? = null
-    private var sharedBatchUrls: List<String> = emptyList()
-    private var sharedRecipeJson: String? = null
+    /** Compose-State, damit auch ein Teilen in die bereits offene App ankommt. */
+    private var shared by mutableStateOf(SharedContent.EMPTY)
 
     private val notifPermLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -123,11 +123,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        sharedRecipeJson = extractSharedRecipeJson(intent)
-        if (sharedRecipeJson == null) {
-            val extractedUrls = extractSharedUrls(intent)
-            if (extractedUrls.size > 1) sharedBatchUrls = extractedUrls else sharedUrl = extractedUrls.firstOrNull()
-        }
+        // Nur beim echten Start auswerten: nach Drehen oder aus «Letzte Apps» liefert Android
+        // denselben Intent erneut, und der alte Link würde noch einmal importiert.
+        val fromHistory = (intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (savedInstanceState == null && !fromHistory) shared = readShared(intent)
         NotificationHelper.createChannels(this)
         // Nur fragen, wenn die Erlaubnis wirklich noch fehlt – vorher lief der Dialog
         // bei jedem Kaltstart los.
@@ -180,9 +179,8 @@ class MainActivity : ComponentActivity() {
                                     BiometricLockScreen(onUnlocked = { isUnlocked = true })
                                 } else {
                                     MainScaffold(
-                                        sharedUrl = sharedUrl,
-                                        sharedBatchUrls = sharedBatchUrls,
-                                        sharedRecipeJson = sharedRecipeJson,
+                                        shared = shared,
+                                        onSharedConsumed = { shared = SharedContent.EMPTY },
                                         hcVm = hcVm,
                                         onRequestHealthPermission = {
                                             healthConnectPermLauncher.launch(
@@ -203,16 +201,23 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        val recipeJson = extractSharedRecipeJson(intent)
-        if (recipeJson != null) {
-            sharedRecipeJson = recipeJson
-            sharedUrl = null; sharedBatchUrls = emptyList()
-            return
+        setIntent(intent)
+        val incoming = readShared(intent)
+        if (incoming != SharedContent.EMPTY) shared = incoming
+    }
+
+    private fun readShared(intent: Intent?): SharedContent {
+        if (intent == null) return SharedContent.EMPTY
+        if (intent.action == Intent.ACTION_VIEW) return SharedContent.fromViewLink(intent.dataString)
+        extractSharedRecipeJson(intent)?.let { return SharedContent(recipeJson = it) }
+        val content = SharedContent.fromUrls(extractSharedUrls(intent))
+        val isShare = intent.action == Intent.ACTION_SEND || intent.action == Intent.ACTION_SEND_MULTIPLE
+        if (isShare && !content.isRecipeShare) {
+            android.widget.Toast.makeText(
+                this, "Kein Link oder NutriSnap-Rezept im geteilten Inhalt gefunden", android.widget.Toast.LENGTH_LONG
+            ).show()
         }
-        sharedRecipeJson = null
-        val extractedUrls = extractSharedUrls(intent)
-        if (extractedUrls.size > 1) { sharedBatchUrls = extractedUrls; sharedUrl = null }
-        else { sharedUrl = extractedUrls.firstOrNull(); sharedBatchUrls = emptyList() }
+        return content
     }
 
     /**
@@ -243,7 +248,6 @@ class MainActivity : ComponentActivity() {
      *   deckt den Fall ab, dass mehrere Insta/TikTok-Links in einer Notiz zusammen geteilt werden.
      * - ACTION_SEND_MULTIPLE (text/plain): manche Apps hängen mehrere Texte als
      *   EXTRA_TEXT-ArrayList an; falls nicht vorhanden, wird der einzelne EXTRA_TEXT genutzt.
-     * - ACTION_VIEW: einzelner Deep-Link.
      */
     private fun extractSharedUrls(intent: Intent?): List<String> {
         if (intent == null) return emptyList()
@@ -256,7 +260,6 @@ class MainActivity : ComponentActivity() {
                     ?: intent.getStringExtra(Intent.EXTRA_TEXT) ?: ""
                 ch.nutrisnap.app.domain.UrlExtractor.extractAll(texts)
             }
-            intent.action == Intent.ACTION_VIEW -> listOfNotNull(intent.dataString)
             else -> emptyList()
         }
     }
@@ -275,9 +278,8 @@ private val popExit   = slideOutHorizontally(tween(280)) { it / 4 } + fadeOut(tw
 
 @Composable
 fun MainScaffold(
-    sharedUrl: String?,
-    sharedBatchUrls: List<String> = emptyList(),
-    sharedRecipeJson: String? = null,
+    shared: SharedContent,
+    onSharedConsumed: () -> Unit,
     hcVm: HealthConnectViewModel,
     onRequestHealthPermission: () -> Unit
 ) {
@@ -285,12 +287,21 @@ fun MainScaffold(
     val backEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backEntry?.destination?.route
 
-    LaunchedEffect(sharedUrl, sharedBatchUrls, sharedRecipeJson) {
-        if (!sharedUrl.isNullOrBlank() || sharedBatchUrls.isNotEmpty() || !sharedRecipeJson.isNullOrBlank()) {
-            navController.navigate(Screen.Recipes.route) {
-                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                launchSingleTop = true; restoreState = true
+    LaunchedEffect(shared) {
+        when {
+            shared.openQuickAdd -> {
+                navController.navigate("diary?open=true") {
+                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                    launchSingleTop = true
+                }
+                onSharedConsumed()
             }
+            // Rezepte: verbraucht wird der Inhalt erst im RecipesScreen.
+            shared.isRecipeShare && currentRoute?.startsWith(Screen.Recipes.route) != true ->
+                navController.navigate(Screen.Recipes.route) {
+                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                    launchSingleTop = true; restoreState = true
+                }
         }
     }
 
@@ -433,22 +444,9 @@ fun MainScaffold(
             ) { backStackEntry ->
                 val openCook = backStackEntry.arguments?.getBoolean("cook") ?: false
                 RecipesHubScreen(
-                    sharedUrl = sharedUrl,
-                    sharedBatchUrls = sharedBatchUrls,
-                    sharedRecipeJson = sharedRecipeJson,
+                    shared = shared,
+                    onSharedConsumed = onSharedConsumed,
                     openCookSheet = openCook
-                )
-            }
-            // Deep-Link / Bottom-Nav ohne Query: gleiche Destination
-            composable(
-                Screen.Recipes.route,
-                enterTransition = { tabEnter }, exitTransition = { tabExit },
-                popEnterTransition = { tabEnter }, popExitTransition = { tabExit }
-            ) {
-                RecipesHubScreen(
-                    sharedUrl = sharedUrl,
-                    sharedBatchUrls = sharedBatchUrls,
-                    sharedRecipeJson = sharedRecipeJson
                 )
             }
             composable(
@@ -559,14 +557,6 @@ fun MainScaffold(
                 )
             }
             composable(
-                "chat",
-                enterTransition = { pushEnter }, exitTransition = { pushExit },
-                popEnterTransition = { popEnter }, popExitTransition = { popExit }
-            ) {
-                // Legacy-Route: weiter mit Zurück-Button (z.B. Deep Links)
-                DataChatScreen(onBack = { navController.popBackStack() })
-            }
-            composable(
                 "health",
                 enterTransition = { pushEnter }, exitTransition = { pushExit },
                 popEnterTransition = { popEnter }, popExitTransition = { popExit }
@@ -661,14 +651,6 @@ fun MainScaffold(
                     initialMeal = mealArg
                 )
             }
-            // Alias ohne Query, damit bestehende navigate("food_scan") Calls weiter funktionieren
-            composable(
-                "food_scan",
-                enterTransition = { pushEnter }, exitTransition = { pushExit },
-                popEnterTransition = { popEnter }, popExitTransition = { popExit }
-            ) {
-                FoodScanScreen(onNavigateBack = { navController.popBackStack() })
-            }
             composable(
                 "nutrition_label_scan?barcode={barcode}",
                 arguments = listOf(
@@ -686,14 +668,6 @@ fun MainScaffold(
                     onNavigateBack = { navController.popBackStack() },
                     barcode = bc
                 )
-            }
-            // Alias ohne Query (Deep-Links / alte Aufrufe)
-            composable(
-                "nutrition_label_scan",
-                enterTransition = { pushEnter }, exitTransition = { pushExit },
-                popEnterTransition = { popEnter }, popExitTransition = { popExit }
-            ) {
-                NutritionLabelScanScreen(onNavigateBack = { navController.popBackStack() })
             }
             composable(
                 "shopping_list",

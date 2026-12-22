@@ -122,15 +122,15 @@ fun RecipesScreen(
     shoppingVm: ch.nutrisnap.app.ui.screens.shopping.ShoppingListViewModel = viewModel(),
     freezerVm: FreezerViewModel = viewModel(),
     collectionsVm: RecipeCollectionsViewModel = viewModel(),
-    sharedUrl: String? = null,
-    sharedBatchUrls: List<String> = emptyList(),
-    sharedRecipeJson: String? = null,
+    shared: ch.nutrisnap.app.domain.SharedContent = ch.nutrisnap.app.domain.SharedContent.EMPTY,
+    onSharedConsumed: () -> Unit = {},
     openCookSheet: Boolean = false
 ) {
     val state by vm.uiState.collectAsStateWithLifecycle()
     val allRecipes by vm.allRecipes.collectAsStateWithLifecycle()
     val collections by collectionsVm.collections.collectAsStateWithLifecycle()
     var showImportSheet   by rememberSaveable { mutableStateOf(false) }
+    var prefillUrl        by rememberSaveable { mutableStateOf("") }
     var showCreateSheet   by rememberSaveable { mutableStateOf(false) }
     var selectedRecipe    by remember { mutableStateOf<Recipe?>(null) }
     var showVerifySheet    by remember { mutableStateOf(false) }
@@ -149,8 +149,13 @@ fun RecipesScreen(
     var showBatchSheet    by rememberSaveable { mutableStateOf(false) }
     var showCookSheet     by remember { mutableStateOf(false) }
     var showTidyUp        by remember { mutableStateOf(false) }
+    // Merker überlebt den Tab-Wechsel: sonst ging das Sheet bei jeder Rückkehr wieder auf.
+    var cookSheetHandled by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(openCookSheet) {
-        if (openCookSheet) showCookSheet = true
+        if (openCookSheet && !cookSheetHandled) {
+            cookSheetHandled = true
+            showCookSheet = true
+        }
     }
     var fabExpanded       by remember { mutableStateOf(false) }
     var cookingRecipe     by remember { mutableStateOf<Recipe?>(null) }
@@ -201,6 +206,26 @@ fun RecipesScreen(
     }
 
     // Sammlungs-Ordner (überlagert die Liste)
+    // Geteiltes genau einmal übernehmen und danach freigeben. Vorher blieb es in der Activity
+    // stehen und öffnete den Import bei jedem Wechsel auf den Rezepte-Tab erneut.
+    LaunchedEffect(shared) {
+        if (!shared.isRecipeShare) return@LaunchedEffect
+        showCollections = false
+        vm.clearLastImport()
+        when {
+            shared.recipeJson != null -> vm.importFromSharedJson(shared.recipeJson)
+            shared.batchUrls.isNotEmpty() -> {
+                vm.addBatchUrls(shared.batchUrls)
+                showBatchSheet = true
+            }
+            else -> {
+                prefillUrl = shared.url.orEmpty()
+                showImportSheet = true
+            }
+        }
+        onSharedConsumed()
+    }
+
     if (showCollections) {
         RecipeCollectionsScreen(
             onOpenRecipe = { recipe ->
@@ -212,15 +237,13 @@ fun RecipesScreen(
         return
     }
 
-    LaunchedEffect(sharedUrl) { if (!sharedUrl.isNullOrBlank()) showImportSheet = true }
-    LaunchedEffect(sharedRecipeJson) { if (!sharedRecipeJson.isNullOrBlank()) vm.importFromSharedJson(sharedRecipeJson) }
     LaunchedEffect(state.instagramBlocked) { if (state.instagramBlocked) showImportSheet = true }
     LaunchedEffect(state.needsScreenshot) { if (state.needsScreenshot) showImportSheet = true }
     LaunchedEffect(state.lastImport, state.needsScreenshot) {
-        if (state.lastImport != null && !state.needsScreenshot) showImportSheet = false
-    }
-    LaunchedEffect(sharedBatchUrls) {
-        if (sharedBatchUrls.isNotEmpty()) { vm.addBatchUrls(sharedBatchUrls); showBatchSheet = true }
+        if (state.lastImport != null && !state.needsScreenshot) {
+            showImportSheet = false
+            prefillUrl = ""
+        }
     }
 
     Scaffold(
@@ -942,7 +965,7 @@ fun RecipesScreen(
         ImportSheet(
             prefillUrl = when {
                 state.instagramBlocked || state.needsScreenshot -> state.blockedUrl
-                else -> sharedUrl ?: ""
+                else -> prefillUrl
             },
             isLoading = state.isImporting,
             importPhase = state.importPhase,
@@ -962,6 +985,7 @@ fun RecipesScreen(
             onImport = { url -> vm.importFromUrl(url) },
             onDismiss = {
                 showImportSheet = false
+                prefillUrl = ""
                 vm.clearError()
                 vm.clearInstagramBlocked()
                 vm.clearNeedsScreenshot()

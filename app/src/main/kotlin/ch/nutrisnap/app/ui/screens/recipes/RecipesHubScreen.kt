@@ -41,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ch.nutrisnap.app.domain.SharedContent
 import ch.nutrisnap.app.ui.screens.recipegen.RecipeGeneratorScreen
 import ch.nutrisnap.app.ui.screens.settings.notifDataStore
 import ch.nutrisnap.app.ui.theme.KEY_INVENTORY_TAB_ENABLED
@@ -60,9 +61,8 @@ private enum class RecipeTab(
 /** Fasst Rezepte, Gefrierer und KI-Koch unter einem Bottom-Nav-Eintrag zusammen. */
 @Composable
 fun RecipesHubScreen(
-    sharedUrl: String?,
-    sharedBatchUrls: List<String> = emptyList(),
-    sharedRecipeJson: String? = null,
+    shared: SharedContent = SharedContent.EMPTY,
+    onSharedConsumed: () -> Unit = {},
     openCookSheet: Boolean = false
 ) {
     val prefs = ch.nutrisnap.app.ui.theme.LocalUiPrefs.current
@@ -77,6 +77,9 @@ fun RecipesHubScreen(
     // rememberSaveable: Tab-Auswahl ueberlebt Rotation und Tab-Wechsel im Bottom-Nav.
     var tabName by rememberSaveable { mutableStateOf(RecipeTab.SAVED.name) }
     val tab = runCatching { RecipeTab.valueOf(tabName) }.getOrDefault(RecipeTab.SAVED)
+
+    // Geteiltes landet immer bei den Rezepten, auch wenn zuletzt z. B. der KI-Koch offen war.
+    LaunchedEffect(shared) { if (shared.isRecipeShare) tabName = RecipeTab.SAVED.name }
 
     // Wenn Inventar ausgeschaltet wird und gerade aktiv war → zurück zu Rezepte
     LaunchedEffect(inventoryEnabled, tab) {
@@ -98,18 +101,16 @@ fun RecipesHubScreen(
         )
         when (tab) {
             RecipeTab.SAVED -> RecipesScreen(
-                sharedUrl = sharedUrl,
-                sharedBatchUrls = sharedBatchUrls,
-                sharedRecipeJson = sharedRecipeJson,
+                shared = shared,
+                onSharedConsumed = onSharedConsumed,
                 openCookSheet = openCookSheet
             )
             RecipeTab.FREEZER -> FreezerScreen()
             RecipeTab.INVENTORY -> {
                 if (inventoryEnabled) InventoryScreen()
                 else RecipesScreen(
-                    sharedUrl = sharedUrl,
-                    sharedBatchUrls = sharedBatchUrls,
-                    sharedRecipeJson = sharedRecipeJson,
+                    shared = shared,
+                    onSharedConsumed = onSharedConsumed,
                     openCookSheet = openCookSheet
                 )
             }

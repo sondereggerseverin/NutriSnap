@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -244,7 +245,11 @@ fun DiaryScreen(
     onNavigateToManualProduct: (String) -> Unit = {}
 ) {
     val state by vm.uiState.collectAsStateWithLifecycle()
-    var showAddSheet by remember { mutableStateOf(autoOpenAdd || autoOpenScanner) }
+    // Die Navigations-Argumente bleiben am Tab-Eintrag hängen. Ohne diesen Merker ging das
+    // Hinzufügen-Blatt bei jeder Rückkehr ins Tagebuch wieder auf.
+    var autoOpenHandled by rememberSaveable(autoOpenAdd, autoOpenScanner, initialMeal) { mutableStateOf(false) }
+    var scannerPending by remember { mutableStateOf(autoOpenScanner && !autoOpenHandled) }
+    var showAddSheet by remember { mutableStateOf((autoOpenAdd || autoOpenScanner) && !autoOpenHandled) }
     // Beim Tippen auf das Plus einer Mahlzeit startet das Hinzufügen direkt in dieser
     // Mahlzeit, statt sie im Blatt umstellen zu müssen.
     var addSheetMeal by remember { mutableStateOf<MealType?>(null) }
@@ -256,7 +261,10 @@ fun DiaryScreen(
     // einen "frischen Push" ohne popUpTo aus, was den Back-Stack aufblähte und dazu
     // fuehrte, dass man von Tagebuch nicht mehr sauber zu Start zurückkam.
     LaunchedEffect(autoOpenAdd, autoOpenScanner, initialMeal) {
-        if (autoOpenAdd || autoOpenScanner) showAddSheet = true
+        if ((autoOpenAdd || autoOpenScanner) && !autoOpenHandled) {
+            autoOpenHandled = true
+            showAddSheet = true
+        }
     }
     var editEntry    by remember { mutableStateOf<DiaryEntry?>(null) }
     var detailEntry  by remember { mutableStateOf<DiaryEntry?>(null) }
@@ -630,7 +638,7 @@ fun DiaryScreen(
     if (showAddSheet) AddFoodSheet(
         vm = vm,
         initialMeal = addSheetMeal ?: initialMeal,
-        autoOpenScanner = autoOpenScanner,
+        autoOpenScanner = scannerPending,
         onNavigateToPhotoScan = {
             showAddSheet = false
             onNavigateToPhotoScan(addSheetMeal ?: initialMeal ?: defaultMealForNow())
@@ -643,7 +651,7 @@ fun DiaryScreen(
             showAddSheet = false
             onNavigateToManualProduct(barcode)
         },
-        onDismiss = { showAddSheet = false; addSheetMeal = null }
+        onDismiss = { showAddSheet = false; addSheetMeal = null; scannerPending = false }
     )
 
     detailEntry?.let { entry ->
