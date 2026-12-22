@@ -429,6 +429,18 @@ data class Recipe(
         else copy(mealCategory = RecipeCategory.guess(title, ingredients, description).name)
 
     /**
+     * Bessere Kategorie, falls keine gespeichert ist; sonst null. [recheckDessert] prüft zusätzlich
+     * Desserts, die ein früherer Import falsch eingeordnet hat. Das ist eine einmalige Korrektur:
+     * bei jedem Lauf angewendet, macht sie eine von Hand gewählte Kategorie wieder rückgängig.
+     */
+    fun categoryCorrection(recheckDessert: Boolean): RecipeCategory? {
+        val missing = mealCategory.isBlank()
+        if (!missing && !(recheckDessert && category() == RecipeCategory.DESSERT)) return null
+        val guessed = RecipeCategory.guess(title, ingredients, description)
+        return guessed.takeIf { missing || it == RecipeCategory.MAIN || it == RecipeCategory.BREAKFAST }
+    }
+
+    /**
      * Anzeigetitel ohne JSON-Null-Artefakte ("null"/"undefined" von optString).
      * Fallback: erste sinnvolle Zutatenzeile oder „Rezept“.
      */

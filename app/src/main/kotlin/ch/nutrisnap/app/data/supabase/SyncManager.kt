@@ -308,7 +308,7 @@ object SyncManager {
                     if (row.id != null) SupabaseSync.linkRecipeLocalId(row.id, findLocalIdByFingerprint(dao, fp) ?: row.localId)
                     continue
                 }
-                dao.insert(recipeFromRow.copy(id = row.localId))
+                dao.insert(recipeFromRow.copy(id = row.localId).withGuessedCategoryIfEmpty())
                 localFingerprints.add(fp)
             } else {
                 // Web-Zeile ohne local_id: nicht erneut einfügen, wenn Inhalt schon lokal da ist
@@ -319,7 +319,7 @@ object SyncManager {
                     }
                     continue
                 }
-                val newId = dao.insert(recipeFromRow.copy(id = 0))
+                val newId = dao.insert(recipeFromRow.copy(id = 0).withGuessedCategoryIfEmpty())
                 localFingerprints.add(fp)
                 if (row.id != null) SupabaseSync.linkRecipeLocalId(row.id, newId)
             }

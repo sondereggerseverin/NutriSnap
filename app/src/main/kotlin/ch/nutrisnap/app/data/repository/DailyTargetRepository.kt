@@ -12,10 +12,12 @@ import ch.nutrisnap.app.ui.screens.settings.notifDataStore
 import ch.nutrisnap.app.ui.theme.KEY_AGGRESSIVE_SPORT_DAY
 import ch.nutrisnap.app.ui.theme.KEY_GOAL_MODE
 import ch.nutrisnap.app.ui.theme.KEY_MIN_TARGET_KCAL
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 
@@ -67,7 +69,7 @@ class DailyTargetRepository(context: Context, private val db: NutriDatabase) {
             generateSequence(from) { it.plusDays(1) }
                 .takeWhile { !it.isAfter(to) }
                 .associateWith { DailyTargetCalculator.compute(it, profile, s, h) }
-        }
+        }.flowOn(Dispatchers.Default) // Trend- und Aktivitätsfenster je Tag, bis zu 84 Tage am Stück
     }
 
     suspend fun forDay(date: LocalDate): DayTarget = observe(date).first()

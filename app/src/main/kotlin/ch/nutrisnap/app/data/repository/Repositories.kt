@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 /** Fire-and-forget scope for pushing local changes to Supabase. Local save
@@ -527,6 +528,45 @@ class RecipeRepository(db: NutriDatabase, private val context: Context) {
     fun getAll():          Flow<List<Recipe>> = dao.getAll()
     fun search(q: String): Flow<List<Recipe>> = dao.search(q)
 
+    /**
+     * Räumt den Bestand auf: Duplikate, «null»-Titel, fehlende Kategorien. Höchstens einmal pro
+     * App-Start und im Hintergrund – vorher lief das bei jedem Öffnen von Tagebuch und Rezepten
+     * über sämtliche Rezepte, auf dem UI-Thread.
+     */
+    fun maintainOnce() {
+        if (!maintenanceStarted.compareAndSet(false, true)) return
+        syncScope.launch {
+            runCatching {
+                val n = deduplicateRecipes()
+                if (n > 0) Log.i("Recipes", "Rezept-Dedup: $n Duplikate entfernt")
+            }
+            runCatching {
+                val n = repairNullTitleArtifacts()
+                if (n > 0) Log.i("Recipes", "Null-Titel bereinigt: $n Rezepte")
+            }
+            runCatching {
+                val n = correctCategories()
+                if (n > 0) Log.i("Recipes", "Kategorien korrigiert: $n Rezepte")
+            }
+        }
+    }
+
+    /** @return Anzahl geänderter Rezepte */
+    private suspend fun correctCategories(): Int {
+        val prefs = context.getSharedPreferences("recipe_cleanup", Context.MODE_PRIVATE)
+        val recheckDessert = !prefs.getBoolean(PREF_DESSERT_RECHECKED, false)
+        var changed = 0
+        for (r in dao.getAllOnce()) {
+            val category = r.categoryCorrection(recheckDessert) ?: continue
+            val current = dao.getById(r.id) ?: continue
+            // Ohne Cloud-Push: die Kategorie gibt es nur lokal.
+            dao.update(current.copy(mealCategory = category.name))
+            changed++
+        }
+        prefs.edit().putBoolean(PREF_DESSERT_RECHECKED, true).apply()
+        return changed
+    }
+
     fun getComponents(recipeId: Long): Flow<List<RecipeComponent>> =
         componentDao.getForRecipe(recipeId)
 
@@ -1001,6 +1041,9 @@ class RecipeRepository(db: NutriDatabase, private val context: Context) {
     }
 
     companion object {
+        private val maintenanceStarted = java.util.concurrent.atomic.AtomicBoolean(false)
+        private const val PREF_DESSERT_RECHECKED = "dessert_recheck_done"
+
         /**
          * Inhalts-Fingerprint: bevorzugt normalisierte sourceUrl, sonst
          * Titel + Zutaten-Anfang + kcal — stabil über Sync-Runden.
@@ -1126,8 +1169,8 @@ class FoodItemRepository(db: NutriDatabase) {
      * auch wenn sie hohe timesUsed haben — sonst landen oft getrackte Zutaten wie
      * „Würstchen“ oder „Zucker“ bei einer Suche nach „french dressing“ oben.
      */
-    suspend fun searchLocalOnly(query: String): List<FoodItem> {
-        if (query.isBlank()) return emptyList()
+    suspend fun searchLocalOnly(query: String): List<FoodItem> = withContext(Dispatchers.Default) {
+        if (query.isBlank()) return@withContext emptyList()
         val variants = SearchUtils.localQueryVariants(query)
         val local = withFuzzyFallback(query, variants.withIndex().flatMap { (i, q) ->
             localFoodSearch(dao, q, allowInfix = i == 0)
@@ -1136,7 +1179,8 @@ class FoodItemRepository(db: NutriDatabase) {
             runCatching { customFoodDao.searchOnce(q) }.getOrDefault(emptyList())
         }.map { it.toFoodItem() }
             .distinctBy { it.barcode ?: it.name.lowercase().trim() }
-        return (local + custom)
+        val combined = local + custom
+        combined
             .distinctBy { it.barcode ?: (it.name.lowercase().trim() + "|" + (it.brand?.lowercase()?.trim() ?: "")) }
             .mapNotNull { with(ch.nutrisnap.app.domain.NutritionSanity) { it.sanitized() } }
             .let { FoodSearchRepository.cleanSearchResults(it) }
@@ -1147,11 +1191,11 @@ class FoodItemRepository(db: NutriDatabase) {
             .take(20)
     }
 
-    suspend fun searchAll(query: String): List<FoodItem> {
+    suspend fun searchAll(query: String): List<FoodItem> = withContext(Dispatchers.Default) {
         // Barcode shortcut: pure digit string 8–14 chars
         if (query.all { it.isDigit() } && query.length in 8..14) {
             val barcodeResult = remoteRepo.searchByBarcode(query)
-            if (barcodeResult != null) return listOf(barcodeResult)
+            if (barcodeResult != null) return@withContext listOf(barcodeResult)
         }
         // Lokale Queries mit Varianten (Kompositum-Split, Tokens, Synonyme),
         // damit z.B. "kalbsplätzli" auch "Kalbs Plätzli" in custom_foods findet.
@@ -1166,7 +1210,7 @@ class FoodItemRepository(db: NutriDatabase) {
         val remoteList = remoteRepo.search(query)
         val names = (local + custom).map { it.name.lowercase() }.toSet()
         val combined = local + custom + remoteList.filter { it.name.lowercase() !in names }
-        return combined
+        combined
             .distinctBy { it.barcode ?: (it.name.lowercase().trim() + "|" + (it.brand?.lowercase()?.trim() ?: "")) }
             .mapNotNull { with(ch.nutrisnap.app.domain.NutritionSanity) { it.sanitized() } }
             .let { FoodSearchRepository.cleanSearchResults(it) }

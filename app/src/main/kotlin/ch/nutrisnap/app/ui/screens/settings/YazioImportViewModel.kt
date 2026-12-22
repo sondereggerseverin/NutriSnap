@@ -464,7 +464,7 @@ class YazioImportViewModel(app: Application) : AndroidViewModel(app) {
                         tags = "",
                         showNutrition = true
                     )
-                    db.recipeDao().insert(recipe)
+                    db.recipeDao().insert(recipe.withGuessedCategoryIfEmpty())
                     existing.add(title.trim().lowercase())
                     imported++
                 }

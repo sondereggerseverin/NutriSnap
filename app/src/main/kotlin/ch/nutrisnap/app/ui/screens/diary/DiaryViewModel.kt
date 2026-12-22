@@ -20,12 +20,14 @@ import ch.nutrisnap.app.ui.screens.settings.notifDataStore
 import ch.nutrisnap.app.ui.theme.KEY_WATER_GOAL_ML
 import ch.nutrisnap.app.ui.theme.DEFAULT_WATER_GOAL_ML
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 data class DiaryUiState(
@@ -149,16 +151,21 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
         searchJob = viewModelScope.launch {
             delay(280)
             _isSearching.value = true
-            val favKeys = favorites.value.map { it.favoriteKey() }.toSet()
+            val favs = favorites.value
+            val favKeys = favs.map { it.favoriteKey() }.toSet()
             val queryTokens = FoodSearchText.tokens(query)
-            val favMatches = favorites.value.filter { FoodRanker.isWeakOrBetter(it, queryTokens) }
+            // Bewerten kostet je Treffer mehrere Textvergleiche – nicht auf dem UI-Thread,
+            // sonst stockt die Tastatur beim Tippen.
+            val favMatches = withContext(Dispatchers.Default) {
+                favs.filter { FoodRanker.isWeakOrBetter(it, queryTokens) }
+            }
             // searchResults statt rank: Favoriten stehen oben, müssen die Anfrage aber
             // genauso decken wie alles andere.
-            fun prioritize(list: List<FoodItem>): List<FoodItem> {
+            suspend fun prioritize(list: List<FoodItem>): List<FoodItem> = withContext(Dispatchers.Default) {
                 val merged = (favMatches + list).distinctBy {
                     it.barcode ?: it.favoriteKey()
                 }
-                return FoodRanker.searchResults(merged, query, favKeys)
+                FoodRanker.searchResults(merged, query, favKeys)
             }
             val local = runCatching { foodRepo.searchLocalOnly(query) }.getOrDefault(emptyList())
             // runCatching schluckt auch den Abbruch durch Weitertippen. Ohne diese Prüfung
@@ -374,12 +381,15 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
         if (grams <= 0f) return
         viewModelScope.launch {
             val key = floatPreferencesKey(amountMemoryKey(food))
-            getApplication<Application>().notifDataStore.edit { it[key] = grams }
             // Zusätzlich unter Namen speichern (Fallback ohne Barcode beim nächsten Mal)
             val nameKey = floatPreferencesKey(
                 "last_amount_" + food.name.lowercase().trim().take(80).hashCode()
             )
-            getApplication<Application>().notifDataStore.edit { it[nameKey] = grams }
+            // Ein Schreibvorgang: jeder schreibt die ganze Datei neu und meldet sich bei der UI.
+            getApplication<Application>().notifDataStore.edit {
+                it[key] = grams
+                it[nameKey] = grams
+            }
         }
     }
 
