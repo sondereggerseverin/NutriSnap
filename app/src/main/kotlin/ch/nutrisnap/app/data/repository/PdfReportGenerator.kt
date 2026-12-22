@@ -45,7 +45,7 @@ class PdfReportGenerator(
 
         val dailySummaries = diaryRepository.getSummaryBetween(from, today).first()
             .associateBy { LocalDate.parse(it.dateStr) }
-        val weightByDate = weightRepository.getRecent(days).first()
+        val weightByDate = weightRepository.getRecent(days + 1).first() // erster und letzter Tag zählen beide
             .associate { LocalDate.parse(it.dateStr) to it.weightKg }
         val targets = targetRepository.forRange(from, today)
         // Gleiche Regel wie in der Auswertung: nur vollständige Tage, ersatzweise alle erfassten.
