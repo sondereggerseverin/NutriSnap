@@ -1,0 +1,43 @@
+Android 14 x86_64,arm64-v8a
+Installation: Success
+1) Erster Start: 2099 ms
+   sichtbar: ['🥗 NutriSnap', 'Willkommen zurück', 'E-Mail', 'Passwort', 'Passwort anzeigen', 'Anmelden', 'Noch kein Konto? Registrieren']
+   Anmeldung erscheint: True
+2) Ohne Netz, Token vor 3 Tagen abgelaufen: 940 ms
+   sichtbar: ['Kein Internet – Offline-Modus aktiv', 'Guten Morgen', 'Heute', 'Gestern', '🔥', '0', '2000', 'übrig', 'Gegessen', '0 kcal', 'Aktiv', 'anpassen', 'Ziel', '2000 kcal']
+   App statt Anmeldung: True
+3) Ohne Netz, Token zu 85 % verbraucht: 795 ms
+   sichtbar: ['Kein Internet – Offline-Modus aktiv', 'Guten Morgen', 'Heute', 'Gestern', '🔥', '0', '2000', 'übrig', 'Gegessen', '0 kcal', 'Aktiv', 'anpassen', 'Ziel', '2000 kcal']
+   App statt Anmeldung: True
+Testdaten: 24000 745 1
+4) Mit 24 000 Einträgen: Kaltstart bis erstes Bild [589, 647, 678, 691, 717, 900] ms
+5) Tagebuch: getippt=True, läuft=True
+   Suche: Close sheet · Drag handle · Eintrag hinzufügen · Schliessen · Tag · Heute · Morgen · +2 Tage · Gestern · Anderer Tag… · Weitere Wege · KI schätzen · Manuell · Vorlagen · Suchen… · Sprechen · Barcode scannen · Foto / Etikett
+5) Rezepte: getippt=True, läuft=True
+5) Testrezept 744: getippt=True, läuft=True
+5) Mehr: getippt=True, läuft=True
+   Fusszeile: []
+5) Profil & Ziele: getippt=False, läuft=True
+5) Darstellung: getippt=True, läuft=True
+5) KI & Import: getippt=True, läuft=True
+5) Erinnerungen: getippt=True, läuft=True
+5) Gesundheit: getippt=True, läuft=True
+5) Daten & Sicherheit: getippt=True, läuft=True
+5) Auswertung: getippt=True, läuft=True
+5) Monat: getippt=True, läuft=True
+5) Nährstoffe: getippt=True, läuft=True
+5) Zusammenhänge: getippt=True, läuft=True
+5) Quer: läuft= True
+5) Tagebuch: getippt=True, läuft=True
+5) Rezepte: getippt=True, läuft=True
+5) Mehr: getippt=True, läuft=True
+5) Auswertung: getippt=False, läuft=True
+5) Tagebuch: getippt=True, läuft=True
+5) Rezepte: getippt=True, läuft=True
+5) Mehr: getippt=True, läuft=True
+5) Auswertung: getippt=False, läuft=True
+6) Rezeptliste scrollen: Total frames rendered: 97 | Janky frames: 95 (97.94%) | 50th percentile: 81ms | 90th percentile: 150ms | 99th percentile: 150ms
+7) Tagebuch scrollen: Total frames rendered: 52 | Janky frames: 51 (98.08%) | 50th percentile: 73ms | 90th percentile: 117ms | 99th percentile: 150ms
+8) Speicher: ['TOTAL PSS:   156329            TOTAL RSS:   290044      TOTAL SWAP (KB):        0']
+Abstürze/ANR: 0 []
+Prozess unverändert: True
