@@ -1,6 +1,7 @@
 package ch.nutrisnap.app.domain
 
 import ch.nutrisnap.app.BuildConfig
+import ch.nutrisnap.app.data.db.FoodCatalog
 import ch.nutrisnap.app.data.model.FoodItem
 import ch.nutrisnap.app.data.model.Recipe
 import ch.nutrisnap.app.data.repository.GlobalIngredientDictionary
@@ -499,6 +500,20 @@ object RecipeNutritionAnalyzer {
         return queries.distinct().filter { it.length >= 3 }
     }
 
+    /** Wörter, die nichts an den Nährwerten ändern. «light» oder «mager» gehören nicht dazu. */
+    private val PREPARATION = Regex(
+        """(?i)(?<!\p{L})(bio|frische?[rsn]?|gehackte?[rsn]?|gewürfelte?[rsn]?|geriebene?[rsn]?|""" +
+            """gemahlene?[rsn]?|gehobelte?[rsn]?|geschälte?[rsn]?|ungesü(?:ss|ß)te?[rsn]?|fein|grob|""" +
+            """kleine?[rsn]?|gro(?:ss|ß)e?[rsn]?|optional)(?!\p{L})"""
+    )
+
+    /** Namen derselben Zutat: wie geschrieben, ohne Marke und Zusatz, ohne Zubereitung. */
+    internal fun plainNames(name: String): List<String> {
+        val plain = name.substringBefore('(').substringBefore(',').trim()
+        val bare = plain.replace(PREPARATION, " ").replace(Regex("""\s+"""), " ").trim()
+        return listOf(name, plain, bare).filter { it.isNotBlank() }.distinct()
+    }
+
     /**
      * Generische Zutat: zuerst USDA (Labor-Mikros), dann OFF inkl. verfügbarer Micros.
      * Verhindert, dass Priority-Nährstoffe (z. B. Vitamin D) dauerhaft 0 µg bleiben.
@@ -798,30 +813,38 @@ object RecipeNutritionAnalyzer {
                             )
                         }
 
-                        // 2) Generische Referenz-DB
+                        // 2) Generische Referenz-DB, wenn sie genau diese Zutat kennt
                         val localSearchTerms = listOf(parsed.name) +
                             listOf(parsed.name.lowercase()
                                 .replace(Regex("""\b(veganes?|veganer?|vegan|fettarm|fettarme[rns]?|mager|light|frisch[er]*|bio|protein|high[- ]protein|low[- ]fat)\b"""), "")
                                 .replace(Regex("""\s+"""), " ").trim())
-                        val local = localSearchTerms.firstNotNullOfOrNull { IngredientNutritionDatabase.lookup(it) }
-                        if (local != null) {
-                            val localFood = FoodItem(
-                                name            = parsed.name,
-                                calories = local.calories,
-                                protein  = local.protein,
-                                carbs    = local.carbs,
-                                fat      = local.fat,
-                                fiber    = local.fiber,
-                                source   = ch.nutrisnap.app.data.model.FoodSource.OPEN_FOOD_FACTS
-                            )
+                        fun reference(names: List<String>, find: (String) -> IngredientNutritionDatabase.Entry?) =
+                            names.firstNotNullOfOrNull(find)?.let { entry ->
+                                FoodItem(
+                                    name     = parsed.name,
+                                    calories = entry.calories,
+                                    protein  = entry.protein,
+                                    carbs    = entry.carbs,
+                                    fat      = entry.fat,
+                                    fiber    = entry.fiber,
+                                    source   = ch.nutrisnap.app.data.model.FoodSource.OPEN_FOOD_FACTS
+                                )
+                            }
+                        // Danach die üblichen Werte aus dem Katalog, und erst zuletzt ein nur ähnlicher
+                        // Name: Kürbis fand sonst Kürbiskerne, Griess und Speisestärke ein Ei.
+                        val names = plainNames(parsed.name)
+                        val localFood = reference(names, IngredientNutritionDatabase::exact)
+                            ?: names.firstNotNullOfOrNull { FoodCatalog.typical(it) }?.copy(name = parsed.name)
+                            ?: reference(localSearchTerms, IngredientNutritionDatabase::lookup)
+                        if (localFood != null) {
                             return@async IngredientResult(
                                 line     = line,
                                 parsed   = parsed,
                                 foodItem = localFood,
-                                calories = local.calories * factor,
-                                protein  = local.protein  * factor,
-                                carbs    = local.carbs    * factor,
-                                fat      = local.fat      * factor,
+                                calories = (localFood.calories ?: 0f) * factor,
+                                protein  = (localFood.protein ?: 0f) * factor,
+                                carbs    = (localFood.carbs ?: 0f) * factor,
+                                fat      = (localFood.fat ?: 0f) * factor,
                                 matched  = true,
                                 micros   = localFood.scaledMicros(factor)
                             )

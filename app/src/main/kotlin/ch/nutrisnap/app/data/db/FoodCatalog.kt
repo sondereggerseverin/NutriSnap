@@ -8,6 +8,8 @@ import androidx.sqlite.db.SupportSQLiteStatement
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import ch.nutrisnap.app.data.model.FoodItem
 import ch.nutrisnap.app.data.model.FoodSource
+import ch.nutrisnap.app.domain.FoodSearchText
+import ch.nutrisnap.app.domain.NutritionSanity
 import org.json.JSONObject
 
 /**
@@ -60,6 +62,28 @@ internal object FoodCatalog {
 
     fun byBarcode(barcode: String): FoodItem? =
         query("SELECT * FROM food_items WHERE barcode = ? LIMIT 1", arrayOf(barcode)).firstOrNull()?.copy(id = 0)
+
+    /**
+     * Übliche Nährwerte einer Zutat: der mittlere Wert aller Produkte, die genau so heissen. Einzelne
+     * Ausreisser fallen damit weg. Mit weniger als drei Produkten zählt nur ein markenloser Eintrag.
+     */
+    fun typical(name: String): FoodItem? {
+        val words = FoodSearchText.tokens(name, max = 8)
+        val wanted = words.joinToString(" ")
+        if (wanted.length < 3) return null
+        val same = query(
+            "SELECT food_items.* FROM ${FoodSearchIndex.TABLE} " +
+                "JOIN food_items ON food_items.id = ${FoodSearchIndex.TABLE}.docid " +
+                "WHERE ${FoodSearchIndex.TABLE} MATCH ? AND LENGTH(food_items.name) <= ${wanted.length + 4} LIMIT 500",
+            arrayOf(words.joinToString(" ") { "name_norm:$it" })
+        ).filter { food ->
+            FoodSearchText.tokens(food.name, max = 8) == words &&
+                with(NutritionSanity) { food.hasSearchableNutrition() && !food.looksInconsistent() }
+        }.sortedBy { it.calories }
+        val pick = if (same.size >= 3) same[same.size / 2]
+        else same.firstOrNull { it.brand == null && it.barcode == null }
+        return pick?.copy(id = 0, name = name, brand = null, barcode = null)
+    }
 
     private fun build(context: Context, db: SupportSQLiteDatabase) {
         db.execSQL("DROP TABLE IF EXISTS food_items")

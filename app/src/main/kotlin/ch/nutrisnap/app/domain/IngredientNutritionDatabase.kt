@@ -71,6 +71,8 @@ object IngredientNutritionDatabase {
         "egg"                   to Entry(155f, 13f,   1.1f, 11f),
         "eiweiss"               to Entry(52f,  10.9f, 0.7f, 0.2f),
         "egg white"             to Entry(52f,  10.9f, 0.7f, 0.2f),
+        "eiklar"                to Entry(52f,  10.9f, 0.7f, 0.2f),
+        "eigelb"                to Entry(322f, 15.9f, 3.6f, 26.5f),
         "fettarmer joghurt"     to Entry(56f,  4.5f,  6.5f, 1.5f),
         "magerjoghurt"          to Entry(45f,  5f,    4f,   0.2f),
         "griechischer joghurt"  to Entry(97f,  9f,    4f,   5f),
@@ -174,6 +176,7 @@ object IngredientNutritionDatabase {
         "paprika"               to Entry(31f,  1f,    6f,   0.3f, 2.1f),
         "bell pepper"           to Entry(31f,  1f,    6f,   0.3f, 2.1f),
         "zucchini"              to Entry(17f,  1.2f,  3.1f, 0.3f, 1f),
+        "zucchetti"             to Entry(17f,  1.2f,  3.1f, 0.3f, 1f),
         "aubergine"             to Entry(25f,  1f,    6f,   0.2f, 3f),
         "eggplant"              to Entry(25f,  1f,    6f,   0.2f, 3f),
         "brokkoli"              to Entry(34f,  2.8f,  7f,   0.4f, 2.6f),
@@ -227,6 +230,7 @@ object IngredientNutritionDatabase {
         "olivenöl"              to Entry(884f, 0f,    0f,  100f),
         "olive oil"             to Entry(884f, 0f,    0f,  100f),
         "öl"                    to Entry(884f, 0f,    0f,  100f),
+        "ölspray"               to Entry(884f, 0f,    0f,  100f),
         "oil"                   to Entry(884f, 0f,    0f,  100f),
         "kokosöl"               to Entry(862f, 0f,    0f,  100f),
         "coconut oil"           to Entry(862f, 0f,    0f,  100f),
@@ -383,6 +387,10 @@ object IngredientNutritionDatabase {
         "agavensirup"           to Entry(310f, 0.3f, 75f,  0f),
         "agave"                 to Entry(310f, 0.3f, 75f,  0f),
         "stevia"                to Entry(0f,   0f,   0f,   0f),
+        "erythrit"              to Entry(0f,   0f,   0f,   0f),
+        "erythritol"            to Entry(0f,   0f,   0f,   0f),
+        "süssstoff"             to Entry(0f,   0f,   0f,   0f),
+        "süßstoff"              to Entry(0f,   0f,   0f,   0f),
         "backpulver"            to Entry(53f,  0f,   28f,  0f),
         "baking powder"         to Entry(53f,  0f,   28f,  0f),
         "natron"                to Entry(0f,   0f,   0f,   0f),
@@ -428,47 +436,58 @@ object IngredientNutritionDatabase {
     private val sortedKeys: List<String> by lazy { entries.keys.sortedByDescending { it.length } }
 
     /**
+     * Kurze Namen stecken in vielen anderen Wörtern: «ei» in Weizengriess und Speisestärke, «egg» in
+     * Reggiano. Sie zählen nur als ganzes Wort oder am Wortende (Hühnerei, Rapsöl, aber nicht
+     * kalorienfrei), vierbuchstabige auch am Wortanfang (Putenbrust).
+     */
+    private val shortKeys: Map<String, Regex> by lazy {
+        entries.keys.filter { it.length <= 4 }.associateWith { key ->
+            val start = if (key.length == 4) key else "$key(?:s|e|er|en)?(?!\\p{L})"
+            Regex("(?<!\\p{L})$start|(?<!fr)$key(?!\\p{L})")
+        }
+    }
+
+    private fun mentions(text: String, key: String): Boolean =
+        text.contains(key) && shortKeys[key]?.containsMatchIn(text) != false
+
+    private fun normalize(term: String) = term.trim().lowercase().replace(Regex("""[–—−]"""), "-")
+    private fun compact(term: String) = term.replace(Regex("""[\s\-]+"""), "")
+
+    private val byCompactKey: Map<String, Entry> by lazy { entries.mapKeys { compact(it.key) } }
+
+    /** Einträge aus mehreren Wörtern, zusammengeschrieben; die längsten zuerst. */
+    private val joinedKeys: List<Pair<String, Entry>> by lazy {
+        sortedKeys.filter { it != compact(it) }.map { compact(it) to entries.getValue(it) }
+    }
+
+    /**
+     * Genau diese Zutat, sonst null. Leerzeichen und Bindestriche zählen nicht: „Hafer Flocken“ und
+     * „haferflocken“ treffen denselben Eintrag.
+     */
+    fun exact(searchTerm: String): Entry? {
+        val normalized = normalize(searchTerm)
+        if (normalized.isBlank()) return null
+        return entries[normalized] ?: byCompactKey[compact(normalized)]
+    }
+
+    /**
      * Looks up nutrition for a free-text ingredient name. Returns the most
      * specific (longest) matching entry, or null if nothing matches.
-     * Normalisiert Leerzeichen/Bindestriche, damit z.B. „Hafer Flocken“ und
-     * „haferflocken“ denselben Eintrag treffen.
      */
     fun lookup(searchTerm: String): Entry? {
-        val normalized = searchTerm.trim().lowercase()
-            .replace(Regex("""[–—−]"""), "-")
+        exact(searchTerm)?.let { return it }
+        val normalized = normalize(searchTerm)
         if (normalized.isBlank()) return null
 
-        val compact = normalized.replace(Regex("""[\s\-]+"""), "")
-
-        // Exact match (mit und ohne Leerzeichen)
-        entries[normalized]?.let { return it }
-        if (compact != normalized) {
-            entries[compact]?.let { return it }
-            // Key mit Leerzeichen, Suche ohne: „haferflocken“ ↔ „hafer flocken“
-            for (key in sortedKeys) {
-                if (key.replace(Regex("""[\s\-]+"""), "") == compact) return entries[key]
-            }
-        }
-
         // Substring match — search term contains a known ingredient name
-        for (key in sortedKeys) {
-            if (normalized.contains(key)) return entries[key]
-        }
-        // Compact substring (z.B. „gemahleneleinsamen“ enthält „leinsamen“)
-        for (key in sortedKeys) {
-            val keyCompact = key.replace(Regex("""[\s\-]+"""), "")
-            if (keyCompact.length >= 4 && compact.contains(keyCompact)) return entries[key]
-        }
-        // Fallback: known ingredient name contains the (short) search term
-        for (key in sortedKeys) {
-            if (key.contains(normalized) && normalized.length >= 4) return entries[key]
-        }
-        if (compact.length >= 4) {
-            for (key in sortedKeys) {
-                val keyCompact = key.replace(Regex("""[\s\-]+"""), "")
-                if (keyCompact.contains(compact)) return entries[key]
-            }
-        }
-        return null
+        sortedKeys.firstOrNull { mentions(normalized, it) }?.let { return entries[it] }
+        // Zusammengeschrieben, was im Eintrag getrennt steht
+        val compact = compact(normalized)
+        joinedKeys.firstOrNull { compact.contains(it.first) }?.let { return it.second }
+        // Fallback: Anfang eines bekannten Namens („tahin“ → „tahini“), der kürzeste passt am besten.
+        // Nicht irgendwo darin: „lauch“ fand sonst Knoblauchpulver.
+        if (normalized.length < 4) return null
+        return sortedKeys.lastOrNull { key -> key.split(' ', '-').any { it.startsWith(normalized) } }
+            ?.let { entries[it] }
     }
 }
