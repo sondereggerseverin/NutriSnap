@@ -87,11 +87,11 @@ sealed class Screen(val route: String, val label: String, val icon: ImageVector)
     object Diary     : Screen("diary",      "Tagebuch", Icons.Default.MenuBook)
     object Coach     : Screen("coach",      "Coach",    Icons.Default.AutoAwesome)
     object Recipes   : Screen("recipes",    "Rezepte",  Icons.Default.RestaurantMenu)
-    object Analysis  : Screen("analysis",   "Analyse",  Icons.Default.BarChart)
+    object Analysis  : Screen("analysis",   "Auswertung",  Icons.Default.BarChart)
     object Settings  : Screen("settings",   "Mehr",     Icons.Default.Settings)
 }
 
-// 5 Tabs (Material-Empfehlung). Analyse bleibt als Stack-Screen unter «Mehr» erreichbar.
+// 5 Tabs (Material-Empfehlung). Auswertung bleibt als Stack-Screen unter «Mehr» erreichbar.
 // KI-Koch weiter als zweiter Tab in RecipesHubScreen.
 val bottomNavItems = listOf(
     Screen.Home, Screen.Diary, Screen.Recipes, Screen.Coach, Screen.Settings

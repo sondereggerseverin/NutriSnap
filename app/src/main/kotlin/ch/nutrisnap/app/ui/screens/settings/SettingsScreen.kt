@@ -233,7 +233,7 @@ fun SettingsScreen(
 
         when (section) {
             null -> {
-                // Analyse hat bewusst keinen eigenen Tab und steht deshalb hier zuoberst.
+                // Auswertung hat bewusst keinen eigenen Tab und steht deshalb hier zuoberst.
                 Card(
                     onClick = onNavigateToAnalysis,
                     modifier = Modifier.fillMaxWidth(),
@@ -248,7 +248,7 @@ fun SettingsScreen(
                         Icon(Icons.Default.BarChart, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
                         Column(Modifier.weight(1f)) {
                             Text(
-                                "Analyse",
+                                "Auswertung",
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = NutriFont.Title,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer

@@ -334,7 +334,7 @@ internal fun AnalysisHomeCard(onClick: () -> Unit) {
             )
             Column(Modifier.weight(1f)) {
                 Text(
-                    "Analyse",
+                    "Auswertung",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold
                 )
