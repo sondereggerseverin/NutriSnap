@@ -51,4 +51,27 @@ class DiaryPullPlanTest {
         assertEquals(listOf(1L to 10L), p.linkOnly)
         assertEquals(listOf(2L), p.insertAndLink.map { it.id })
     }
+
+    @Test
+    fun `small pull sees only the day but knows which entries are linked`() {
+        val p = DiaryPullPlan.build(
+            local = listOf(local(10), local(11)),
+            remote = listOf(remote(1, null), remote(2, null)),
+            blockedLocalIds = emptySet(),
+            linkedIds = setOf(10)
+        )
+        assertEquals(listOf(1L to 11L), p.linkOnly)
+        assertEquals(listOf(2L), p.insertAndLink.map { it.id })
+    }
+
+    @Test
+    fun `entry added during the download is not inserted again`() {
+        val p = DiaryPullPlan.build(
+            local = emptyList(),
+            remote = listOf(remote(1, 10), remote(2, 11)),
+            blockedLocalIds = emptySet(),
+            knownLocalIds = setOf(10)
+        )
+        assertEquals(listOf(11L), p.insert.map { it.id })
+    }
 }

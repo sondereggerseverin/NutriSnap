@@ -29,9 +29,6 @@ interface DiaryDao {
     @Query("SELECT COUNT(*) FROM diary_entries WHERE dateStr <= :upTo AND foodName IN ('product', 'recipe') AND calories <= 0")
     suspend fun countPlaceholderEntries(upTo: String): Int
 
-    @Query("DELETE FROM diary_entries WHERE dateStr <= :upTo AND foodName IN ('product', 'recipe') AND calories <= 0")
-    suspend fun deletePlaceholderEntries(upTo: String): Int
-
     @Query("""
         SELECT COUNT(*) FROM diary_entries WHERE dateStr <= :upTo AND id NOT IN (
             SELECT MIN(id) FROM diary_entries WHERE dateStr <= :upTo
@@ -40,13 +37,17 @@ interface DiaryDao {
     """)
     suspend fun countDuplicateEntries(upTo: String): Int
 
+    /** Alles, was das Aufräumen entfernt: überzählige Kopien und Platzhalter, jeder Eintrag einmal. */
     @Query("""
-        DELETE FROM diary_entries WHERE dateStr <= :upTo AND id NOT IN (
-            SELECT MIN(id) FROM diary_entries WHERE dateStr <= :upTo
-            GROUP BY dateStr, mealType, foodName, amountGrams, calories
+        SELECT id FROM diary_entries WHERE dateStr <= :upTo AND (
+            (foodName IN ('product', 'recipe') AND calories <= 0)
+            OR id NOT IN (
+                SELECT MIN(id) FROM diary_entries WHERE dateStr <= :upTo
+                GROUP BY dateStr, mealType, foodName, amountGrams, calories
+            )
         )
     """)
-    suspend fun deleteDuplicateEntries(upTo: String): Int
+    suspend fun removableImportIds(upTo: String): List<Long>
 
     /** Einträge mit absurder Kalorienzahl und ohne Mengenangabe – meist eine ganze
      *  Pfanne, die als eine Portion gebucht wurde. */
@@ -132,8 +133,24 @@ interface DiaryDao {
     @Query("SELECT * FROM diary_entries WHERE id = :id")
     suspend fun getById(id: Long): DiaryEntry?
 
-    @Query("DELETE FROM diary_entries")
-    suspend fun deleteAll()
+    // ── Cloud-Abgleich ──
+    // Listen von IDs höchstens in Blöcken von ein paar hundert, SQLite begrenzt die Parameterzahl.
+
+    @Query("SELECT id FROM diary_entries")
+    suspend fun getAllIds(): List<Long>
+
+    @Query("SELECT NOT EXISTS(SELECT 1 FROM diary_entries)")
+    suspend fun isEmpty(): Boolean
+
+    @Query("SELECT * FROM diary_entries WHERE id IN (:ids)")
+    suspend fun getByIds(ids: List<Long>): List<DiaryEntry>
+
+    @Query("DELETE FROM diary_entries WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: List<Long>)
+
+    /** Was hier schon liegt, bleibt unangetastet. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertMissing(entries: List<DiaryEntry>)
 }
 
 data class DailySummary(
@@ -186,6 +203,12 @@ interface RecipeDao {
 
     @Query("SELECT * FROM recipes ORDER BY savedAt DESC")
     suspend fun getAllOnce(): List<Recipe>
+
+    @Query("SELECT id FROM recipes")
+    suspend fun getAllIds(): List<Long>
+
+    @Query("SELECT * FROM recipes WHERE id IN (:ids)")
+    suspend fun getByIds(ids: List<Long>): List<Recipe>
 
     /** Exact sourceUrl lookup (Normalisierung erfolgt im Repository). */
     @Query("SELECT * FROM recipes WHERE sourceUrl = :url LIMIT 1")

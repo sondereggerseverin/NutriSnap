@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import ch.nutrisnap.app.data.db.NutriDatabase
 import ch.nutrisnap.app.data.model.DiaryEntry
 import ch.nutrisnap.app.data.model.Recipe
+import ch.nutrisnap.app.data.repository.DiaryRepository
+import ch.nutrisnap.app.data.repository.RecipeRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -31,6 +33,11 @@ class DataCleanupViewModel(app: Application) : AndroidViewModel(app) {
     private val db = NutriDatabase.getInstance(app)
     private val diaryDao = db.diaryDao()
     private val recipeDao = db.recipeDao()
+
+    // Löschen immer über die Repositories: Sie löschen auch in der Cloud, sonst holt der nächste
+    // Abgleich alles wieder zurück.
+    private val diaryRepo = DiaryRepository(db)
+    private val recipeRepo = RecipeRepository(db, app)
 
     private val _state = MutableStateFlow(DataCleanupState())
     val state: StateFlow<DataCleanupState> = _state
@@ -65,7 +72,9 @@ class DataCleanupViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             _state.value = _state.value.copy(running = true)
             val removed = runCatching {
-                diaryDao.deleteDuplicateEntries(upTo) + diaryDao.deletePlaceholderEntries(upTo)
+                val ids = diaryDao.removableImportIds(upTo)
+                diaryRepo.deleteEntries(ids)
+                ids.size
             }.getOrNull()
             _state.value = _state.value.copy(
                 running = false,
@@ -79,7 +88,7 @@ class DataCleanupViewModel(app: Application) : AndroidViewModel(app) {
     /** Löscht einen einzelnen, offensichtlich falsch gebuchten Eintrag. */
     fun deleteEntry(entry: DiaryEntry) {
         viewModelScope.launch {
-            runCatching { diaryDao.delete(entry) }
+            runCatching { diaryRepo.deleteEntry(entry) }
             check()
         }
     }
@@ -92,7 +101,7 @@ class DataCleanupViewModel(app: Application) : AndroidViewModel(app) {
             _state.value = _state.value.copy(running = true)
             var removed = 0
             for (recipe in recipes) {
-                if (runCatching { recipeDao.delete(recipe) }.isSuccess) removed++
+                if (runCatching { recipeRepo.deleteRecipe(recipe) }.isSuccess) removed++
             }
             _state.value = _state.value.copy(running = false, lastResult = "$removed Rezepte entfernt")
             check()

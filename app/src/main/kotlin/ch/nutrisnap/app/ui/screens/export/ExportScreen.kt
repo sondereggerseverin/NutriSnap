@@ -24,9 +24,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.room.withTransaction
 import ch.nutrisnap.app.data.db.NutriDatabase
 import ch.nutrisnap.app.data.api.WebDavClient
 import ch.nutrisnap.app.data.repository.PdfReportGenerator
+import ch.nutrisnap.app.data.supabase.SyncManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -254,7 +256,7 @@ class ExportViewModel(app: Application) : AndroidViewModel(app) {
         // Schon vorhandene Einträge überspringen, damit ein zweiter Import nichts verdoppelt.
         val existingDiary = db.diaryDao().getAllOnce()
             .mapTo(HashSet()) { listOf(it.dateStr, it.mealType.name, it.foodName, it.calories.toInt()) }
-        var diaryAdded = 0
+        val newEntries = mutableListOf<ch.nutrisnap.app.data.model.DiaryEntry>()
         val diaryArr = root.optJSONArray("diary") ?: JSONArray()
         for (i in 0 until diaryArr.length()) {
             val o = diaryArr.getJSONObject(i)
@@ -283,20 +285,19 @@ class ExportViewModel(app: Application) : AndroidViewModel(app) {
                 snapshotBarcode = o.optString("barcode").takeIf { it.isNotBlank() }
             )
             if (listOf(entry.dateStr, entry.mealType.name, entry.foodName, entry.calories.toInt()) in existingDiary) continue
-            db.diaryDao().insert(entry)
-            diaryAdded++
+            newEntries += entry
         }
+        // Am Stück: einzeln löst jeder Eintrag eine Aktualisierung aller offenen Ansichten aus.
+        db.withTransaction { newEntries.forEach { db.diaryDao().insert(it) } }
 
         var weightsUpserted = 0
+        val weightRepo = ch.nutrisnap.app.data.repository.WeightRepository(db)
         val wArr = root.optJSONArray("weights") ?: JSONArray()
         for (i in 0 until wArr.length()) {
             val o = wArr.getJSONObject(i)
-            db.weightDao().upsert(
-                ch.nutrisnap.app.data.model.WeightEntry(
-                    dateStr = o.getString("date"),
-                    weightKg = o.getDouble("weightKg").toFloat()
-                )
-            )
+            val date = runCatching { java.time.LocalDate.parse(o.getString("date")) }.getOrNull() ?: continue
+            // Über das Repository: Sonst überschreibt der nächste Abgleich das Gewicht mit dem Cloud-Stand.
+            weightRepo.logWeight(date, o.getDouble("weightKg").toFloat())
             weightsUpserted++
         }
 
@@ -326,7 +327,8 @@ class ExportViewModel(app: Application) : AndroidViewModel(app) {
                 inventoryAdded++
             }
         }
-        BackupImportResult(diaryAdded, weightsUpserted, inventoryAdded, newRecipeIds.size, profileRestored)
+        SyncManager.requestFullSync(getApplication<Application>())
+        BackupImportResult(newEntries.size, weightsUpserted, inventoryAdded, newRecipeIds.size, profileRestored)
     }
 
     suspend fun diaryCount(): Int = withContext(Dispatchers.IO) { db.diaryDao().getAllOnce().size }

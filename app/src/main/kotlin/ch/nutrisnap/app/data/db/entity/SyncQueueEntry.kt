@@ -9,7 +9,7 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 
 /** Welche Tabelle eine ausstehende Cloud-Operation betrifft. */
-enum class SyncEntity { DIARY, RECIPE, CUSTOM_FOOD, WEIGHT }
+enum class SyncEntity { DIARY, RECIPE, CUSTOM_FOOD, WEIGHT, PROFILE }
 
 enum class SyncOperation { UPSERT, DELETE }
 
@@ -48,14 +48,23 @@ interface SyncQueueDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entry: SyncQueueEntry): Long
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(entries: List<SyncQueueEntry>)
+
     @Query("SELECT * FROM sync_queue WHERE nextAttemptAt <= :now ORDER BY createdAt LIMIT :limit")
     suspend fun due(now: Long, limit: Int): List<SyncQueueEntry>
+
+    @Query("SELECT * FROM sync_queue WHERE entity = :entity AND operation = :operation AND nextAttemptAt <= :now ORDER BY createdAt LIMIT :limit")
+    suspend fun dueFor(entity: String, operation: String, now: Long, limit: Int): List<SyncQueueEntry>
 
     @Query("SELECT COUNT(*) FROM sync_queue")
     suspend fun pendingCountOnce(): Int
 
     @Query("DELETE FROM sync_queue WHERE id = :id")
     suspend fun deleteById(id: Long)
+
+    @Query("DELETE FROM sync_queue WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: List<Long>)
 
     /** Nur Einträge, bei denen mindestens ein Versuch gescheitert ist – für den Sync-Chip. */
     @Query("SELECT COUNT(*) FROM sync_queue WHERE lastError IS NOT NULL")
@@ -71,6 +80,9 @@ interface SyncQueueDao {
     /** Pro Datensatz zählt nur die letzte Operation, ältere sind gegenstandslos. */
     @Query("DELETE FROM sync_queue WHERE entity = :entity AND localId = :localId")
     suspend fun deleteAllFor(entity: String, localId: String)
+
+    @Query("DELETE FROM sync_queue WHERE entity = :entity AND localId IN (:localIds)")
+    suspend fun deleteAllForIds(entity: String, localIds: List<String>)
 
     @Query("UPDATE sync_queue SET attempts = :attempts, lastError = :error, nextAttemptAt = :nextAttemptAt WHERE id = :id")
     suspend fun markFailed(id: Long, attempts: Int, error: String?, nextAttemptAt: Long)

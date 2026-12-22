@@ -4,16 +4,15 @@ import ch.nutrisnap.app.domain.FIBER_GOAL_G_DOMAIN
 import ch.nutrisnap.app.domain.FudCalorieCalculator
 
 import ch.nutrisnap.app.data.db.NutriDatabase
+import ch.nutrisnap.app.data.db.entity.SyncEntity
+import ch.nutrisnap.app.data.db.entity.SyncOperation
 import ch.nutrisnap.app.data.db.toDomain
 import ch.nutrisnap.app.data.db.toEntity
 import ch.nutrisnap.app.data.supabase.SupabaseSync
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Biologisches Geschlecht für die BMR-Berechnung (Mifflin-St-Jeor braucht den Unterschied). */
@@ -103,11 +102,6 @@ data class UserProfile(
 }
 
 class UserProfileRepository(private val db: NutriDatabase) {
-    private val syncScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private fun pushSafely(block: suspend () -> Unit) {
-        syncScope.launch { runCatching { block() } }
-    }
-
     /**
      * Live-reactive: emits again whenever the profile row changes (e.g. after Settings
      * saves a new calorie/macro goal), so every screen combining this Flow (Home, Diary,
@@ -119,9 +113,17 @@ class UserProfileRepository(private val db: NutriDatabase) {
         db.userProfileDao().observe().map { it?.toDomain() ?: UserProfile() }.flowOn(Dispatchers.IO)
 
     suspend fun update(profile: UserProfile) = withContext(Dispatchers.IO) {
-        db.userProfileDao().upsert(profile.toEntity())
-        // Ganze Zeile senden: vorher fehlten Geburtsdatum, Ziel-Art, Zielgewicht und Wochenziel,
-        // und der nächste Pull setzte sie lokal zurück (z. B. «Abnehmen» → «Halten»).
-        pushSafely { SupabaseSync.upsertUserProfile(profile.toEntity()) }
+        val dao = db.userProfileDao()
+        dao.upsert(profile.toEntity())
+        // Über die Outbox: Ohne Netz geändert, ging die Änderung sonst verloren, sobald der
+        // nächste Pull den alten Cloud-Stand holte.
+        pushSafely(SyncEntity.PROFILE, SyncOperation.UPSERT, PROFILE_ROW_ID) {
+            dao.get()?.let { SupabaseSync.upsertUserProfile(it) }
+        }
+    }
+
+    private companion object {
+        /** Es gibt nur diese eine Zeile, siehe [ch.nutrisnap.app.data.db.UserProfileDao]. */
+        const val PROFILE_ROW_ID = "1"
     }
 }

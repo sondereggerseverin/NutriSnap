@@ -22,16 +22,19 @@ internal data class DiaryPullPlan(
 ) {
     companion object {
         /**
+         * @param local mögliche Partner für die Web-Zeilen, also mindestens die Einträge ihrer Tage
          * @param blockedLocalIds Einträge mit ausstehender oder gerade erfolgter lokaler
          *   Löschung. Ohne diesen Schutz holt der Pull sie aus der Cloud zurück.
+         * @param knownLocalIds alle Einträge, die es hier schon gibt
+         * @param linkedIds alle Einträge, die schon eine eigene Cloud-Zeile haben
          */
         fun build(
             local: List<DiaryEntry>,
             remote: List<DiaryEntryDto>,
-            blockedLocalIds: Set<Long>
+            blockedLocalIds: Set<Long>,
+            knownLocalIds: Set<Long> = local.mapTo(HashSet()) { it.id },
+            linkedIds: Set<Long> = remote.mapNotNullTo(HashSet()) { it.localId }
         ): DiaryPullPlan {
-            val localIds = local.mapTo(HashSet()) { it.id }
-            val linkedIds = remote.mapNotNullTo(HashSet()) { it.localId }
             // Nur lokal bekannte Einträge ohne Cloud-Zeile kommen als Partner in Frage, und
             // jeder höchstens einmal.
             val unlinked = HashMap<String, ArrayDeque<Long>>()
@@ -46,7 +49,7 @@ internal data class DiaryPullPlan(
             for (row in remote) {
                 val localId = row.localId
                 if (localId != null) {
-                    if (localId !in localIds && localId !in blockedLocalIds) insert += row.toEntry(localId)
+                    if (localId !in knownLocalIds && localId !in blockedLocalIds) insert += row.toEntry(localId)
                     continue
                 }
                 val remoteId = row.id ?: continue

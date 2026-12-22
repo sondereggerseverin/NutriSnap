@@ -12,10 +12,9 @@ class CustomFoodRepository(private val dao: CustomFoodDao) {
     fun search(query: String): Flow<List<CustomFoodItem>> = dao.search(query)
     suspend fun getById(id: Int): CustomFoodItem? = dao.getById(id)
 
-    /** Neue Zeilen nimmt der nächste Voll-Sync mit; nur das Ersetzen muss sofort gemeldet werden. */
     suspend fun insert(item: CustomFoodItem): Long {
         val id = dao.insert(item)
-        if (item.id != 0) push(item)
+        push(item.copy(id = id.toInt()))
         return id
     }
 

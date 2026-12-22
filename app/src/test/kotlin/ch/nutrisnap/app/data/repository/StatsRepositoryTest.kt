@@ -28,14 +28,17 @@ private class FakeDiaryDao(private val datesWithEntries: Set<String>) : DiaryDao
     override suspend fun getAllOnce(): List<DiaryEntry> = emptyList()
     override suspend fun getEntriesSince(fromDate: String): List<DiaryEntry> = emptyList()
     override suspend fun getById(id: Long): DiaryEntry? = null
-    override suspend fun deleteAll() {}
+    override suspend fun getAllIds(): List<Long> = emptyList()
+    override suspend fun isEmpty(): Boolean = datesWithEntries.isEmpty()
+    override suspend fun getByIds(ids: List<Long>): List<DiaryEntry> = emptyList()
+    override suspend fun deleteByIds(ids: List<Long>) {}
+    override suspend fun insertMissing(entries: List<DiaryEntry>) {}
     override suspend fun backfillImagesFromRecipes(): Int = 0
     override suspend fun backfillImagesFromFoods(): Int = 0
     override suspend fun lastImportPlaceholderDate(): String? = null
     override suspend fun countPlaceholderEntries(upTo: String): Int = 0
-    override suspend fun deletePlaceholderEntries(upTo: String): Int = 0
     override suspend fun countDuplicateEntries(upTo: String): Int = 0
-    override suspend fun deleteDuplicateEntries(upTo: String): Int = 0
+    override suspend fun removableImportIds(upTo: String): List<Long> = emptyList()
     override suspend fun getImplausibleEntries(minKcal: Float, limit: Int): List<DiaryEntry> = emptyList()
     override suspend fun countImplausibleEntries(minKcal: Float): Int = 0
 }

@@ -334,7 +334,9 @@ class DiaryRepository(db: NutriDatabase) {
         amountGrams: Float = 0f,
         matchedCustomFoodId: Int? = null,
         matchedRecipeId: Long? = null,
-        snapshotImageUrl: String? = null
+        snapshotImageUrl: String? = null,
+        /** false bei Massen-Importen, die danach einen vollen Abgleich anstossen. */
+        upload: Boolean = true
     ): Long {
         val id = dao.insert(
             DiaryEntry(
@@ -357,6 +359,7 @@ class DiaryRepository(db: NutriDatabase) {
                 snapshotImageUrl    = snapshotImageUrl
             )
         )
+        if (!upload) return id
         dao.getById(id)?.let { entry -> pushSafely(SyncEntity.DIARY, SyncOperation.UPSERT, entry.id.toString()) { SupabaseSync.upsertDiaryEntry(entry) } }
         notifyWidget()
         return id
@@ -475,6 +478,8 @@ class DiaryRepository(db: NutriDatabase) {
     }
 
     companion object {
+        private const val DELETE_BLOCK = 500
+
         /**
          * Inhaltlicher Fingerprint für Dedup (Import + Sync-Pull).
          * foodItemId und feinere Rundung reduzieren False-Positives bei ähnlichen Mengen.
@@ -499,7 +504,15 @@ class DiaryRepository(db: NutriDatabase) {
         return id
     }
 
-    suspend fun deleteAllEntries() = dao.deleteAll()
+    /** Hier und in der Cloud, sonst holte der nächste Abgleich alles wieder zurück. */
+    suspend fun deleteAllEntries() = deleteEntries(dao.getAllIds())
+
+    /** Viele Einträge auf einmal löschen (Aufräumen), hier und in der Cloud. */
+    suspend fun deleteEntries(ids: List<Long>) {
+        SyncQueueWorker.recordDeletes(SyncEntity.DIARY, ids.map { it.toString() })
+        ids.chunked(DELETE_BLOCK).forEach { dao.deleteByIds(it) }
+        notifyWidget()
+    }
 
     /** Einmaliger Snapshot aller Tagebuch-Eintraege, u.a. fuer Dedup-Checks beim Bulk-Import. */
     suspend fun getAllEntriesOnce() = dao.getAllOnce()

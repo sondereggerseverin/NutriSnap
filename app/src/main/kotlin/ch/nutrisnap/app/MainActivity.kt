@@ -76,9 +76,7 @@ import ch.nutrisnap.app.ui.screens.settings.notifDataStore
 import ch.nutrisnap.app.ui.theme.NutriSnapTheme
 import ch.nutrisnap.app.ui.viewmodel.HealthConnectViewModel
 import ch.nutrisnap.app.utils.NetworkMonitor
-import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 import ch.nutrisnap.app.ui.theme.NutriFont
 import ch.nutrisnap.app.ui.theme.NutriRadius
 
@@ -151,12 +149,9 @@ class MainActivity : ComponentActivity() {
                         // never showed up on the phone unless you logged out/in again.
                         val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
                         DisposableEffect(lifecycleOwner) {
-                            val db = ch.nutrisnap.app.data.db.NutriDatabase.getInstance(this@MainActivity)
                             val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
                                 if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
-                                    (lifecycleOwner.lifecycleScope).launch {
-                                        runCatching { ch.nutrisnap.app.data.supabase.SyncManager.syncOnResume(db) }
-                                    }
+                                    ch.nutrisnap.app.data.supabase.SyncManager.requestSync(this@MainActivity)
                                 }
                             }
                             lifecycleOwner.lifecycle.addObserver(observer)

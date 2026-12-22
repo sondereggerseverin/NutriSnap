@@ -10,6 +10,7 @@ import ch.nutrisnap.app.data.model.IngredientMatch
 import ch.nutrisnap.app.data.model.MealType
 import ch.nutrisnap.app.data.model.Recipe
 import ch.nutrisnap.app.data.repository.DiaryRepository
+import ch.nutrisnap.app.data.supabase.SyncManager
 import ch.nutrisnap.app.domain.IngredientNutritionDatabase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -211,9 +212,8 @@ class YazioImportViewModel(app: Application) : AndroidViewModel(app) {
      * verloren geht. Dedup ueber Datum+Produktname+Kalorien macht den Import idempotent.
      */
     private suspend fun runNutritionLogImport(dataLines: List<String>): YazioImportResult {
-        val existingKeys = mutableSetOf<String>()
-        for (entry in diaryRepo.getAllEntriesOnce()) {
-            existingKeys.add("${entry.dateStr}|${entry.foodName.trim().lowercase()}|${entry.calories.toInt()}")
+        val existingKeys = diaryRepo.getAllEntriesOnce().mapTo(HashSet()) {
+            entryKey(it.dateStr, it.mealType, it.foodName, it.amountGrams, it.calories)
         }
 
         // Mehrstufiges Lookup: exact name -> baseName; Rezepte normalisiert.
@@ -260,7 +260,7 @@ class YazioImportViewModel(app: Application) : AndroidViewModel(app) {
                 }
 
                 val quantityG = parseGrams(mengeRaw)
-                val key = "${date}|${mealType.name}|${product.trim().lowercase()}|${"%.1f".format(quantityG ?: 0f)}|${kcal.toInt()}"
+                val key = entryKey(date.toString(), mealType, product, quantityG ?: 0f, kcal)
                 if (key in existingKeys) { skipped++; continue }
                 val nameKey = normalizeFoodName(product)
                 val baseKey = baseName(product)
@@ -303,7 +303,8 @@ class YazioImportViewModel(app: Application) : AndroidViewModel(app) {
                     date = date,
                     amountGrams = quantityG ?: 0f,
                     matchedCustomFoodId = if (matchedRecipeId != null) null else matchedFoodId,
-                    matchedRecipeId = matchedRecipeId
+                    matchedRecipeId = matchedRecipeId,
+                    upload = false // am Schluss alle zusammen
                 )
                 existingKeys.add(key)
                 days.add(date)
@@ -313,15 +314,18 @@ class YazioImportViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
 
-        // Extra-Sicherheit: nach Import nochmals exakte Duplikate entfernen
-        val extraDupes = diaryRepo.deduplicateEntries()
+        SyncManager.requestFullSync(getApplication<Application>())
         return YazioImportResult(
             importedDays = days.size,
             importedEntries = imported,
-            skippedEntries = skipped + extraDupes,
+            skippedEntries = skipped,
             autoCreatedFoods = autoCreatedFoods
         )
     }
+
+    /** Gleicher Schlüssel für vorhandene und neue Zeilen, sonst legt jeder Import alles nochmals an. */
+    private fun entryKey(date: String, meal: MealType, name: String, grams: Float, kcal: Float): String =
+        "$date|${meal.name}|${name.trim().lowercase()}|${"%.1f".format(grams)}|${kcal.toInt()}"
 
     /** Parst die "Menge"-Spalte ("140.0g" -> 140.0). Andere Formate (z.B. Portionsangaben)
      *  liefern null, da daraus keine Grammmenge abgeleitet werden kann. */
@@ -470,6 +474,7 @@ class YazioImportViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 // Bestehende leere Zutaten (auch aus früheren Imports) nachfüllen
                 val backfilled = backfillEmptyRecipeIngredients()
+                SyncManager.requestFullSync(context)
 
                 _recipeState.value = YazioRecipeImportState.Success(
                     YazioRecipeImportResult(
@@ -622,6 +627,7 @@ class YazioImportViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 // Leere Yazio-Rezeptzutaten (0-Makros) mit echten Werten aus diesem Import auffüllen
                 val backfilled = backfillEmptyRecipeIngredients()
+                SyncManager.requestFullSync(context)
 
                 _foodState.value = YazioFoodImportState.Success(
                     YazioFoodImportResult(

@@ -68,6 +68,17 @@ class SyncQueueWorker(
                 .getOrNull()
         }
 
+        /**
+         * Merkt viele Löschungen auf einmal vor und startet den Worker. Vor dem lokalen Löschen
+         * aufrufen: sonst holt ein Abgleich dazwischen die Einträge aus der Cloud zurück.
+         */
+        suspend fun recordDeletes(entity: SyncEntity, localIds: List<String>) {
+            val ctx = appContext ?: return
+            if (localIds.isEmpty()) return
+            SyncOutbox.recordDeletes(NutriDatabase.getInstance(ctx), entity, localIds)
+            scheduleImmediate(ctx)
+        }
+
         /** false: bereits gesendet oder durch eine neuere Änderung am selben Datensatz ersetzt. */
         suspend fun isQueued(queueId: Long): Boolean {
             val ctx = appContext ?: return true
