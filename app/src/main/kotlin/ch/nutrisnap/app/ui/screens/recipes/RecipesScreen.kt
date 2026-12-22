@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -331,7 +332,8 @@ fun RecipesScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 4.dp)
-                    .heightIn(max = 52.dp),
+                    // Wächst mit der Schriftgrösse, sonst wird der Text bei grosser Schrift abgeschnitten.
+                    .heightIn(max = 52.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)),
                 singleLine = true,
                 shape = NutriPillShape,
                 textStyle = LocalTextStyle.current.copy(fontSize = NutriFont.Body),
@@ -398,7 +400,9 @@ fun RecipesScreen(
                     .padding(bottom = 2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                // Die Chips weichen aus, nicht die Anzahl rechts daneben.
                 Row(
+                    Modifier.weight(1f).horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -472,7 +476,6 @@ fun RecipesScreen(
                         modifier = Modifier.height(30.dp)
                     )
                 }
-                Spacer(Modifier.weight(1f))
                 if (state.recipes.isNotEmpty()) {
                     Text(
                         "${displayedRecipes.size} · " +
@@ -485,7 +488,7 @@ fun RecipesScreen(
                         fontSize = NutriFont.Caption,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
-                        modifier = Modifier.padding(end = 2.dp)
+                        modifier = Modifier.padding(start = 6.dp, end = 2.dp)
                     )
                 }
                 IconButton(

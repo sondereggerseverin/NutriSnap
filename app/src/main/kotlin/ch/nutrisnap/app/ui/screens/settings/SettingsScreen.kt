@@ -1035,6 +1035,7 @@ fun SettingsScreen(
                         Icon(Icons.Default.BugReport, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(NutriSpacing.sm)); Text("Absturzprotokoll")
                     }
+                }
                 SettingsCard(title = "Sicherheit & Konto", icon = Icons.Default.Lock) {
                     SettingsSwitchRow(
                         title = "Biometrie-Sperre",
@@ -1057,7 +1058,6 @@ fun SettingsScreen(
                         Icon(Icons.Default.Logout, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(NutriSpacing.sm)); Text("Abmelden")
                     }
-                }
                 }
             }
         }

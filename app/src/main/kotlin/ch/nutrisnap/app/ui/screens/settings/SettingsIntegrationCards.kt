@@ -296,7 +296,8 @@ private fun ThemeCard(
             containerColor = if (isSelected) theme.primary.copy(alpha = 0.18f) else scheme.surfaceVariant.copy(alpha = 0.45f)
         ),
         border = if (isSelected) BorderStroke(2.dp, theme.primary) else BorderStroke(1.dp, scheme.outline.copy(alpha = 0.5f)),
-        elevation = CardDefaults.cardElevation(if (isSelected) 2.dp else 0.dp)
+        // Kein Schatten: Er schiene durch die halbtransparente Fläche der gewählten Kachel.
+        elevation = CardDefaults.cardElevation(0.dp)
     ) {
         Column(
             Modifier

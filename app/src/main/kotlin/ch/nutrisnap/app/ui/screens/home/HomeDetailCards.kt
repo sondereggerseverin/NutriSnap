@@ -594,7 +594,8 @@ internal fun WaterTrackerCard(
     val progress = (waterMl.toFloat() / goalMl.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
     val remaining = (goalMl - waterMl).coerceAtLeast(0)
     Card(
-        modifier = modifier.fillMaxWidth(),
+        // Gleicher Rand wie die Karten daneben, vorher klebte sie am Bildschirmrand.
+        modifier = modifier.fillMaxWidth().padding(horizontal = NutriSpacing.lg, vertical = NutriSpacing.xs),
         shape = RoundedCornerShape(NutriRadius.lg),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
