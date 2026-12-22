@@ -53,13 +53,16 @@ private fun MealType.icon() = when (this) {
     MealType.SNACK     -> "🍎"
 }
 
+/** Zeilenhöhe und zugleich Weg pro Platz beim Ziehen: Passen sie nicht zusammen, hinkt die Zeile dem Finger nach. */
+private val ROW_HEIGHT = 56.dp
+
 /** Reihenfolge der Mahlzeiten-Sektionen per Drag-Handle anpassen (wirkt sich auf Home + Diary aus). */
 @Composable
 fun MealOrderScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val scope   = rememberCoroutineScope()
     val density = LocalDensity.current
-    val rowHeightPx = with(density) { 64.dp.toPx() }
+    val rowHeightPx = with(density) { ROW_HEIGHT.toPx() }
 
     val storedOrder = ch.nutrisnap.app.ui.theme.LocalUiPrefs.current
 
@@ -101,7 +104,7 @@ fun MealOrderScreen(onBack: () -> Unit) {
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .height(56.dp)
+                        .height(ROW_HEIGHT)
                         .zIndex(if (isDragged) 1f else 0f)
                         .offset { IntOffset(0, if (isDragged) dragOffsetY.roundToInt() else 0) }
                         .padding(vertical = 4.dp)

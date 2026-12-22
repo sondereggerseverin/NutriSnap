@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ch.nutrisnap.app.domain.DeficiencySeverity
+import ch.nutrisnap.app.domain.NutrientDeficiencyResult
 import ch.nutrisnap.app.domain.NutrientDeficiencyTrend
 import ch.nutrisnap.app.domain.NutrientDeficiencyViewModel
 import ch.nutrisnap.app.ui.theme.NutriColors
@@ -46,12 +47,19 @@ fun DeficiencyTrendContent(vm: NutrientDeficiencyViewModel = viewModel()) {
                     "der Trend für Vitamine und Mineralstoffe.",
                 modifier = Modifier
             )
+            result.ratedCount == 0 -> EmptyState(
+                icon = Icons.Default.WarningAmber,
+                title = "Zu wenig Angaben",
+                message = "Zu dem, was du in den letzten 14 Tagen gegessen hast, sind kaum Vitamine und " +
+                    "Mineralstoffe hinterlegt. Ein Mangel lässt sich daraus nicht ablesen.",
+                modifier = Modifier
+            )
             result.trends.isEmpty() -> EmptyState(
                 icon = Icons.Default.CheckCircle,
                 iconTint = NutriColors.calories,
                 title = "Alles im grünen Bereich",
-                message = "Basierend auf ${result.trackedDays} getrackten Tagen liegt deine Zufuhr bei " +
-                    "allen ausgewerteten Vitaminen und Mineralstoffen über 80% der EU-Referenzmenge.",
+                message = "Bei ${result.ratedCount} Vitaminen und Mineralstoffen gibt es genug Angaben, " +
+                    "und bei allen liegt deine Zufuhr über 80% der EU-Referenzmenge." + unknownHint(result),
                 modifier = Modifier
             )
             else -> LazyColumn(
@@ -61,8 +69,7 @@ fun DeficiencyTrendContent(vm: NutrientDeficiencyViewModel = viewModel()) {
             ) {
                 item {
                     Text(
-                        "Basierend auf ${result.trackedDays} getrackten Tagen der letzten 14 Tage. " +
-                            "Werte unter 80% der EU-Referenzmenge (NRV) im Schnitt:",
+                        "Im Schnitt der letzten 14 Tage unter 80% der EU-Referenzmenge (NRV)." + unknownHint(result),
                         fontSize = NutriFont.Body,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -71,6 +78,11 @@ fun DeficiencyTrendContent(vm: NutrientDeficiencyViewModel = viewModel()) {
             }
         }
 }
+
+/** Ohne diesen Satz sähe es aus, als wäre alles Ungenannte in Ordnung. */
+private fun unknownHint(result: NutrientDeficiencyResult): String =
+    if (result.unknownCount == 0) ""
+    else " Zu ${result.unknownCount} weiteren fehlen in deinen Lebensmitteln die Angaben."
 
 @Composable
 private fun EmptyState(

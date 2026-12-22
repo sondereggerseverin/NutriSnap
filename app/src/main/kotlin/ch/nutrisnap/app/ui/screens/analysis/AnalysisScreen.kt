@@ -24,6 +24,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -91,6 +93,14 @@ fun AnalysisScreen(
             }
         }
         Text("Auswertung", fontWeight = FontWeight.Bold, fontSize = NutriFont.Display)
+        // Oben statt als eigene Zeile zwischen den Karten: So verrutscht nichts, wenn er verschwindet.
+        if (state.isSyncingHistory) {
+            Spacer(Modifier.width(NutriSpacing.md))
+            CircularProgressIndicator(
+                Modifier.size(16.dp).semantics { contentDescription = "Lade Health-Connect-Daten" },
+                strokeWidth = 2.dp
+            )
+        }
     }
     TabRow(selectedTabIndex = tab.ordinal, containerColor = Color.Transparent) {
         AnalysisTab.entries.forEach { t ->
@@ -164,20 +174,6 @@ fun AnalysisScreen(
                 onCalendar = { showDatePicker = true },
                 onToday = vm::goToToday
             )
-        }
-
-        if (state.isSyncingHistory) {
-            item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
-                    Spacer(Modifier.width(NutriSpacing.sm))
-                    Text(
-                        "Lade Health-Connect-Daten\u2026",
-                        fontSize = NutriFont.Small,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
         }
 
         if (state.showHistoryPermissionPrompt) {

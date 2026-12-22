@@ -42,6 +42,7 @@ internal data class ProfileDraft(
     private fun parseAge() = ageText.trim().toIntOrNull()?.takeIf { it in InputLimits.AGE_YEARS }
     private fun parseFiber() = fiberText.toDecimalOrNull()?.takeIf { it in FIBER_RANGE_G }
     private fun parseBodyFat() = bodyFatText.toDecimalOrNull()?.takeIf { it in BODY_FAT_RANGE }
+    private fun parseWeeklyChange() = weeklyChangeText.toDecimalOrNull()?.takeIf { it in WEEKLY_CHANGE_KG }
     private fun parseGrams(text: String) = text.toDecimalOrNull()?.takeIf { it in InputLimits.MACRO_G }
 
     /** Felder mit ungültiger Eingabe samt erlaubtem Bereich, für den Hinweis in der Speichern-Leiste. */
@@ -53,6 +54,7 @@ internal data class ProfileDraft(
         if (!bodyFatValid) add("Körperfett (3–60 %)")
         if (!fiberValid) add("Ballaststoffe (15–60 g)")
         if (targetWeightText.isNotBlank() && InputLimits.parseWeightKg(targetWeightText) == null) add("Zielgewicht (25–400 kg)")
+        if (weeklyChangeText.isNotBlank() && parseWeeklyChange() == null) add("Wochenziel (0,1–1,5 kg)")
     }
 
     /** Übernimmt das Geburtsdatum und zieht das Alter nach, sobald das Datum vollständig ist. */
@@ -70,7 +72,7 @@ internal data class ProfileDraft(
         val height = parseHeight() ?: return this
         val age = parseAge() ?: return this
         if (weightKg <= 0f) return this
-        val perWeek = weeklyChangeText.toDecimalOrNull()?.takeIf { it > 0f }
+        val perWeek = parseWeeklyChange()
         val g = FudCalorieCalculator.compute(
             weightKg = weightKg,
             heightCm = height,
@@ -128,7 +130,7 @@ internal data class ProfileDraft(
             ),
             weeklyTargetLossKg = optional(
                 weeklyChangeText, shown.weeklyChangeText, base.weeklyTargetLossKg,
-                weeklyChangeText.toDecimalOrNull()
+                parseWeeklyChange()
             ),
             activityFactor = activityFactor,
             sex = sex,
@@ -142,6 +144,9 @@ internal data class ProfileDraft(
     companion object {
         val FIBER_RANGE_G = 15f..60f
         val BODY_FAT_RANGE = 3f..60f
+
+        /** Ein Vertipper wie 5 statt 0,5 ergäbe sonst ein Tagesziel am untersten Rand. */
+        val WEEKLY_CHANGE_KG = 0.1f..1.5f
 
         fun from(p: UserProfile) = ProfileDraft(
             heightText = if (p.heightCm > 0) p.heightCm.toString() else "",

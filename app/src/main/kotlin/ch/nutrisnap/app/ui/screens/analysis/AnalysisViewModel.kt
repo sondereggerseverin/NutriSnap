@@ -17,9 +17,12 @@ import ch.nutrisnap.app.data.repository.WeightRepository
 import ch.nutrisnap.app.domain.AdaptiveTdeeCalculator
 import ch.nutrisnap.app.domain.DayTarget
 import ch.nutrisnap.app.health.HealthConnectManager
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
@@ -30,24 +33,6 @@ import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 
 enum class AnalysisPeriod { TAG, WOCHE, MONAT }
-
-data class DayPoint(
-    val date:             LocalDate,
-    val label:            String,
-    val calories:         Float,
-    val protein:          Float,
-    val carbs:            Float,
-    val fat:              Float,
-    val activityCalories: Float,
-    val weightKg:         Float?
-)
-
-/** Aggregierter Wochen-Block innerhalb der Monatsansicht (Ø pro Tag in dieser Woche). */
-data class WeekBucket(
-    val label:            String,
-    val calories:         Float,
-    val activityCalories: Float
-)
 
 /**
  * Eine Kalenderwoche für die Wochenübersicht-Tabelle
@@ -101,16 +86,16 @@ data class AnalysisUiState(
     val days:                   List<DayPoint> = emptyList(),
     val weekBuckets:            List<WeekBucket> = emptyList(),
     val goals:                  UserProfile = UserProfile(),
-    /** Ø-Tagesziel im Zeitraum (bei „Tag" das Ziel dieses Tages). */
+    /** Ø-Tagesziel der gemittelten Tage (bei „Tag" das Ziel dieses Tages). */
     val targetKcal:             Int = 0,
+    /** Vollständig geloggte Tage, aus denen die Durchschnitte stammen; 0 = erst angefangene Tage. */
+    val completeDays:           Int = 0,
     val streak:                 Int = 0,
     val avgCalories:            Int = 0,
     val avgProtein:             Float = 0f,
     val avgCarbs:                Float = 0f,
     val avgFat:                  Float = 0f,
     val avgActivityCalories:    Int = 0,
-    val totalCalories:          Int = 0,
-    val totalActivityCalories:  Int = 0,
     val weightStart:            Float? = null,
     val weightEnd:              Float? = null,
     val isSyncingHistory:       Boolean = false,
@@ -244,13 +229,29 @@ class AnalysisViewModel(app: Application) : AndroidViewModel(app) {
                 isSyncingHistory = true
             )
         }
+        // Jeder Teil schreibt nur seine eigenen Felder. Das Tagebuch erscheint sofort, Health Connect
+        // liest im Hintergrund nach und aktualisiert die Karten von selbst.
         collectJob = viewModelScope.launch {
-            val hasHistory = healthRepo.hasHistoryPermission()
-            // ensureRangeSynced holt trotzdem alles Erreichbare - ohne History-Permission
-            // liefert Health Connect fuer Tage > 30 Tage einfach nichts, kein Fehler.
-            healthRepo.ensureRangeSynced(range.from, range.to)
-            val streak = statsRepo.calculateStreak()
-
+            launch {
+                // Holt alles Erreichbare: Ohne History-Permission liefert Health Connect für
+                // Tage > 30 Tage einfach nichts, kein Fehler.
+                healthRepo.ensureRangeSynced(range.from, range.to)
+                ensureActive()
+                _uiState.update { it.copy(isSyncingHistory = false) }
+            }
+            launch {
+                val hasHistory = healthRepo.hasHistoryPermission()
+                _uiState.update {
+                    it.copy(
+                        hasHistoryPermission        = hasHistory,
+                        showHistoryPermissionPrompt = !hasHistory && range.from.isBefore(LocalDate.now().minusDays(29))
+                    )
+                }
+            }
+            launch {
+                val streak = statsRepo.calculateStreak()
+                _uiState.update { it.copy(streak = streak) }
+            }
             combine(
                 diaryRepo.getSummaryBetween(range.from, range.to),
                 healthRepo.getRange(range.from, range.to),
@@ -259,8 +260,10 @@ class AnalysisViewModel(app: Application) : AndroidViewModel(app) {
                 // Zukünftige Tage der laufenden Woche zählen nicht in den Ziel-Schnitt.
                 targetRepo.observeRange(range.from, maxOf(range.from, minOf(range.to, LocalDate.now())))
             ) { summaries, hcCache, weightEntries, profile, targets ->
-                buildState(period, range, summaries, hcCache, weightEntries, profile, targets, streak, hasHistory)
-            }.collect { state -> _uiState.value = state }
+                val fill: (AnalysisUiState) -> AnalysisUiState =
+                    { it.withRange(range, summaries, hcCache, weightEntries, profile, targets) }
+                fill
+            }.collect { fill -> _uiState.update(fill) }
         }
     }
 
@@ -274,11 +277,22 @@ class AnalysisViewModel(app: Application) : AndroidViewModel(app) {
             val today = LocalDate.now()
             val thisMonday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
             val from = thisMonday.minusWeeks((weeks - 1).toLong())
-            val to = thisMonday.plusDays(6)
+            showThenRefresh(from, thisMonday.plusDays(6)) {
+                val rows = weekRows(from, weeks, today)
+                _uiState.update { it.copy(weekOverview = rows, weekOverviewLoading = false) }
+            }
+        }
+    }
 
-            // HC-Daten für den längeren Zeitraum nachladen (best effort)
-            runCatching { healthRepo.ensureRangeSynced(from, to) }
+    /** Erst aus dem Zwischenspeicher zeigen, dann Health Connect nachlesen und nochmals rechnen. */
+    private suspend fun showThenRefresh(from: LocalDate, to: LocalDate, show: suspend () -> Unit) {
+        show()
+        if (healthRepo.ensureRangeSynced(from, to).getOrDefault(0) > 0) show()
+    }
 
+    private suspend fun weekRows(from: LocalDate, weeks: Int, today: LocalDate): List<WeekOverviewRow> =
+        withContext(Dispatchers.Default) {
+            val to = from.plusWeeks(weeks.toLong()).minusDays(1)
             val summaries = diaryRepo.getSummaryBetween(from, to).first()
             val hcCache = healthRepo.getRange(from, to).first()
             val weightEntries = weightRepo.getAll().first()
@@ -372,15 +386,8 @@ class AnalysisViewModel(app: Application) : AndroidViewModel(app) {
                 if (avgW != null) prevAvgWeight = avgW
             }
 
-            // Neueste Woche zuerst
-            _uiState.update {
-                it.copy(
-                    weekOverview = rows.asReversed(),
-                    weekOverviewLoading = false
-                )
-            }
+            rows.asReversed() // neueste Woche zuerst
         }
-    }
 
     /**
      * Lädt die letzten [days] Kalendertage für die Tagesübersicht-Tabelle.
@@ -391,10 +398,16 @@ class AnalysisViewModel(app: Application) : AndroidViewModel(app) {
             _uiState.update { it.copy(dayOverviewLoading = true) }
             val today = LocalDate.now()
             val from = today.minusDays((days - 1).toLong())
+            showThenRefresh(from, today) {
+                val rows = dayRows(from, today)
+                _uiState.update { it.copy(dayOverview = rows, dayOverviewLoading = false) }
+            }
+        }
+    }
+
+    private suspend fun dayRows(from: LocalDate, today: LocalDate): List<DayOverviewRow> =
+        withContext(Dispatchers.Default) {
             val to = today
-
-            runCatching { healthRepo.ensureRangeSynced(from, to) }
-
             val summaries = diaryRepo.getSummaryBetween(from, to).first()
             val hcCache = healthRepo.getRange(from, to).first()
             val weightEntries = weightRepo.getAll().first()
@@ -404,7 +417,7 @@ class AnalysisViewModel(app: Application) : AndroidViewModel(app) {
             val manualWeightByDate = weightEntries.associate { LocalDate.parse(it.dateStr) to it.weightKg }
             val targets = targetRepo.forRange(from, to)
 
-            val rows = ArrayList<DayOverviewRow>(days)
+            val rows = ArrayList<DayOverviewRow>()
             var prevCal: Int? = null
             var prevWeight: Float? = null
             // Trendgewicht: EWMA über alle Messungen im Fenster, an Tagen ohne Messung fortgeschrieben.
@@ -466,26 +479,16 @@ class AnalysisViewModel(app: Application) : AndroidViewModel(app) {
                 d = d.plusDays(1)
             }
 
-            // Neuester Tag zuerst
-            _uiState.update {
-                it.copy(
-                    dayOverview = rows.asReversed(),
-                    dayOverviewLoading = false
-                )
-            }
+            rows.asReversed() // neuester Tag zuerst
         }
-    }
 
-    private fun buildState(
-        period:        AnalysisPeriod,
+    private fun AnalysisUiState.withRange(
         range:         Range,
         summaries:     List<DailySummary>,
         hcCache:       List<HealthConnectCache>,
         weightEntries: List<WeightEntry>,
         profile:       UserProfile,
-        targets:       Map<LocalDate, DayTarget>,
-        streak:        Int,
-        hasHistory:    Boolean
+        targets:       Map<LocalDate, DayTarget>
     ): AnalysisUiState {
         val summaryByDate     = summaries.associateBy { it.dateStr }
         val hcByDate           = hcCache.associateBy { it.date }
@@ -512,50 +515,25 @@ class AnalysisViewModel(app: Application) : AndroidViewModel(app) {
             )
         }
 
-        val n = days.size.coerceAtLeast(1)
-        // Leere und künftige Tage würden den Schnitt gegen das Ziel verfälschen.
-        val loggedDays = days.count { it.calories > 0f }.coerceAtLeast(1)
+        val today = LocalDate.now()
+        val averaged = averagedDays(days, today)
+        // Ziel und Schnitt über dieselben Tage, sonst vergleicht die Differenz Äpfel mit Birnen.
+        val dayTargets = averaged.mapNotNull { targets[it.date] }.ifEmpty { targets.values.toList() }
         val weightPoints = days.filter { it.weightKg != null }
 
-        val weekBuckets = if (period == AnalysisPeriod.MONAT) {
-            days.chunked(7).map { chunk ->
-                WeekBucket(
-                    label            = "${chunk.first().date.dayOfMonth}.\u2013${chunk.last().date.dayOfMonth}.",
-                    calories         = (chunk.sumOf { it.calories.toDouble() } / chunk.size).toFloat(),
-                    activityCalories = (chunk.sumOf { it.activityCalories.toDouble() } / chunk.size).toFloat()
-                )
-            }
-        } else emptyList()
-
-        val prev = _uiState.value
-        return AnalysisUiState(
-            period                 = period,
-            anchorDate             = range.anchor,
-            rangeFrom              = range.from,
-            rangeTo                = range.to,
-            rangeLabel             = range.label,
-            isCurrentPeriod        = range.isCurrent,
+        return copy(
             days                   = days,
-            weekBuckets            = weekBuckets,
+            weekBuckets            = if (period == AnalysisPeriod.MONAT) weekBuckets(days, today) else emptyList(),
             goals                  = profile,
-            targetKcal             = targets.values.map { it.kcal }.average().takeIf { !it.isNaN() }?.toInt() ?: 0,
-            streak                 = streak,
-            avgCalories            = (days.sumOf { it.calories.toDouble() } / loggedDays).toInt(),
-            avgProtein             = (days.sumOf { it.protein.toDouble() } / loggedDays).toFloat(),
-            avgCarbs               = (days.sumOf { it.carbs.toDouble() } / loggedDays).toFloat(),
-            avgFat                 = (days.sumOf { it.fat.toDouble() } / loggedDays).toFloat(),
-            avgActivityCalories    = (days.sumOf { it.activityCalories.toDouble() } / n).toInt(),
-            totalCalories          = days.sumOf { it.calories.toDouble() }.toInt(),
-            totalActivityCalories  = days.sumOf { it.activityCalories.toDouble() }.toInt(),
+            targetKcal             = if (dayTargets.isEmpty()) 0 else dayTargets.map { it.kcal }.average().toInt(),
+            completeDays           = completeDays(days, today).size,
+            avgCalories            = averaged.averageOf { it.calories }.toInt(),
+            avgProtein             = averaged.averageOf { it.protein },
+            avgCarbs               = averaged.averageOf { it.carbs },
+            avgFat                 = averaged.averageOf { it.fat },
+            avgActivityCalories    = averageActivity(days).toInt(),
             weightStart            = weightPoints.firstOrNull()?.weightKg,
-            weightEnd              = weightPoints.lastOrNull()?.weightKg,
-            isSyncingHistory       = false,
-            hasHistoryPermission        = hasHistory,
-            showHistoryPermissionPrompt = !hasHistory && range.from.isBefore(LocalDate.now().minusDays(29)),
-            weekOverview           = prev.weekOverview,
-            weekOverviewLoading    = prev.weekOverviewLoading,
-            dayOverview            = prev.dayOverview,
-            dayOverviewLoading     = prev.dayOverviewLoading
+            weightEnd              = weightPoints.lastOrNull()?.weightKg
         )
     }
 }

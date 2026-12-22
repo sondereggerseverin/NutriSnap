@@ -39,6 +39,17 @@ class ProfileDraftTest {
     }
 
     @Test
+    fun `Vertipper beim Wochenziel wird gemeldet und nicht verrechnet`() {
+        val d = ProfileDraft.from(profile).copy(weeklyChangeText = "5", fitnessGoal = FitnessGoal.LOSE_WEIGHT)
+        assertTrue(d.problems().any { it.startsWith("Wochenziel") })
+        assertEquals(0.5f, d.applyTo(profile).weeklyTargetLossKg)
+        // Rechnet mit dem Standard von 0,5 kg pro Woche weiter statt mit 5 kg.
+        val standard = d.copy(weeklyChangeText = "").recalculated(80f)
+        assertEquals(standard.calorieText, d.recalculated(80f).calorieText)
+        assertTrue(d.copy(weeklyChangeText = "0,8").problems().isEmpty())
+    }
+
+    @Test
     fun `Entwurf ueberschreibt keine zwischenzeitliche Waegung`() {
         val d = ProfileDraft.from(profile).copy(fiberText = "35")
         val r = d.applyTo(profile.copy(weightKg = 79f))

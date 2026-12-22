@@ -296,10 +296,12 @@ internal fun CaloriesCard(state: AnalysisUiState) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        if (state.avgCalories > 0 && state.targetKcal > 0) {
+        // Ein erst angefangener Tag läge immer weit unter dem Ziel, das sagt nichts aus.
+        if (state.completeDays > 0 && state.targetKcal > 0) {
             val diff = state.avgCalories - state.targetKcal
+            val basis = if (state.completeDays == 1) "1 vollständiger Tag" else "${state.completeDays} vollständige Tage"
             Text(
-                "Differenz: ${if (diff > 0) "+" else ""}$diff kcal/Tag · Schnitt über Tage mit Einträgen",
+                "Differenz: ${if (diff > 0) "+" else ""}$diff kcal/Tag · $basis",
                 fontSize = NutriFont.Caption,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

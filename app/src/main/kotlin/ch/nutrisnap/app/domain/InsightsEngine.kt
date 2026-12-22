@@ -15,7 +15,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import kotlin.math.abs
-import kotlin.math.sqrt
 
 // ============================================================
 // FEATURE 4: Korrelations-Insights (Schlaf, Tagebuch-Lücken, kcal)
@@ -31,17 +30,6 @@ import kotlin.math.sqrt
 // nur das Datum, nicht die Uhrzeit der Eingabe). Das wäre eine eigene, grössere Änderung
 // an der Tagebuch-Speicherung und ist bewusst nicht Teil dieses Patches.
 // ============================================================
-
-enum class InsightType { SLEEP_CALORIES, DIARY_GAPS_SLEEP }
-
-data class CorrelationInsight(
-    val type: InsightType,
-    val title: String,
-    val description: String,
-    val strength: Double,      // Pearson r, -1.0 bis 1.0
-    val sampleSize: Int,
-    val isPositive: Boolean
-)
 
 /**
  * Sucht nach Korrelationen zwischen Schlaf (Health-Connect-Cache) und Kalorienverhalten
@@ -64,11 +52,12 @@ class InsightsEngine(
         val sleepByDate = hcCache
             .filter { it.sleepMinutes > 0 }
             .associate { it.date to it.sleepMinutes / 60.0 }
-        val kcalByDate = dailySummaries.associate { LocalDate.parse(it.dateStr) to it.calories.toDouble() }
-
-        if (sleepByDate.size >= 7 && kcalByDate.size >= 7) {
-            correlateSleepToCalories(sleepByDate, kcalByDate)?.let { insights.add(it) }
-        }
+        // Halb geloggte Tage und heute sähen aus wie «wenig gegessen».
+        val kcalByDate = dailySummaries
+            .filter { it.calories >= AdaptiveTdeeCalculator.MIN_COMPLETE_DAY_KCAL }
+            .associate { LocalDate.parse(it.dateStr) to it.calories.toDouble() }
+            .filterKeys { it.isBefore(today) }
+        sleepCaloriesInsight(sleepByDate, kcalByDate)?.let { insights.add(it) }
 
         // Tage im Fenster ohne jeden Diary-Eintrag = "Lücke". Heute wird nicht gewertet,
         // der Tag ist noch nicht vorbei.
@@ -82,37 +71,6 @@ class InsightsEngine(
         }
 
         return insights.sortedByDescending { abs(it.strength) }
-    }
-
-    private fun correlateSleepToCalories(
-        sleep: Map<LocalDate, Double>,
-        kcal: Map<LocalDate, Double>
-    ): CorrelationInsight? {
-        val commonDays = sleep.keys.intersect(kcal.keys).sorted()
-        if (commonDays.size < 7) return null
-
-        val shortSleepDays = commonDays.filter { (sleep[it] ?: 8.0) < 6.0 }
-        val normalSleepDays = commonDays.filter { (sleep[it] ?: 8.0) >= 6.0 }
-        if (shortSleepDays.isEmpty() || normalSleepDays.isEmpty()) return null
-
-        val avgKcalShort = shortSleepDays.mapNotNull { kcal[it] }.average()
-        val avgKcalNormal = normalSleepDays.mapNotNull { kcal[it] }.average()
-        val delta = avgKcalShort - avgKcalNormal
-
-        val r = pearsonCorrelation(
-            commonDays.map { sleep[it] ?: 0.0 },
-            commonDays.map { kcal[it] ?: 0.0 }
-        )
-        if (abs(r) < 0.25) return null
-
-        return CorrelationInsight(
-            type = InsightType.SLEEP_CALORIES,
-            title = "Wenig Schlaf → mehr Hunger",
-            description = "In Nächten mit <6h Schlaf hast du im Schnitt ${delta.toInt()} kcal mehr gegessen",
-            strength = r,
-            sampleSize = commonDays.size,
-            isPositive = false
-        )
     }
 
     private fun correlateDiaryGapsToSleep(
@@ -135,19 +93,8 @@ class InsightsEngine(
                     "Ø ${String.format("%.1f", avgSleepBeforeGap)}h Schlaf " +
                     "(normal: ${String.format("%.1f", avgSleepOverall)}h)",
             strength = -(avgSleepOverall - avgSleepBeforeGap) / avgSleepOverall,
-            sampleSize = sleepBeforeGap.size,
-            isPositive = false
+            sampleSize = sleepBeforeGap.size
         )
-    }
-
-    private fun pearsonCorrelation(x: List<Double>, y: List<Double>): Double {
-        val n = x.size
-        if (n < 3) return 0.0
-        val mx = x.average(); val my = y.average()
-        val num = x.zip(y).sumOf { (xi, yi) -> (xi - mx) * (yi - my) }
-        val denX = sqrt(x.sumOf { (it - mx) * (it - mx) })
-        val denY = sqrt(y.sumOf { (it - my) * (it - my) })
-        return if (denX == 0.0 || denY == 0.0) 0.0 else num / (denX * denY)
     }
 }
 
