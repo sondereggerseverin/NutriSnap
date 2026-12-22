@@ -33,7 +33,7 @@ class RecipesViewModel(app: Application) : AndroidViewModel(app) {
     private val db = NutriDatabase.getInstance(app)
     private val repo = RecipeRepository(db, app)
     private val matchDao = db.ingredientMatchDao()
-    private val budgetScaler = RecipeBudgetScaler(db)
+    private val budgetScaler = RecipeBudgetScaler(app, db)
     private val inventoryRepo = ch.nutrisnap.app.data.repository.InventoryRepository(db)
 
     /** Normalisierte Inventar-Namen für „Was koche ich?“ / Empfohlen-Sortierung. */

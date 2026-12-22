@@ -530,6 +530,10 @@ val KEY_WEIGHT_PROMPT_SKIPPED_DATE = stringPreferencesKey("weight_prompt_skipped
 val KEY_WATER_TRACKER_ENABLED = androidx.datastore.preferences.core.booleanPreferencesKey("water_tracker_enabled")
 /** Inventar-Tab im Rezepte-Hub anzeigen (default an). */
 val KEY_INVENTORY_TAB_ENABLED = androidx.datastore.preferences.core.booleanPreferencesKey("inventory_tab_enabled")
+/** Tagesziel: "ADAPTIVE" (Standard) oder "FIXED" (Wert aus dem Profil gilt unverändert). */
+val KEY_GOAL_MODE = stringPreferencesKey("goal_mode")
+/** Untergrenze für das adaptive Tagesziel in kcal (Standard 2000). */
+val KEY_MIN_TARGET_KCAL = intPreferencesKey("min_target_kcal")
 val KEY_AGGRESSIVE_SPORT_DAY = androidx.datastore.preferences.core.booleanPreferencesKey("aggressive_sport_day")
 /**
  * Ziel-Zeilen sichtbarer Rezept-Kacheln auf einem Phone-Bildschirm (Grid).

@@ -57,7 +57,11 @@ import ch.nutrisnap.app.ui.theme.KEY_DISH_NAME_AI_ESTIMATE
 import ch.nutrisnap.app.ui.theme.KEY_MICRO_NUTRIENT_FILL
 import ch.nutrisnap.app.ui.theme.KEY_PRIORITY_NUTRIENTS
 import ch.nutrisnap.app.domain.DEFAULT_PRIORITY_NUTRIENT_KEYS
+import ch.nutrisnap.app.domain.DailyTargetCalculator
+import ch.nutrisnap.app.domain.GoalMode
 import ch.nutrisnap.app.domain.MAX_PRIORITY_NUTRIENTS
+import ch.nutrisnap.app.ui.theme.KEY_GOAL_MODE
+import ch.nutrisnap.app.ui.theme.KEY_MIN_TARGET_KCAL
 import ch.nutrisnap.app.domain.MICRO_META
 import ch.nutrisnap.app.domain.NRV_REFERENCE
 import ch.nutrisnap.app.domain.parsePriorityNutrientKeys
@@ -97,6 +101,10 @@ private fun computeGoals(
 
 /** Zulässiges Wasserziel, gleiche Grenzen wie auf Start und im Tagebuch. */
 private val WATER_GOAL_RANGE_ML = 500..6000
+
+/** Zulässige Untergrenze für das adaptive Tagesziel. */
+private val MIN_TARGET_RANGE_KCAL =
+    DailyTargetCalculator.MIN_TARGET_LOWER..DailyTargetCalculator.MIN_TARGET_UPPER
 
 /** Einfaches 4-Tupel ohne Extra-Dependency. */
 private data class Quadruple(
@@ -173,6 +181,10 @@ fun SettingsScreen(
     // null = unbearbeitet. Kein remember(waterGoalPref): der verzögert zurückkommende
     // gespeicherte Wert würde sonst beim Tippen die Eingabe überschreiben.
     var waterGoalInput by remember { mutableStateOf<String?>(null) }
+    var minTargetInput by remember { mutableStateOf<String?>(null) }
+    val minTargetPref = prefs?.get(KEY_MIN_TARGET_KCAL)
+        ?: ch.nutrisnap.app.domain.AdaptiveTdeeCalculator.SAFETY_FLOOR_KCAL.toInt()
+    val fixedGoal = prefs?.get(KEY_GOAL_MODE) == GoalMode.FIXED.name
     val currentThemeName = prefs?.get(ch.nutrisnap.app.ui.theme.KEY_APP_THEME) ?: AppTheme.HEALTH_TEAL.name
     val currentTheme = runCatching { AppTheme.valueOf(currentThemeName) }.getOrDefault(AppTheme.HEALTH_TEAL)
 
@@ -620,8 +632,45 @@ fun SettingsScreen(
                 }
 
                 SettingsCard(title = "Ernährungsziele", icon = Icons.Default.TrackChanges) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(NutriSpacing.sm)) {
+                        listOf(GoalMode.ADAPTIVE to "Adaptiv", GoalMode.FIXED to "Fix").forEach { (mode, label) ->
+                            FilterChip(
+                                selected = fixedGoal == (mode == GoalMode.FIXED),
+                                onClick = {
+                                    scope.launch {
+                                        context.notifDataStore.edit { it[KEY_GOAL_MODE] = mode.name }
+                                    }
+                                },
+                                label = { Text(label, fontSize = NutriFont.Small) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
                     Text(
-                        "Automatisch berechnet – du kannst auch manuell anpassen.",
+                        if (fixedGoal) "Dein Kalorienziel unten gilt jeden Tag gleich. Sport wird nicht dazugerechnet."
+                        else "Das Ziel folgt deinem echten Verbrauch und deiner Aktivität. Kohlenhydrate und Fett ziehen mit, Protein bleibt gleich.",
+                        fontSize = NutriFont.Caption,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (!fixedGoal) {
+                        val minTargetText = minTargetInput ?: minTargetPref.toString()
+                        GoalField("Mindestziel (kcal)", minTargetText, KeyboardType.Number) { input ->
+                            minTargetInput = input
+                            input.trim().toIntOrNull()?.takeIf { it in MIN_TARGET_RANGE_KCAL }?.let { kcal ->
+                                scope.launch { context.notifDataStore.edit { it[KEY_MIN_TARGET_KCAL] = kcal } }
+                            }
+                        }
+                        if (minTargetText.trim().toIntOrNull()?.let { it in MIN_TARGET_RANGE_KCAL } != true) {
+                            Text(
+                                "Bitte ${MIN_TARGET_RANGE_KCAL.first}–${MIN_TARGET_RANGE_KCAL.last} kcal eingeben. Bis dahin gelten $minTargetPref kcal.",
+                                fontSize = NutriFont.Caption,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                    Text(
+                        if (fixedGoal) "Vorschlag aus deinen Körperdaten – frei anpassbar."
+                        else "Ausgangswerte aus deinen Körperdaten – Basis für die Makro-Verteilung.",
                         fontSize = NutriFont.Caption,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -750,7 +799,7 @@ fun SettingsScreen(
                     GoalPrognosisPreview()
                 }
 
-                val previewProfile = UserProfile(
+                val previewProfile = profile.copy(
                     weightKg       = weightText.toDecimalOrNull() ?: profile.weightKg,
                     heightCm       = heightText.toIntOrNull()   ?: profile.heightCm,
                     ageYears       = ageText.toIntOrNull()      ?: profile.ageYears,
@@ -771,7 +820,7 @@ fun SettingsScreen(
                         ) {
                             Column {
                                 Text(
-                                    "Dein Grundumsatz (TDEE)",
+                                    "Dein Gesamtumsatz (TDEE)",
                                     fontSize = NutriFont.Small,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
@@ -793,7 +842,8 @@ fun SettingsScreen(
 
                 Button(
                     onClick = {
-                        vm.save(UserProfile(
+                        // copy statt Neuaufbau: Felder ohne Eingabe hier (Körperfett, Ballaststoffziel …) bleiben.
+                        vm.save(profile.copy(
                             // Ungültige Eingaben behalten den bisherigen Wert, statt ihn mit 0 zu überschreiben.
                             weightKg         = weightText.toDecimalOrNull()?.takeIf { it > 0f } ?: profile.weightKg,
                             heightCm         = heightText.toIntOrNull()?.takeIf { it > 0 } ?: profile.heightCm,
@@ -809,7 +859,6 @@ fun SettingsScreen(
                                 else targetWeightText.toDecimalOrNull() ?: profile.targetWeightKg,
                             weeklyTargetLossKg = if (weeklyTargetLossText.isBlank()) null
                                 else weeklyTargetLossText.toDecimalOrNull() ?: profile.weeklyTargetLossKg,
-                            lastPrognosisDateStr = profile.lastPrognosisDateStr,
                             birthDateStr       = parseBirthDateInput(birthDateText),
                             fitnessGoal        = selectedGoal
                         ))

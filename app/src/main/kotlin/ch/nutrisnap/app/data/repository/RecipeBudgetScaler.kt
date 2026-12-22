@@ -2,7 +2,6 @@ package ch.nutrisnap.app.data.repository
 
 import ch.nutrisnap.app.data.model.Recipe
 import ch.nutrisnap.app.data.db.NutriDatabase
-import ch.nutrisnap.app.domain.AdaptiveTdeeCalculator
 import ch.nutrisnap.app.domain.RecipeNutritionAnalyzer
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
@@ -60,16 +59,10 @@ data class RecipeBudgetScaleResult(
  * die Best-Effort-Zeilenerkennung ist bereits vorhanden und wird hier wiederverwendet statt
  * neu erfunden.
  */
-class RecipeBudgetScaler(private val db: NutriDatabase) {
+class RecipeBudgetScaler(context: android.content.Context, db: NutriDatabase) {
 
     private val diaryRepo = DiaryRepository(db)
-    private val profileRepo = UserProfileRepository(db)
-    private val weightRepo = WeightRepository(db)
-    private val hcDao = db.healthConnectDao()
-
-    // Gleiches Fenster wie HomeViewModel: lang genug, um Rauschen zu glätten, kurz
-    // genug, um eine kürzlich geänderte Routine (z.B. mehr Sport) noch abzubilden.
-    private val trendWindowDays = 21
+    private val targetRepo = DailyTargetRepository(context, db)
 
     /** Untere Grenze: nie auf "praktisch nichts" runterskalieren. Obere Grenze: nie über
      *  die Originalgrösse hoch — das wäre keine Budget-Anpassung mehr, sondern eine
@@ -127,36 +120,8 @@ class RecipeBudgetScaler(private val db: NutriDatabase) {
 
     private suspend fun computeRemainingKcal(): Float? {
         val today = LocalDate.now()
-        val profile = profileRepo.get().first()
-        val trendWeights = weightRepo.getRecent(trendWindowDays).first()
-        val dailySummaries = diaryRepo.getWeeklySummary(today.minusDays(trendWindowDays.toLong())).first()
         val todayEntries = diaryRepo.getEntriesForDate(today).first()
-        val hcCache = hcDao.getCacheForDateOnce(today)
-        val activityDays = hcDao.getRangeOnce(today.minusDays(29), today)
-
-        val manualWeightByDate = trendWeights.associate { LocalDate.parse(it.dateStr) to it.weightKg }
-        val hcWeightByDate = activityDays
-            .mapNotNull { c -> c.weightKg?.let { kg -> c.date to kg.toFloat() } }
-            .toMap()
-        val weightByDate = AdaptiveTdeeCalculator.mergeWeightByDate(manualWeightByDate, hcWeightByDate)
-        val intakeByDate = dailySummaries.associate { LocalDate.parse(it.dateStr) to it.calories }
-        val trend = AdaptiveTdeeCalculator.computeTrendTdee(weightByDate, intakeByDate)
-
-        val todayActiveKcal = hcCache?.activeCaloriesKcal
-        val avgActiveKcal = activityDays
-            .mapNotNull { it.activeCaloriesKcal }
-            .takeIf { it.isNotEmpty() }
-            ?.average()
-
-        val adaptiveTarget = AdaptiveTdeeCalculator.computeDailyTarget(
-            trend = trend,
-            formulaTdee = profile.computedTdee(),
-            todayActiveKcal = todayActiveKcal,
-            avgActiveKcal = avgActiveKcal
-        )
-
-        val baseGoal = adaptiveTarget?.targetKcal?.toFloat() ?: profile.dailyCalorieGoal.toFloat()
-        val adjustedGoal = if (adaptiveTarget != null) baseGoal else baseGoal + (todayActiveKcal?.toFloat() ?: 0f)
+        val adjustedGoal = targetRepo.forDay(today).kcal.toFloat()
         val consumed = todayEntries.sumOf { it.calories.toDouble() }.toFloat()
         return (adjustedGoal - consumed).coerceAtLeast(0f)
     }

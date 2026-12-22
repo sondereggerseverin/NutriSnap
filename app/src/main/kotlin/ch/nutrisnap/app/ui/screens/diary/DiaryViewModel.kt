@@ -13,13 +13,10 @@ import ch.nutrisnap.app.data.repository.FavoriteFoodRepository
 import ch.nutrisnap.app.data.repository.FoodItemRepository
 import ch.nutrisnap.app.data.repository.RecipeRepository
 import ch.nutrisnap.app.data.repository.UserProfileRepository
-import ch.nutrisnap.app.data.repository.WeightRepository
-import ch.nutrisnap.app.domain.AdaptiveTdeeCalculator
+import ch.nutrisnap.app.data.repository.DailyTargetRepository
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.edit
 import ch.nutrisnap.app.ui.screens.settings.notifDataStore
-import ch.nutrisnap.app.ui.theme.KEY_AGGRESSIVE_SPORT_DAY
-import ch.nutrisnap.app.ui.theme.KEY_MANUAL_ACTIVITY_ENABLED
 import ch.nutrisnap.app.ui.theme.KEY_WATER_GOAL_ML
 import ch.nutrisnap.app.ui.screens.home.DEFAULT_WATER_GOAL_ML
 import kotlinx.coroutines.flow.first
@@ -66,128 +63,27 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
     private val recipeRepo  = RecipeRepository(db, app)
     private val profileRepo = UserProfileRepository(db)
     private val favRepo     = FavoriteFoodRepository(db)
-    private val weightRepo  = WeightRepository(db)
-    private val hcDao       = db.healthConnectDao()
-    private val manualActivityDao = db.manualActivityDao()
+    private val targetRepo  = DailyTargetRepository(app, db)
     private val waterDao = db.waterDao()
     private val contextRanking = ch.nutrisnap.app.data.repository.ContextualFoodRankingRepository(
         db.foodUsageContextDao(), favRepo
     )
 
     private val _date = MutableStateFlow(LocalDate.now())
-    private val trendWindowDays = 21
 
-    /**
-     * Kalorienziel identisch zur Startseite: adaptives TDEE wenn genug Daten,
-     * sonst Profilziel + heutige Aktivität.
-     */
-    @OptIn(ExperimentalCoroutinesApi::class)
-    /**
-     * Nur die Preferences, die dieser Screen auswertet – analog zu HomeViewModel.
-     * Vorher hing der combine-Block am gesamten `notifDataStore` und lief bei jedem
-     * Preference-Write erneut, inklusive Trend-TDEE und Datums-Parsing.
-     */
-    private data class DiaryPrefs(
-        val manualActivityEnabled: Boolean,
-        val aggressiveSportDay: Boolean,
-        val waterGoalMl: Int?
-    )
-
-    private val diaryPrefs: Flow<DiaryPrefs> = app.notifDataStore.data
-        .map { p ->
-            DiaryPrefs(
-                manualActivityEnabled = p[KEY_MANUAL_ACTIVITY_ENABLED] ?: false,
-                aggressiveSportDay = p[KEY_AGGRESSIVE_SPORT_DAY] ?: false,
-                waterGoalMl = p[KEY_WATER_GOAL_ML]
-            )
-        }
+    private val waterGoalMl: Flow<Int> = app.notifDataStore.data
+        .map { (it[KEY_WATER_GOAL_ML] ?: DEFAULT_WATER_GOAL_ML).coerceIn(500, 6000) }
         .distinctUntilChanged()
 
+    /** Tagesziel kommt aus [DailyTargetRepository] – identisch zu Start, Widget und Analyse. */
+    @OptIn(ExperimentalCoroutinesApi::class)
     val uiState: StateFlow<DiaryUiState> = _date.flatMapLatest { selected ->
         combine(
             repo.getEntriesForDate(selected),
-            profileRepo.get(),
-            hcDao.getCacheForDate(selected),
-            weightRepo.getRecent(trendWindowDays),
-            repo.getWeeklySummary(selected.minusDays(trendWindowDays.toLong())),
-            hcDao.getLast30Days(),
-            diaryPrefs,
-            manualActivityDao.getSince(selected.minusDays(29).toString()),
-            waterDao.getForDate(selected.toString())
-        ) { args ->
-            val entries = args[0] as List<DiaryEntry>
-            val profile = args[1] as ch.nutrisnap.app.data.repository.UserProfile
-            val hcCache = args[2] as HealthConnectCache?
-            @Suppress("UNCHECKED_CAST")
-            val trendWeights = args[3] as List<WeightEntry>
-            @Suppress("UNCHECKED_CAST")
-            val dailySummaries = args[4] as List<ch.nutrisnap.app.data.db.DailySummary>
-            @Suppress("UNCHECKED_CAST")
-            val activityDays = args[5] as List<HealthConnectCache>
-            val prefs = args[6] as DiaryPrefs
-            @Suppress("UNCHECKED_CAST")
-            val manualActivities = args[7] as List<ManualActivityEntry>
-            val waterEntry = args[8] as WaterEntry?
-
-            val manualWeightByDate = trendWeights.associate { LocalDate.parse(it.dateStr) to it.weightKg }
-            val hcWeightByDate = activityDays
-                .mapNotNull { c -> c.weightKg?.let { kg -> c.date to kg.toFloat() } }
-                .toMap()
-            val weightByDate = AdaptiveTdeeCalculator.mergeWeightByDate(manualWeightByDate, hcWeightByDate)
-            val intakeByDate = dailySummaries.associate { LocalDate.parse(it.dateStr) to it.calories }
-            val trend = AdaptiveTdeeCalculator.computeTrendTdee(weightByDate, intakeByDate)
-
-            val manualEnabled = prefs.manualActivityEnabled
-            // Immer anwenden — Toggle steuert nur die permanente UI, nicht die Rechnung
-            val manualByDate = manualActivities.associate {
-                LocalDate.parse(it.dateStr) to it.activeCaloriesKcal.toDouble()
-            }
-            val manualToday = manualByDate[selected]
-            val hcToday = hcCache?.activeCaloriesKcal
-            val todayActiveCombined = run {
-                val sum = (hcToday ?: 0.0) + (manualToday ?: 0.0)
-                sum.takeIf { it > 0.0 }
-            }
-            val avgActiveCombined = run {
-                val byDate = linkedMapOf<LocalDate, Double>()
-                for (c in activityDays) {
-                    c.activeCaloriesKcal?.let { byDate[c.date] = it }
-                }
-                for ((d, kcal) in manualByDate) {
-                    byDate[d] = (byDate[d] ?: 0.0) + kcal
-                }
-                byDate.values.takeIf { it.isNotEmpty() }?.average()
-            }
-            val displayActiveKcal = todayActiveCombined ?: 0.0
-
-            // Abzug oder Aufschlag richtet sich nach der gewählten Ziel-Art. Beim Halten
-            // bleibt das Tagesziel auf dem Verbrauch – vorher wurden immer 500 kcal
-            // abgezogen, auch ohne Abnehmziel, und das Ergebnis landete auf der Untergrenze.
-            val weeklyLoss = profile.weeklyTargetLossKg?.takeIf { it > 0f }
-            val deficitKcal = profile.fitnessGoal.dailyDeficitKcal(
-                weeklyKg = weeklyLoss,
-                defaultDeficit = AdaptiveTdeeCalculator.DEFAULT_DEFICIT_KCAL
-            )
-            val aggressiveSport = prefs.aggressiveSportDay
-            val activityFactor = if (aggressiveSport) 1.0 else AdaptiveTdeeCalculator.ACTIVITY_ADJUSTMENT_FACTOR
-
-            val adaptiveTarget = AdaptiveTdeeCalculator.computeDailyTarget(
-                trend = trend,
-                formulaTdee = profile.computedTdee(),
-                todayActiveKcal = todayActiveCombined,
-                avgActiveKcal = avgActiveCombined,
-                deficitKcal = deficitKcal,
-                formulaBmr = profile.computedBmr(),
-                activityFactor = activityFactor
-            )
-
-            // Gleiche Logik wie HomeUiState.adjustedGoal
-            val calorieGoal = if (adaptiveTarget != null) {
-                adaptiveTarget.targetKcal.toFloat()
-            } else {
-                profile.dailyCalorieGoal.toFloat() + displayActiveKcal.toFloat()
-            }
-
+            targetRepo.observe(selected),
+            waterDao.getForDate(selected.toString()),
+            waterGoalMl
+        ) { entries, target, waterEntry, waterGoal ->
             DiaryUiState(
                 selectedDate  = selected,
                 entries       = entries,
@@ -196,12 +92,12 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
                 totalCarbs    = entries.sumOf { it.carbs.toDouble() }.toFloat(),
                 totalFat      = entries.sumOf { it.fat.toDouble() }.toFloat(),
                 totalFiber    = entries.sumOf { it.fiber.toDouble() }.toFloat(),
-                calorieGoal   = calorieGoal,
-                proteinGoal   = profile.proteinGoalG,
-                carbsGoal     = profile.carbsGoalG,
-                fatGoal       = profile.fatGoalG,
+                calorieGoal   = target.kcal.toFloat(),
+                proteinGoal   = target.proteinG,
+                carbsGoal     = target.carbsG,
+                fatGoal       = target.fatG,
                 waterMl       = waterEntry?.amountMl ?: 0,
-                waterGoalMl   = (prefs.waterGoalMl ?: DEFAULT_WATER_GOAL_ML).coerceIn(500, 6000)
+                waterGoalMl   = waterGoal
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DiaryUiState())

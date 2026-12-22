@@ -58,11 +58,10 @@ class WeeklyStatsViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun loadWeeklyStats() {
         viewModelScope.launch {
-            val profile = profileRepo.get().first()
-            _calorieGoal.value = profile.dailyCalorieGoal.toFloat()
-
             val today = LocalDate.now()
             val from  = today.minusDays(6)
+            _calorieGoal.value = ch.nutrisnap.app.data.repository.DailyTargetRepository(getApplication<Application>(), db)
+                .forRange(from, today).values.map { it.kcal }.average().toFloat()
             val byDate = diaryRepo.getWeeklySummary(from).first().associateBy { it.dateStr }
 
             _weeklyData.value = (6 downTo 0).map { daysAgo ->

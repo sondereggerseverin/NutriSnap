@@ -218,7 +218,7 @@ private fun TodayOverviewCard(
                             } else {
                                 Text("Kalorienziel: $adjustedGoal kcal",
                                     fontWeight = FontWeight.Medium, color = NutriColors.goodBright)
-                                Text("Basierend auf deinem TDEE (Grundumsatz × Aktivitätsfaktor)",
+                                Text("Aus deinen Einstellungen (Profil & Ziele)",
                                     fontSize = NutriFont.Caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }

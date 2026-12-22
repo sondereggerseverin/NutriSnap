@@ -5,11 +5,11 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import ch.nutrisnap.app.data.db.NutriDatabase
 import ch.nutrisnap.app.data.model.HealthConnectCache
+import ch.nutrisnap.app.data.repository.DailyTargetRepository
 import ch.nutrisnap.app.data.repository.HealthConnectRepository
 import ch.nutrisnap.app.data.repository.UserProfileRepository
 import ch.nutrisnap.app.data.supabase.SupabaseSync
 import ch.nutrisnap.app.domain.AdaptiveCalorieTarget
-import ch.nutrisnap.app.domain.AdaptiveTdeeCalculator
 import ch.nutrisnap.app.health.HealthConnectManager
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
@@ -46,17 +46,11 @@ class HealthConnectViewModel(app: Application) : AndroidViewModel(app) {
     private val _uiState = MutableStateFlow(HealthConnectUiState())
     val uiState: StateFlow<HealthConnectUiState> = _uiState.asStateFlow()
 
-    /**
-     * Kalorienziel = TDEE aus dem Nutzerprofil (BMR * activityFactor).
-     * Der activityFactor (z.B. 1.55 = "moderat aktiv") bildet die durchschnittliche
-     * Aktivität bereits ab. Health-Connect-Aktivkalorien NICHT zusätzlich addieren,
-     * sonst wird Aktivität doppelt gezählt (Bug: vorher 2000 + 100% HC-Aktivkalorien).
-     * Fallback auf das manuell gesetzte dailyCalorieGoal, falls TDEE nicht berechenbar ist
-     * (fehlende Gewicht/Größe/Alter-Angaben).
-     */
-    val adjustedCalorieGoal: StateFlow<Int> = profileRepo.get().map { profile ->
-        (profile.computedTdee() ?: profile.dailyCalorieGoal.toDouble()).toInt()
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 2000)
+    /** Tagesziel wie auf Start und im Tagebuch. */
+    private val todayTarget = DailyTargetRepository(app, db).observe(LocalDate.now())
+
+    val adjustedCalorieGoal: StateFlow<Int> = todayTarget.map { it.kcal }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 2000)
 
     /** Weekly stats computed from the last 30 days of data */
     val weeklyStats: StateFlow<WeeklyStats?> = repository.getLast30Days()
@@ -91,41 +85,9 @@ class HealthConnectViewModel(app: Application) : AndroidViewModel(app) {
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
-    /**
-     * Adaptive daily calorie target: uses the real weight+intake trend over the last
-     * ~14 days when there's enough data (see AdaptiveTdeeCalculator.MIN_TREND_DAYS),
-     * falling back to the BMR*activityFactor formula otherwise. Adds a damped
-     * adjustment for how today's Health Connect / Samsung Health active calories
-     * compare to the recent average, so a big training day (like a long ride or hike)
-     * unlocks extra food without blowing the week's average deficit.
-     */
-    val adaptiveDailyTarget: StateFlow<AdaptiveCalorieTarget?> = combine(
-        profileRepo.get(),
-        repository.getLast30Days(),
-        weeklyStats
-    ) { profile, last30Days, weekly ->
-        val fromDate = LocalDate.now().minusDays(13).format(DateTimeFormatter.ISO_LOCAL_DATE)
-        val diarySummaries = runCatching { db.diaryDao().getWeeklySummary(fromDate).firstOrNull() }
-            .getOrNull() ?: emptyList()
-
-        val weightByDate = last30Days
-            .mapNotNull { p -> p.weightKg?.let { w -> p.date to w.toFloat() } }
-            .toMap()
-        val intakeByDate = diarySummaries
-            .filter { it.calories > 0f }
-            .mapNotNull { s -> runCatching { LocalDate.parse(s.dateStr) }.getOrNull()?.let { d -> d to s.calories } }
-            .toMap()
-
-        val trendTdee = AdaptiveTdeeCalculator.computeTrendTdee(weightByDate, intakeByDate)
-        val todayActiveKcal = last30Days.find { it.date == LocalDate.now() }?.activeCaloriesKcal
-
-        AdaptiveTdeeCalculator.computeDailyTarget(
-            trend = trendTdee,
-            formulaTdee = profile.computedTdee(),
-            todayActiveKcal = todayActiveKcal,
-            avgActiveKcal = weekly?.avgActiveKcal
-        )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+    /** Rechenweg zum Tagesziel; null bei fixem Ziel oder unvollständigem Profil. */
+    val adaptiveDailyTarget: StateFlow<AdaptiveCalorieTarget?> = todayTarget.map { it.adaptive }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     init {
         val available = HealthConnectManager.isAvailable(app)

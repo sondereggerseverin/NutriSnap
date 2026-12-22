@@ -218,7 +218,7 @@ internal fun DayCaloriesCard(state: AnalysisUiState) {
     val macros = rememberMacroColors()
     AnalysisCard(title = "Kalorien gegessen") {
         val eaten = day?.calories?.toInt() ?: 0
-        val goal  = state.goals.computedTdee()?.toInt() ?: state.goals.dailyCalorieGoal
+        val goal  = state.targetKcal
         Text("$eaten kcal", fontSize = NutriFont.HeadlineLarge, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(NutriSpacing.xs))
         Text("Ziel: $goal kcal", fontSize = NutriFont.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -289,7 +289,7 @@ internal fun CaloriesCard(state: AnalysisUiState) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                "Ziel: ${state.goals.computedTdee()?.toInt() ?: state.goals.dailyCalorieGoal} kcal",
+                "Ø Ziel: ${state.targetKcal} kcal",
                 fontSize = NutriFont.Small,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

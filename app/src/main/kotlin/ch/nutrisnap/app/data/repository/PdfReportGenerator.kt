@@ -38,10 +38,7 @@ import java.util.Locale
 //  - Tagesdaten kommen aus DiaryRepository.getSummaryBetween() (liefert kcal+Makros pro Tag
 //    in einem Rutsch) statt aus StatsRepository.getDailyKcalHistory()/getDailyMacrosHistory(),
 //    die es nicht gibt.
-//  - Kalorienziel ist das statische Tagesziel aus dem Profil (profile.dailyCalorieGoal), nicht
-//    das tagesaktuelle adaptive TDEE-Ziel — für einen Bericht über vergangene Wochen ist ein
-//    fixer Vergleichswert nachvollziehbarer als der heutige adaptive Wert, der sich täglich
-//    ändert. AdaptiveTdeeCalculator ist zudem ein object (Singleton), kein injizierbarer Typ.
+//  - Kalorienziel kommt pro Tag aus DailyTargetRepository, wie überall in der App.
 //  - Die "TDEE"-Spalte der Tabelle war im Entwurf ohnehin nie befüllt (immer "–") und wurde
 //    ersatzlos entfernt statt als Attrappe stehen zu lassen.
 //  - Kein Nutzername im Header, da UserProfile kein Namensfeld hat.
@@ -53,7 +50,7 @@ class PdfReportGenerator(
 ) {
     private val diaryRepository = DiaryRepository(db)
     private val weightRepository = WeightRepository(db)
-    private val profileRepository = UserProfileRepository(db)
+    private val targetRepository = DailyTargetRepository(context, db)
 
     private val dateFmt = DateTimeFormatter.ofPattern("dd.MM.yyyy", Locale.GERMAN)
 
@@ -69,8 +66,10 @@ class PdfReportGenerator(
             .associateBy { LocalDate.parse(it.dateStr) }
         val weightByDate = weightRepository.getRecent(days).first()
             .associate { LocalDate.parse(it.dateStr) to it.weightKg }
-        val profile = profileRepository.get().first()
-        val goalKcal = profile.dailyCalorieGoal
+        val targets = targetRepository.forRange(from, today)
+        // Ø-Ziel nur über geloggte Tage, damit es zum Ø der gegessenen Kalorien passt.
+        val goalKcal = dailySummaries.keys.mapNotNull { targets[it]?.kcal?.toDouble() }
+            .ifEmpty { targets.values.map { it.kcal.toDouble() } }.average0().toInt()
 
         val startDateStr = from.format(dateFmt)
         val endDateStr = today.format(dateFmt)
@@ -98,7 +97,7 @@ class PdfReportGenerator(
         val sumTable = Table(UnitValue.createPercentArray(floatArrayOf(50f, 50f))).useAllAvailableWidth()
         listOf(
             "Ø Kalorien/Tag" to "${avgKcal.toInt()} kcal",
-            "Kalorienziel" to "$goalKcal kcal",
+            "Ø Kalorienziel" to "$goalKcal kcal",
             "Ø Protein/Tag" to "${avgProtein.toInt()} g",
             "Ø Kohlenhydrate/Tag" to "${avgCarbs.toInt()} g",
             "Ø Fett/Tag" to "${avgFat.toInt()} g"
@@ -121,7 +120,7 @@ class PdfReportGenerator(
             .forEach { date ->
                 val summary = dailySummaries[date]
                 val weight = weightByDate[date]
-                val overGoal = (summary?.calories ?: 0f) > goalKcal * 1.1f
+                val overGoal = (summary?.calories ?: 0f) > (targets[date]?.kcal ?: goalKcal) * 1.1f
                 val rowColor = if (overGoal) DeviceRgb(255, 230, 230) else null
 
                 listOf(

@@ -222,7 +222,9 @@ object AdaptiveTdeeCalculator {
         deficitKcal: Double = DEFAULT_DEFICIT_KCAL,
         formulaBmr: Double? = null,
         /** 0.5 = Standard (Wearable-Vorsicht); 1.0 = aggressiver Sporttag. */
-        activityFactor: Double = ACTIVITY_ADJUSTMENT_FACTOR
+        activityFactor: Double = ACTIVITY_ADJUSTMENT_FACTOR,
+        /** Mindestziel; einstellbar, Standard [SAFETY_FLOOR_KCAL]. */
+        floorKcal: Double = SAFETY_FLOOR_KCAL
     ): AdaptiveCalorieTarget? {
         val bmr = formulaBmr?.takeIf { it > 0 }
         val minPlausibleTrend = maxOf(TREND_MIN_PLAUSIBLE_KCAL, (bmr ?: 0.0) * TREND_MIN_BMR_MULTIPLIER)
@@ -276,7 +278,7 @@ object AdaptiveTdeeCalculator {
         val base = maintenance - safeDeficit
 
         val rawTarget = base + bonus
-        val target = rawTarget.coerceAtLeast(SAFETY_FLOOR_KCAL)
+        val target = rawTarget.coerceAtLeast(floorKcal)
 
         val confidence = computeConfidence(trustedTrend, formulaTdee)
 

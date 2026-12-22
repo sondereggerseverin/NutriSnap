@@ -7,6 +7,7 @@ import ch.nutrisnap.app.data.db.DailySummary
 import ch.nutrisnap.app.data.db.NutriDatabase
 import ch.nutrisnap.app.data.model.HealthConnectCache
 import ch.nutrisnap.app.data.model.WeightEntry
+import ch.nutrisnap.app.data.repository.DailyTargetRepository
 import ch.nutrisnap.app.data.repository.DiaryRepository
 import ch.nutrisnap.app.data.repository.HealthConnectRepository
 import ch.nutrisnap.app.data.repository.StatsRepository
@@ -14,6 +15,7 @@ import ch.nutrisnap.app.data.repository.UserProfile
 import ch.nutrisnap.app.data.repository.UserProfileRepository
 import ch.nutrisnap.app.data.repository.WeightRepository
 import ch.nutrisnap.app.domain.AdaptiveTdeeCalculator
+import ch.nutrisnap.app.domain.DayTarget
 import ch.nutrisnap.app.health.HealthConnectManager
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.*
@@ -99,6 +101,8 @@ data class AnalysisUiState(
     val days:                   List<DayPoint> = emptyList(),
     val weekBuckets:            List<WeekBucket> = emptyList(),
     val goals:                  UserProfile = UserProfile(),
+    /** Ø-Tagesziel im Zeitraum (bei „Tag" das Ziel dieses Tages). */
+    val targetKcal:             Int = 0,
     val streak:                 Int = 0,
     val avgCalories:            Int = 0,
     val avgProtein:             Float = 0f,
@@ -139,6 +143,7 @@ class AnalysisViewModel(app: Application) : AndroidViewModel(app) {
     private val profileRepo = UserProfileRepository(db)
     private val weightRepo  = WeightRepository(db)
     private val statsRepo   = StatsRepository(db)
+    private val targetRepo  = DailyTargetRepository(app, db)
     private val healthRepo  = HealthConnectRepository(HealthConnectManager(app), db.healthConnectDao(), profileRepo)
 
     private val _uiState = MutableStateFlow(AnalysisUiState())
@@ -250,9 +255,11 @@ class AnalysisViewModel(app: Application) : AndroidViewModel(app) {
                 diaryRepo.getSummaryBetween(range.from, range.to),
                 healthRepo.getRange(range.from, range.to),
                 weightRepo.getAll(),
-                profileRepo.get()
-            ) { summaries, hcCache, weightEntries, profile ->
-                buildState(period, range, summaries, hcCache, weightEntries, profile, streak, hasHistory)
+                profileRepo.get(),
+                // Zukünftige Tage der laufenden Woche zählen nicht in den Ziel-Schnitt.
+                targetRepo.observeRange(range.from, maxOf(range.from, minOf(range.to, LocalDate.now())))
+            ) { summaries, hcCache, weightEntries, profile, targets ->
+                buildState(period, range, summaries, hcCache, weightEntries, profile, targets, streak, hasHistory)
             }.collect { state -> _uiState.value = state }
         }
     }
@@ -275,34 +282,12 @@ class AnalysisViewModel(app: Application) : AndroidViewModel(app) {
             val summaries = diaryRepo.getSummaryBetween(from, to).first()
             val hcCache = healthRepo.getRange(from, to).first()
             val weightEntries = weightRepo.getAll().first()
-            val profile = profileRepo.get().first()
 
             val summaryByDate = summaries.associateBy { it.dateStr }
             val hcByDate = hcCache.associateBy { it.date }
             val weightByDate = weightEntries.associateBy { LocalDate.parse(it.dateStr) }
 
-            // Gleiche Ziel-Logik wie Startseite/Tagesübersicht: Erhaltung (Trend bevorzugt)
-            // − Defizit + Aktivitäts-Anpassung pro Tag.
-            val hcWeightByDate = hcCache
-                .mapNotNull { c -> c.weightKg?.let { kg -> c.date to kg.toFloat() } }
-                .toMap()
-            val mergedWeights = AdaptiveTdeeCalculator.mergeWeightByDate(
-                weightEntries.associate { LocalDate.parse(it.dateStr) to it.weightKg },
-                hcWeightByDate
-            )
-            val intakeByDate = summaries.associate { LocalDate.parse(it.dateStr) to it.calories }
-            val trend = AdaptiveTdeeCalculator.computeTrendTdee(
-                mergedWeights.filterKeys { !it.isBefore(from) },
-                intakeByDate
-            )
-            val avgActive = hcCache
-                .mapNotNull { it.activeCaloriesKcal }
-                .filter { it > 0.0 }
-                .takeIf { it.isNotEmpty() }
-                ?.average()
-            val weeklyLoss = profile.weeklyTargetLossKg?.takeIf { it > 0f }
-            val deficitKcal = weeklyLoss?.let { it * AdaptiveTdeeCalculator.KCAL_PER_KG / 7.0 }
-                ?: AdaptiveTdeeCalculator.DEFAULT_DEFICIT_KCAL
+            val targets = targetRepo.forRange(from, to)
 
             val rows = ArrayList<WeekOverviewRow>(weeks)
             var prevAvgCal: Int? = null
@@ -329,18 +314,9 @@ class AnalysisViewModel(app: Application) : AndroidViewModel(app) {
                     if (s != null && s.calories >= AdaptiveTdeeCalculator.MIN_COMPLETE_DAY_KCAL && d != today) {
                         calSum += s.calories
                         calDays++
-                        val dayTarget = AdaptiveTdeeCalculator.computeDailyTarget(
-                            trend = trend,
-                            formulaTdee = profile.computedTdee(),
-                            todayActiveKcal = act.toDouble().takeIf { it > 0.0 },
-                            avgActiveKcal = avgActive,
-                            deficitKcal = deficitKcal,
-                            formulaBmr = profile.computedBmr()
-                        )
-                        val t = dayTarget?.targetKcal ?: profile.dailyCalorieGoal
-                        targetSum += t
-                        // rawTarget: das Mindestziel würde die Erhaltung sonst verfälschen
-                        maintenanceSum += (dayTarget?.rawTargetKcal ?: t) + (dayTarget?.deficitKcal ?: 0)
+                        val dayTarget = targets.getValue(d)
+                        targetSum += dayTarget.kcal
+                        maintenanceSum += dayTarget.maintenanceKcal
                     }
                     if (act > 0f) {
                         actSum += act
@@ -422,31 +398,11 @@ class AnalysisViewModel(app: Application) : AndroidViewModel(app) {
             val summaries = diaryRepo.getSummaryBetween(from, to).first()
             val hcCache = healthRepo.getRange(from, to).first()
             val weightEntries = weightRepo.getAll().first()
-            val profile = profileRepo.get().first()
 
             val summaryByDate = summaries.associateBy { it.dateStr }
             val hcByDate = hcCache.associateBy { it.date }
             val manualWeightByDate = weightEntries.associate { LocalDate.parse(it.dateStr) to it.weightKg }
-            val hcWeightByDate = hcCache
-                .mapNotNull { c -> c.weightKg?.let { kg -> c.date to kg.toFloat() } }
-                .toMap()
-            val weightByDate = AdaptiveTdeeCalculator.mergeWeightByDate(manualWeightByDate, hcWeightByDate)
-
-            // Gleiche Ziel-Logik wie auf der Startseite: Erhaltung (Trend bevorzugt) − Defizit
-            // (Wochenziel in kg oder 500 kcal) + Aktivitäts-Anpassung pro Tag.
-            val intakeByDate = summaries.associate { LocalDate.parse(it.dateStr) to it.calories }
-            val trend = AdaptiveTdeeCalculator.computeTrendTdee(
-                weightByDate.filterKeys { !it.isBefore(from) },
-                intakeByDate
-            )
-            val avgActive = hcCache
-                .mapNotNull { it.activeCaloriesKcal }
-                .filter { it > 0.0 }
-                .takeIf { it.isNotEmpty() }
-                ?.average()
-            val weeklyLoss = profile.weeklyTargetLossKg?.takeIf { it > 0f }
-            val deficitKcal = weeklyLoss?.let { it * AdaptiveTdeeCalculator.KCAL_PER_KG / 7.0 }
-                ?: AdaptiveTdeeCalculator.DEFAULT_DEFICIT_KCAL
+            val targets = targetRepo.forRange(from, to)
 
             val rows = ArrayList<DayOverviewRow>(days)
             var prevCal: Int? = null
@@ -476,17 +432,9 @@ class AnalysisViewModel(app: Application) : AndroidViewModel(app) {
                     ((w - prevWeight) / prevWeight) * 100f
                 } else null
 
-                val dayTarget = AdaptiveTdeeCalculator.computeDailyTarget(
-                    trend = trend,
-                    formulaTdee = profile.computedTdee(),
-                    todayActiveKcal = act.toDouble().takeIf { it > 0.0 },
-                    avgActiveKcal = avgActive,
-                    deficitKcal = deficitKcal,
-                    formulaBmr = profile.computedBmr()
-                )
-                val target = dayTarget?.targetKcal ?: profile.dailyCalorieGoal
-                // Erhaltung des Tages = Ziel + Defizit (inkl. Aktivitäts-Anpassung)
-                val maintenanceDay = target + (dayTarget?.deficitKcal ?: 0)
+                val dayTarget = targets.getValue(d)
+                val target = dayTarget.kcal
+                val maintenanceDay = dayTarget.maintenanceKcal
 
                 // Abnehm-Zonen: "Im Ziel" = Defizit eingehalten, "Erhalt" = kein Defizit,
                 // "Plus" = über Erhaltung, "Zu tief" = unnötig tiefes Loch (Recovery/Muskelerhalt).
@@ -535,6 +483,7 @@ class AnalysisViewModel(app: Application) : AndroidViewModel(app) {
         hcCache:       List<HealthConnectCache>,
         weightEntries: List<WeightEntry>,
         profile:       UserProfile,
+        targets:       Map<LocalDate, DayTarget>,
         streak:        Int,
         hasHistory:    Boolean
     ): AnalysisUiState {
@@ -587,6 +536,7 @@ class AnalysisViewModel(app: Application) : AndroidViewModel(app) {
             days                   = days,
             weekBuckets            = weekBuckets,
             goals                  = profile,
+            targetKcal             = targets.values.map { it.kcal }.average().takeIf { !it.isNaN() }?.toInt() ?: 0,
             streak                 = streak,
             avgCalories            = (days.sumOf { it.calories.toDouble() } / n).toInt(),
             avgProtein             = (days.sumOf { it.protein.toDouble() } / n).toFloat(),
